@@ -4,10 +4,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { addExistingValue, addLine, addNewValue, loadAttributeLines, removeLine, removeValue, setExtraPrice } from '../lib/attributes';
 import { groupByCategory, loadProductList, loadPurchaseHistory, loadSummary, loadUsedIn, productDomain, sellableCategoryNames } from '../lib/productHub';
 import { newCategoryChange } from '../lib/ingredientList';
-<<<<<<< HEAD
 import { loadProductImage, productImageChange, runProductImage } from '../lib/photos';
-=======
->>>>>>> 7539c6b053a45a2ef78f7f27f31cb0060ea27551
 import { setDbKind } from '../lib/dbSwitch';
 import { ODOO_STORAGE_KEY, OdooClient } from '../lib/odoo';
 import { deviceSecrets } from '../lib/secrets';
@@ -162,7 +159,6 @@ describe('sell products by category', () => {
     expect(c.args).toEqual([{ name: 'Cookies', parent_id: 1 }]);
   });
 });
-<<<<<<< HEAD
 
 describe('product photo', () => {
   test('a new product photo is a queued step, and running it writes the product picture', async () => {
@@ -179,5 +175,3 @@ describe('product photo', () => {
     expect(odoo.calls.some((x) => x.method === 'write' && JSON.stringify(x.args).includes('image_1920'))).toBe(true);
   });
 });
-=======
->>>>>>> 7539c6b053a45a2ef78f7f27f31cb0060ea27551
