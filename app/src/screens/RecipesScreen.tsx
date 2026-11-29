@@ -1,9 +1,10 @@
 import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
 import { TestsPage, VersionBox } from './MakingPages';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments, SwitchRow } from '../components/ui';
+import { Body, Button, Card, ErrorText, Field, InlineField, MiniButton, Row, Screen, Segments, SwitchRow, useUi } from '../components/ui';
+import { useBrand } from '../lib/useBrand';
 import { IngredientForm } from './IngredientListScreen';
 import { ProductForm } from './ProductForm';
 import { loadUnits } from '../lib/ingredientList';
@@ -175,6 +176,8 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
   const [copyMakes, setCopyMakes] = useState('');
   const [copyScale, setCopyScale] = useState('1');
   const { roles: formRoles } = useRoles();
+  const ui = useUi();
+  const { colors } = useBrand();
   useInnerBack(picking && draft.templateId ? () => setPicking(null) : copying && !picking ? () => setCopying(null) : null);
 
   const load = useCallback(async () => {
@@ -310,23 +313,20 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
       const k = l.id ?? l.key;
       const shown = `${l.qty || '?'} ${l.unit || ''}`.trim();
       if (openLine !== l.key) return <Row key={l.key} title={l.name} value={shown} onPress={() => setOpenLine(l.key)} testID={`line-${k}`} />;
-      const small = (label: string, onPress: () => void, id: string, disabled?: boolean, kind?: 'plain' | 'danger') => (
-        <View style={{ flex: 1 }}>
-          <Button label={label} kind={kind ?? 'plain'} disabled={disabled} onPress={onPress} testID={id} />
-        </View>
-      );
       return (
-        <Card key={l.key} testID={`${section}-${i}`}>
+        <View key={l.key} testID={`${section}-${i}`} style={{ gap: 4 }}>
           <Row title={l.name} value="Done" onPress={() => setOpenLine(null)} testID={`line-${k}`} />
-          <Field label="Amount" value={l.qty} onChangeText={(v) => setLine(section, l.key, { qty: v })} keyboardType="decimal-pad" testID={`line-qty-${k}`} />
-          <Row title="Unit" value={l.unit || 'Choose'} onPress={() => setPicking({ k: 'lineUnit', section, key: l.key })} testID={`line-unit-${k}`} />
-          {section === 'byproducts' ? <Field label="Share of the cost, percent" value={l.costShare ?? ''} onChangeText={(v) => setLine(section, l.key, { costShare: v })} keyboardType="decimal-pad" testID={`line-share-${k}`} /> : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {section === 'lines' ? small('▲', () => setDraft((d) => ({ ...d, lines: moveLine(d.lines, i, -1) })), `up-${k}`, i === 0) : null}
-            {section === 'lines' ? small('▼', () => setDraft((d) => ({ ...d, lines: moveLine(d.lines, i, 1) })), `down-${k}`, i === draft.lines.length - 1) : null}
-            {small('Remove', () => setDraft((d) => ({ ...d, [section]: d[section].filter((x) => x.key !== l.key) })), `remove-line-${k}`, false, 'danger')}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flex: 1, minWidth: 70 }}>
+              <TextInput style={[ui.input, { minHeight: 44, textAlign: 'center' }]} value={l.qty} onChangeText={(v) => setLine(section, l.key, { qty: v })} keyboardType="decimal-pad" placeholder="Amount" placeholderTextColor={colors.muted} accessibilityLabel="Amount" testID={`line-qty-${k}`} />
+            </View>
+            <MiniButton label={`${l.unit || 'Unit'} ▾`} onPress={() => setPicking({ k: 'lineUnit', section, key: l.key })} testID={`line-unit-${k}`} accessibilityLabel="Unit" />
+            {section === 'lines' ? <MiniButton label="▲" accessibilityLabel="Move up" disabled={i === 0} onPress={() => setDraft((d) => ({ ...d, lines: moveLine(d.lines, i, -1) }))} testID={`up-${k}`} /> : null}
+            {section === 'lines' ? <MiniButton label="▼" accessibilityLabel="Move down" disabled={i === draft.lines.length - 1} onPress={() => setDraft((d) => ({ ...d, lines: moveLine(d.lines, i, 1) }))} testID={`down-${k}`} /> : null}
+            <MiniButton label="✕" accessibilityLabel="Remove" danger onPress={() => setDraft((d) => ({ ...d, [section]: d[section].filter((x) => x.key !== l.key) }))} testID={`remove-line-${k}`} />
           </View>
-        </Card>
+          {section === 'byproducts' ? <InlineField label="Cost share, %" width={100} value={l.costShare ?? ''} onChangeText={(v) => setLine(section, l.key, { costShare: v })} keyboardType="decimal-pad" testID={`line-share-${k}`} /> : null}
+        </View>
       );
     });
 
@@ -341,10 +341,16 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
       <Card>
         <Row title="Product" value={draft.templateName || 'Choose'} onPress={id ? undefined : () => setPicking({ k: 'product' })} testID="recipe-product" />
         {variants.length > 1 || draft.variantId ? <Row title="Variant" value={draft.variantName || 'Any variant'} onPress={() => setPicking({ k: 'variant' })} testID="recipe-variant" /> : null}
-        <Field label="Makes" value={draft.makes} onChangeText={(v) => set({ makes: v })} keyboardType="decimal-pad" testID="recipe-makes" />
-        <Row title="Unit it makes" value={draft.unit || 'Choose'} onPress={() => setPicking({ k: 'unit' })} testID="recipe-unit" />
-        <Field label="Reference (optional)" value={draft.code} onChangeText={(v) => set({ code: v })} testID="recipe-code" />
-        <Segments<BomType> options={[{ id: 'normal', label: 'Made here' }, { id: 'phantom', label: 'Kit' }]} value={draft.type} onChange={(t) => set({ type: t })} testID="recipe-type" />
+        <View style={ui.row}>
+          <Text style={[ui.rowTitle, { flex: 1 }]}>Makes</Text>
+          <TextInput style={[ui.input, { width: 90, minHeight: 44, textAlign: 'center' }]} value={draft.makes} onChangeText={(v) => set({ makes: v })} keyboardType="decimal-pad" accessibilityLabel="Makes" testID="recipe-makes" />
+          <MiniButton label={`${draft.unit || 'Unit'} ▾`} onPress={() => setPicking({ k: 'unit' })} testID="recipe-unit" accessibilityLabel="Unit it makes" />
+        </View>
+        <View style={ui.row}>
+          <Text style={[ui.rowTitle, { flex: 1 }]}>Type</Text>
+          <Segments<BomType> options={[{ id: 'normal', label: 'Made here' }, { id: 'phantom', label: 'Kit' }]} value={draft.type} onChange={(t) => set({ type: t })} testID="recipe-type" />
+        </View>
+        <InlineField label="Reference" value={draft.code} onChangeText={(v) => set({ code: v })} placeholder="Optional" testID="recipe-code" />
       </Card>
       <Card title="Ingredients">
         {lineCards('lines')}

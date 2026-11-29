@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.97',
+    changes: ['Recipe page, second try: Makes, Unit, Type and Reference are now short rows. An opened ingredient shows amount, unit, ▲ ▼ and ✕ on one line.'],
+    test: ['Recipes, open a recipe: Makes + unit, Type and Reference are one short row each.', 'Tap an ingredient: amount, unit, ▲ ▼ and ✕ are on one line.', 'Add an ingredient: its line opens and the amount box is waiting for a number.'],
+  },
+  {
     release: '0.1.96',
     changes: ['The recipe page is much shorter. Product, Makes, Unit, Reference and Type sit in one card. Each ingredient is one line; tap it to change the amount or unit, move it up or down, or remove it. Discard and Save are side by side.'],
     test: [
