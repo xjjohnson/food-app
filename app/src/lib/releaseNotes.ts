@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.117',
+    changes: ['Shopping list, Make draft orders: only the items you ticked go in (all of them if none are ticked), each in its own unit, and an Open my orders button shows the drafts.'],
+    test: ['Plan a short batch, Shopping list, tick two items, Make draft orders per supplier, then Open my orders. The draft has just those lines, in grams or ounces as shown.'],
+  },
+  {
     release: '0.1.116',
     changes: ['Management, Units: Add standard units. It first lists the common kitchen units Odoo is missing (mg, tsp, tbsp, fl oz, cup, pt, qt, Dozen and so on, each with its amount), then adds them when you tap. Units Odoo already has are not touched, and the amounts chain exactly (1 gal = 4 qt, 1 qt = 2 pt, 1 cup = 8 fl oz).'],
     test: ['Management, Units, Add standard units: check the list, then tap Add. Check Units in Odoo: tsp, tbsp, cup and the rest are there and lb, oz, g are unchanged.', 'Open the screen again: it says Nothing missing.'],
