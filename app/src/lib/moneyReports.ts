@@ -1,11 +1,9 @@
 /**
  * Owner money reports read from Odoo's own books: sales tax as booked, cash in
- * and out, bills due, the month goal, and budget against actual by category.
+ * and out, and bills due.
  *
  * Read only, and no tax or price is worked out here: tax lines are shown as
  * Odoo booked them (with the sign turned so tax collected reads as a plus).
- * The goal and budgets are typed by the owner and kept in the Food app
- * settings contact.
  *
  * Kept free of React; the client is passed in.
  */
@@ -95,48 +93,4 @@ export async function loadBillsDue(c: Client, now = new Date()): Promise<DueBill
     .filter((r) => !r.paid && r.state === 'posted')
     .map((r) => ({ ...r, late: r.due ? days(today) - days(r.due) : null }))
     .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.id - b.id);
-}
-
-/** Goal progress: the typed goal and the sales total so far, as a whole percent. */
-export const goalPercent = (goal: number, sold: number) => (goal > 0 ? Math.min(999, Math.round((sold / goal) * 100)) : 0);
-
-export const GOAL_KEY = 'goal.month';
-export const budgetKey = (categoryId: number) => `budget.${categoryId}`;
-
-export interface BudgetRow {
-  categoryId: number;
-  name: string;
-  budget: number;
-  /** What was spent this month, as Odoo's bill lines total it. */
-  actual: number;
-}
-
-/** Money spent by product category this month (posted vendor bill lines). */
-export async function loadSpent(c: Client, now = new Date()): Promise<Map<number, { name: string; spent: number }>> {
-  const { from, to } = rangeDays('month', now);
-  const lines = (await c.call('account.move.line', 'search_read', [[['move_type', 'in', ['in_invoice', 'in_refund']], ['parent_state', '=', 'posted'], ['product_id', '!=', false], ['date', '>=', from], ['date', '<=', to]]], { fields: ['product_id', 'price_subtotal'] })) as Record<string, unknown>[];
-  const pids = [...new Set(lines.map((l) => m2o(l.product_id)[0]))];
-  const prods = pids.length ? ((await c.call('product.product', 'read', [pids], { fields: ['categ_id'] })) as { id: number; categ_id?: unknown }[]) : [];
-  const out = new Map<number, { name: string; spent: number }>();
-  for (const l of lines) {
-    const p = prods.find((x) => x.id === m2o(l.product_id)[0]);
-    const [cid, cname] = m2o(p?.categ_id);
-    if (!cid) continue;
-    const r = out.get(cid) ?? { name: cname, spent: 0 };
-    r.spent += num(l.price_subtotal);
-    out.set(cid, r);
-  }
-  return out;
-}
-
-export async function loadCategories(c: Client): Promise<{ id: number; name: string }[]> {
-  const rows = (await c.call('product.category', 'search_read', [[]], { fields: ['complete_name', 'name'], order: 'complete_name asc, id asc', limit: 100 })) as Record<string, unknown>[];
-  return rows.map((r) => ({ id: r.id as number, name: String(r.complete_name || r.name) }));
-}
-
-/** Budget and what was spent, for every category that has either. */
-export function budgetRows(cats: { id: number; name: string }[], spent: Map<number, { name: string; spent: number }>, settings: Record<string, string>): BudgetRow[] {
-  return cats
-    .map((c) => ({ categoryId: c.id, name: c.name, budget: Number((settings[budgetKey(c.id)] ?? '').replace(',', '.')) || 0, actual: spent.get(c.id)?.spent ?? 0 }))
-    .filter((r) => r.budget > 0 || r.actual > 0);
 }

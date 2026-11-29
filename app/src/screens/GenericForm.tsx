@@ -1,5 +1,5 @@
 import { categoryCostMethod } from '../lib/costing';
-import { HistoryCard } from './TasksScreen';
+import { HistoryCard } from './HistoryCard';
 import { useInnerBack } from '../lib/innerBack';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';

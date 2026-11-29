@@ -39,7 +39,6 @@ const ALL: (PlusChoice & { area?: string })[] = [
   { id: 'batch', label: 'Start a batch', href: '/area/production?go=start', area: 'production' },
   { id: 'bought', label: 'I bought something', href: '/area/ingredients?go=bought', area: 'ingredients' },
   { id: 'quote', label: 'New quote or order', href: '/area/sell?go=quote', area: 'sell' },
-  { id: 'task', label: 'A task', href: '/tasks' },
 ];
 
 /** What the plus button offers this person. Nothing for someone with no role. */

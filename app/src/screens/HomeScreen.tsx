@@ -12,9 +12,8 @@ import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 
 /** Short names for the "All clear" line, and the four big tiles at the top (in this order). */
-const SHORT: Record<string, string> = { 'special-soon': 'birthdays', batches: 'batches', orders: 'orders to pack', expiring: 'use-by dates', low: 'low ingredients', deliveries: 'deliveries', 'web-new': 'new website orders', 'season-now': 'in season', 'season-soon': 'seasons', owed: 'invoices', 'out-today': 'pickups today' };
+const SHORT: Record<string, string> = { batches: 'batches', orders: 'orders to pack', expiring: 'use-by dates', low: 'low ingredients', deliveries: 'deliveries', 'web-new': 'new website orders', owed: 'invoices', 'out-today': 'pickups today' };
 const TILES: { id: string; label: string; hot: boolean }[] = [
-  { id: 'tasks', label: 'Tasks due or late', hot: true },
   { id: 'web-new', label: 'New website orders', hot: false },
   { id: 'expiring', label: 'Close to use-by date', hot: true },
   { id: 'orders', label: 'Orders to pack', hot: false },
@@ -67,7 +66,7 @@ export function HomeScreen() {
       void reload();
     }, [reload]),
   );
-  const open = (t: TodayItem) => router.push(t.area === 'tasks' ? '/tasks' : (`/area/${t.area}${t.go ? `?go=${t.go}` : ''}` as never));
+  const open = (t: TodayItem) => router.push(`/area/${t.area}${t.go ? `?go=${t.go}` : ''}` as never);
   const tiles = TILES.flatMap((t) => {
     const item = today.find((x) => x.id === t.id);
     return item ? [{ item, label: t.label, hot: t.hot }] : [];
@@ -164,7 +163,6 @@ export function HomeScreen() {
         </>
       ) : null}
 
-      {hasAnyRole(roles) ? <Row title="Tasks" detail="Jobs to do, and special dates" onPress={() => router.push('/tasks')} testID="open-tasks" /> : null}
 
     </Screen>
   );

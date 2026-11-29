@@ -283,7 +283,7 @@ export function ManagementScreen() {
       <Row title="People" detail="Roles for each person" onPress={() => setPage('people')} testID="open-people" />
       <Row title="Brand" detail="Name, logo and colors from Odoo" onPress={() => setPage('brand')} testID="open-brand" />
       <SectionLabel>Selling</SectionLabel>
-      <Row title="Prices and seasons" detail="Customer groups and when products are in season" onPress={() => router.push('/prices')} testID="open-prices" />
+      <Row title="Prices" detail="Customer groups and price lists" onPress={() => router.push('/prices')} testID="open-prices" />
       <Row title="Events and booths" detail="Dates, place, bring-list and results" onPress={() => router.push('/events')} testID="open-events" />
       <Row title="Mileage" detail="Odometer readings with Odoo’s free Fleet app" onPress={() => router.push('/mileage')} testID="open-mileage" />
       <SectionLabel>Odoo</SectionLabel>

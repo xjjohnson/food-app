@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.111',
+    changes: ['Removed what you don’t use: Tasks (and birthdays, thank-you reminders), seasons, closed days, the month goal and budgets. Home no longer shows Tasks, birthdays or season counts. Prices and seasons is now just Prices. Changes history on record pages stays.'],
+    test: ['Home: no Tasks tile and no plus-button Task. Management, Prices: only Customer groups. Money: no Month goal or Budget. Open a contact: no birthday box. A product page still shows its Changes.'],
+  },
+  {
     release: '0.1.110',
     changes: ['Management, Units: a list of Odoo’s Units and Packagings (name, package type, what it contains, reference unit). Open one to change it, or add a new unit. This is Odoo’s own list, so a fixed match like 1 lb = 16 oz belongs here. Cups to pounds for one ingredient still goes in Stock, Unit helper.'],
     test: ['Management, Units: the list shows lb, oz and so on. Open one, change the name, Save, and check it in Odoo.', 'Add a unit (for example Case, contains 12 Units), Save, and check it in Odoo Units & Packagings.'],

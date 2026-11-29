@@ -9,7 +9,7 @@ import { loadMoveHistory, type MoveHistoryRow } from '../lib/stock';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 import { GenericForm } from './GenericForm';
-import { HistoryCard } from './TasksScreen';
+import { HistoryCard } from './HistoryCard';
 
 type Tab = 'overview' | 'stock' | 'batches' | 'recipe' | 'history' | 'edit';
 const TABS: { id: Tab; label: string }[] = [
