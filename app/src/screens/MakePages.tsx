@@ -259,7 +259,9 @@ export function MakeJarsScreen() {
     }, [client, offline]),
   );
   // Ingredients are not jars: leave out anything a recipe uses as an ingredient.
-  const ingredientIds = new Set((recipes ?? []).flatMap((r) => r.lines.map((l) => l.productId)));
+  // A jar that is also made here (for example one that goes into a gift pack) still counts as a jar.
+  const madeIds = new Set((recipes ?? []).map((r) => r.productId));
+  const ingredientIds = new Set((recipes ?? []).flatMap((r) => r.lines.map((l) => l.productId)).filter((id) => !madeIds.has(id)));
   const shown = jars ? groupJars(jars, { ingredientIds, showEmpty, text }) : null;
   return (
     <Screen title="Jars in stock" testID="make-jars-screen">
