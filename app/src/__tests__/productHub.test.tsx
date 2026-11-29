@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { addExistingValue, addLine, addNewValue, loadAttributeLines, removeLine, removeValue, setExtraPrice } from '../lib/attributes';
-import { loadProductList, loadPurchaseHistory, loadSummary, loadUsedIn, productDomain } from '../lib/productHub';
+import { groupByCategory, loadProductList, loadPurchaseHistory, loadSummary, loadUsedIn, productDomain, sellableCategoryNames } from '../lib/productHub';
+import { newCategoryChange } from '../lib/ingredientList';
 import { setDbKind } from '../lib/dbSwitch';
 import { ODOO_STORAGE_KEY, OdooClient } from '../lib/odoo';
 import { deviceSecrets } from '../lib/secrets';
@@ -140,5 +141,20 @@ describe('product management', () => {
 describe('sell products list', () => {
   test('the Sold filter keeps ingredients out', () => {
     expect(productDomain('sold', '')).toEqual([['sale_ok', '=', true]]);
+  });
+});
+
+describe('sell products by category', () => {
+  test('groups A to Z, drops "All /", keeps empty categories', () => {
+    const p = (id: number, name: string, category: string) => ({ id, name, category, price: 5, onHand: 0, unit: 'Units', tracked: false });
+    const g = groupByCategory([p(1, 'Apricot Jam', 'All / Jams'), p(2, 'Grape Jelly', 'All / Jellys'), p(3, 'Fig Jam', 'All / Jams')], ['All / Cookies']);
+    expect(g.map((x) => [x.name, x.items.length])).toEqual([['Cookies', 0], ['Jams', 2], ['Jellys', 1]]);
+    expect(sellableCategoryNames(['All', 'All / Jams', 'All / Raw Materials'])).toEqual(['All / Jams']);
+  });
+
+  test('a new category is a queued create under All', () => {
+    const c = newCategoryChange(' Cookies ', 1);
+    expect(c.model).toBe('product.category');
+    expect(c.args).toEqual([{ name: 'Cookies', parent_id: 1 }]);
   });
 });

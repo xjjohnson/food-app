@@ -61,6 +61,28 @@ export async function loadProductList(c: Client, filter: ProductFilter, text: st
   }));
 }
 
+/** A category name as people read it: Odoo's "All / " start is dropped. */
+export const categoryLabel = (name: string) => name.replace(/^All\s*\/\s*/i, '').trim() || 'No category';
+
+export interface CategoryGroup {
+  name: string;
+  items: ProductItem[];
+}
+
+/** Products grouped by category, A to Z. Categories with nothing in them still show when listed in `extra`. */
+export function groupByCategory(items: ProductItem[], extra: string[] = []): CategoryGroup[] {
+  const map = new Map<string, ProductItem[]>();
+  for (const e of extra) if (!map.has(categoryLabel(e))) map.set(categoryLabel(e), []);
+  for (const p of items) {
+    const k = categoryLabel(p.category);
+    map.set(k, [...(map.get(k) ?? []), p]);
+  }
+  return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, list]) => ({ name, items: list }));
+}
+
+/** Odoo category names a person can sell from: not the "All" root and not raw materials. */
+export const sellableCategoryNames = (names: string[]) => names.filter((n) => !/^all$/i.test(n.trim()) && !/raw material/i.test(n));
+
 export interface HubSummary {
   name: string;
   price: number;
