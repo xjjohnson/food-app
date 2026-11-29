@@ -1,10 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Body, Button, Card, Chip, ErrorText, ListRow, Row, Screen } from '../components/ui';
+import { Body, Button, Card, Chip, ErrorText, ListRow, MiniButton, Row, Screen, Sheet } from '../components/ui';
 import { fmtQty } from '../lib/production';
 import { router } from 'expo-router';
-import { Checkout, handOverChanges, loadCheckout, loadFree, loadLotStock, loadOrders, loadPackLines, loadToMake, LotPick, makeLink, makeShort, oldestFirst, Order, PackLine, planMakeChange, readyToPack, shortWords, stateWords, ToMake } from '../lib/orders';
+import { Checkout, handOverChanges, loadCheckout, loadFree, loadLotStock, loadOrders, loadPackLines, loadToMake, LotPick, LotStock, makeLink, makeShort, oldestFirst, Order, PackLine, picksFromAmounts, planMakeChange, readyToPack, shortWords, stateWords, ToMake } from '../lib/orders';
 import { DeliveryBoardScreen } from './DeliveryBoardScreen';
 import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
 import { useOdoo } from '../lib/useOdoo';
@@ -136,6 +136,37 @@ interface Planned {
   line: PackLine;
   picks: LotPick[];
   short: number;
+  /** The batches on the shelves, for changing which one is taken. */
+  stock: LotStock[];
+}
+
+/** Pick which batches an order line is taken from, and how much from each. */
+function LotSheet({ item, onSave, onClose }: { item: Planned; onSave: (picks: LotPick[], short: number) => void; onClose: () => void }) {
+  const [amounts, setAmounts] = useState<Record<number, number>>(() => Object.fromEntries(item.picks.map((p) => [p.lotId, p.qty])));
+  const total = item.stock.reduce((n, s) => n + (amounts[s.lotId] ?? 0), 0);
+  const left = Math.round((item.line.qty - total) * 1000) / 1000;
+  const set = (s: LotStock, v: number) => setAmounts((a) => ({ ...a, [s.lotId]: Math.max(0, Math.min(v, s.qty)) }));
+  return (
+    <Sheet title={`Which batch? ${item.line.name}`} onClose={onClose} testID="lot-sheet">
+      <Body>{`Need ${fmtQty(item.line.qty)}. ${left > 0 ? `${fmtQty(left)} still to choose.` : left < 0 ? `${fmtQty(-left)} too many.` : 'All chosen.'}`}</Body>
+      {item.stock.map((s) => {
+        const n = amounts[s.lotId] ?? 0;
+        return (
+          <View key={s.lotId} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Body>{`Batch ${s.lot}`}</Body>
+              <Body muted>{`${fmtQty(s.qty)} on the shelf${s.useBy ? `, use by ${s.useBy}` : ''}`}</Body>
+            </View>
+            <MiniButton label="−" accessibilityLabel={`Less from ${s.lot}`} onPress={() => set(s, n - 1)} disabled={n <= 0} testID={`lot-less-${s.lotId}`} />
+            <View style={{ minWidth: 36, alignItems: 'center' }}><Body>{fmtQty(n)}</Body></View>
+            <MiniButton label="+" accessibilityLabel={`More from ${s.lot}`} onPress={() => set(s, n + 1)} disabled={n >= s.qty || left <= 0} testID={`lot-more-${s.lotId}`} />
+          </View>
+        );
+      })}
+      <Button label="Use this" disabled={left < 0 || total <= 0} testID="lot-use" onPress={() => { const r = picksFromAmounts(item.stock, amounts, item.line.qty); onSave(r.picks, r.short); }} />
+      <Button label="Back to the suggestion" kind="plain" onPress={() => { const r = oldestFirst(item.stock, item.line.qty); onSave(r.picks, r.short); }} testID="lot-reset" />
+    </Sheet>
+  );
 }
 
 function PackOrder({ order, onBack }: { order: Order; onBack: () => void }) {
@@ -147,6 +178,7 @@ function PackOrder({ order, onBack }: { order: Order; onBack: () => void }) {
   const [note, setNote] = useState('');
   const [checkout, setCheckout] = useState<Checkout | null>(null);
   const [free, setFree] = useState<Map<number, number>>(new Map());
+  const [editing, setEditing] = useState<number | null>(null);
 
   useEffect(() => {
     if (!client || offline) return;
@@ -161,7 +193,7 @@ function PackOrder({ order, onBack }: { order: Order; onBack: () => void }) {
           const stock = await loadLotStock(client, line.productId);
           // Products with no batch numbers are packed as Odoo set them aside.
           const r = stock.length ? oldestFirst(stock, line.qty) : { picks: [], short: 0 };
-          out.push({ line, ...r });
+          out.push({ line, ...r, stock });
         }
         setPlan(out);
       } catch (e) {
@@ -180,9 +212,10 @@ function PackOrder({ order, onBack }: { order: Order; onBack: () => void }) {
       {plan?.some((x) => x.picks.some((p) => p.expired)) ? <ErrorText>One of these batches is past its use-by date. Check it before you pack it, and fix the date in Odoo if it was a typing mistake.</ErrorText> : null}
       <Card title="Pack these">
         {!plan ? <Body muted>{offline ? '' : 'Loading…'}</Body> : null}
-        {plan?.map(({ line, picks, short }) => (
+        {plan?.map(({ line, picks, short, stock }) => (
           <Row
             key={line.moveId}
+            onPress={stock.length && readyToPack(order) && !note ? () => setEditing(line.moveId) : undefined}
             title={`${fmtQty(line.qty)} ${line.name}`}
             detail={
               picks.length
@@ -201,6 +234,17 @@ function PackOrder({ order, onBack }: { order: Order; onBack: () => void }) {
             })
           : null}
       </Card>
+      {plan && readyToPack(order) && plan.some((x) => x.stock.length) ? <Body muted>Taking from a different batch? Tap the line to change it or split it.</Body> : null}
+      {editing !== null && plan?.find((x) => x.line.moveId === editing) ? (
+        <LotSheet
+          item={plan.find((x) => x.line.moveId === editing)!}
+          onClose={() => setEditing(null)}
+          onSave={(picks, short) => {
+            setPlan((p) => p && p.map((x) => (x.line.moveId === editing ? { ...x, picks, short } : x)));
+            setEditing(null);
+          }}
+        />
+      ) : null}
       {checkout ? <Body>{`${checkout.how === 'pickup' ? 'Pickup' : 'Delivery'} (set in Odoo): ${checkout.label}`}</Body> : null}
       {note ? <Body>{note}</Body> : null}
       <Button

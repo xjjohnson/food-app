@@ -11,6 +11,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.103',
+    changes: [
+      'Website orders, Pack: tap a line to take it from a different batch, or split it across batches. The suggested batch (oldest use-by first) stays the starting point. What you choose is written to the delivery in Odoo before it is packed.',
+    ],
+    test: [
+      'Open a ready order with a batch-numbered product. Tap its line, move one jar to another batch with + and −, tap Use this. Check the line now lists both batches.',
+      'Tap Pack. In Odoo, open the delivery and check the batches used match.',
+      'Tap the line again and choose Back to the suggestion.',
+    ],
+  },
+  {
     release: '0.1.102',
     changes: [
       'Batches: tap Select (or press and hold a batch) to pick several. Select all picks every batch on that tab. The bar at the bottom names the next step: Confirm, Start cooking or Finish. If Odoo refuses one (for example, not enough stock), it is named in a Result card and stays selected.',
