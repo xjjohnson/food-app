@@ -84,17 +84,46 @@ describe('ingredient list screen', () => {
     await settle();
     await fireEvent.press(await screen.findByTestId(`ingredient-${l.berries}`));
     await settle();
-    await fireEvent.changeText(await screen.findByTestId('ingredient-cost'), '2.9');
-    await fireEvent.press(screen.getByTestId('save-ingredient'));
-    await settle();
-    expect(odoo.tables['product.template']!.find((t) => t.id === l.berries)!.standard_price).toBe(2.9);
+    expect(await screen.findByTestId('ingredient-hub')).toBeTruthy();
+    // Cost is for the owner only.
+    expect(screen.queryByTestId('ingredient-owner-box')).toBeNull();
+    await fireEvent.press(screen.getByTestId('ingredient-tabs-vendors'));
     await fireEvent.press(screen.getByTestId('add-vendor'));
     await settle();
     await fireEvent.press(await screen.findByTestId(`vendor-pick-${l.heb}`));
     await fireEvent.changeText(screen.getByTestId('vendor-price'), '2.37');
+    await fireEvent.changeText(screen.getByTestId('vendor-product-code'), 'HEB-77');
     await fireEvent.press(screen.getByTestId('save-vendor'));
     await settle();
     expect(odoo.tables['product.supplierinfo']).toHaveLength(1);
-    expect(odoo.tables['product.supplierinfo']![0]).toMatchObject({ price: 2.37, product_tmpl_id: l.berries });
+    expect(odoo.tables['product.supplierinfo']![0]).toMatchObject({ price: 2.37, product_tmpl_id: l.berries, product_code: 'HEB-77' });
+  });
+
+  test('the owner sees cost on the ingredient page, and the Used in and Buying tabs open', async () => {
+    await AsyncStorage.clear();
+    const { odoo } = bakery();
+    const l = larder(odoo);
+    globalThis.fetch = ((u: string, i: never) => odoo.fetch(u, i)) as never;
+    const login = { url: URL, db: 'food-test', login: 'justin@example.com' };
+    await AsyncStorage.setItem(ODOO_STORAGE_KEY, JSON.stringify(login));
+    await deviceSecrets().set('odoo.secret', 'key');
+    await setDbKind(AsyncStorage, login, 'test');
+    const settle = async () => {
+      for (let i = 0; i < 30; i++) await act(async () => undefined);
+    };
+    await renderRouter('src/app', { initialUrl: '/area/ingredients' });
+    await settle();
+    await fireEvent.press(screen.getByTestId('ing-list'));
+    await settle();
+    await fireEvent.press(await screen.findByTestId(`ingredient-${l.berries}`));
+    await settle();
+    expect(await screen.findByTestId('ingredient-owner-box')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ingredient-tabs-used'));
+    expect(screen.getByTestId('ingredient-used')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ingredient-tabs-buying'));
+    expect(screen.getByTestId('ingredient-buying')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ingredient-edit'));
+    await settle();
+    expect(screen.getByTestId('save-form')).toBeTruthy();
   });
 });

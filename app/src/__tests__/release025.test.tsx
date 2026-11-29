@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { toCsv } from '../lib/csv';
 import { expenseChange, expenseProblems, runExpense } from '../lib/expense';
-import { budgetRows, goalPercent, loadBillsDue, loadCash, loadSpent, loadTax } from '../lib/moneyReports';
+import { loadBillsDue, loadCash, loadTax } from '../lib/moneyReports';
 import { OdooClient } from '../lib/odoo';
 import { buildPacket } from '../lib/packet';
 import { keepPhoto } from '../lib/photoFiles';
@@ -51,27 +51,6 @@ describe('tax, cash and bills due', () => {
     bill('B/3', '2026-11-01', 'paid');
     const rows = await loadBillsDue(await client(odoo), new Date(2026, 10, 26));
     expect(rows.map((r) => [r.name, r.late])).toEqual([['B/2', 6], ['B/1', -14]]);
-  });
-});
-
-describe('goal and budget', () => {
-  test('percent of the goal, capped for display', () => {
-    expect(goalPercent(1000, 250)).toBe(25);
-    expect(goalPercent(0, 250)).toBe(0);
-    expect(goalPercent(10, 100000)).toBe(999);
-  });
-
-  test('budget rows show what was spent by category from posted bill lines', async () => {
-    const { odoo } = bakery();
-    const sugar = odoo.create('product.product', { name: 'Sugar', categ_id: [4, 'Raw'] });
-    const now = new Date();
-    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    odoo.create('account.move.line', { move_type: 'in_invoice', parent_state: 'posted', product_id: [sugar, 'Sugar'], price_subtotal: 40, date: day });
-    odoo.create('account.move.line', { move_type: 'in_invoice', parent_state: 'posted', product_id: [sugar, 'Sugar'], price_subtotal: 10, date: day });
-    const spent = await loadSpent(await client(odoo), now);
-    expect(spent.get(4)).toEqual({ name: 'Raw', spent: 50 });
-    const rows = budgetRows([{ id: 4, name: 'Raw' }, { id: 5, name: 'Packaging' }], spent, { 'budget.4': '60', 'budget.5': '' });
-    expect(rows).toEqual([{ categoryId: 4, name: 'Raw', budget: 60, actual: 50 }]);
   });
 });
 

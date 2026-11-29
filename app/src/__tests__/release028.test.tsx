@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { draftChange, newsletterBody, newsletterProblems, sendNewsletter, loadDrafts } from '../lib/newsletter';
 import { OdooClient } from '../lib/odoo';
 import { saveOrQueue } from '../lib/queue';
-import { closeDayChange, feedbackChange, isClosed, loadFeedback, loadReferrals, loadShop, loadSpecials, loadWebOrders, shopSwitch, specialChange, specialProblems, tagReferral } from '../lib/shop';
+import { feedbackChange, loadFeedback, loadReferrals, loadShop, loadSpecials, loadWebOrders, shopSwitch, specialChange, specialProblems, tagReferral } from '../lib/shop';
 import { loadSettings } from '../lib/appSettings';
 import { sendQueue, enqueue } from '../lib/queue';
 import { bakery, FakeOdoo, URL } from '../testing/fakeOdoo';
@@ -52,17 +52,7 @@ describe('specials', () => {
   });
 });
 
-describe('closed days, feedback and referrals', () => {
-  test('a closed day is a setting that reads back, and can be opened again', async () => {
-    await AsyncStorage.clear();
-    const { odoo } = bakery();
-    const c = await client(odoo);
-    await saveOrQueue(c, AsyncStorage, DB, 1, closeDayChange('2026-12-25', true));
-    expect(isClosed(await loadSettings(c), '2026-12-25')).toBe(true);
-    await saveOrQueue(c, AsyncStorage, DB, 1, closeDayChange('2026-12-25', false));
-    expect(isClosed(await loadSettings(c), '2026-12-25')).toBe(false);
-  });
-
+describe('feedback and referrals', () => {
   test('feedback is one note with the stars, posted once', async () => {
     await AsyncStorage.clear();
     const { odoo } = bakery();

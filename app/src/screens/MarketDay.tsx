@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, SwitchRow } from '../components/ui';
 import { loadSettings, settingChange } from '../lib/appSettings';
 import { DaySheetRow, loadDaySheet, loadResults, loadSessions, marketKey, Session, SessionResults, takeFromLine, takeToLine, TakeRow, totalsFromLine, totalsKey, totalsMatch, totalsToLine, sellThrough } from '../lib/marketDay';
+import { eventChange, eventOnDay, loadNote, noteChange } from '../lib/recordNotes';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { useProductSearch } from './StockExtras';
@@ -25,14 +26,18 @@ function Page({ title, onBack, children, testID }: { title: string; onBack: () =
 }
 
 /**
- * One typed line kept in Odoo (Food app settings) and on the phone, so counts made at the
- * market without signal are not lost. Saving goes through the offline queue.
+ * One typed line kept in Odoo and on the phone, so counts made at the market
+ * without signal are not lost. Saving goes through the offline queue. With a
+ * record (an event) it is a note on that record; without one it is an Odoo
+ * system setting. Lines saved before the change are still read.
  */
-export function useTyped(key: string) {
+export function useTyped(key: string, on?: { model: string; id: number } | null) {
   const { client, db, offline } = useOdoo();
   const { save } = useQueue();
   const [value, setValue] = useState<string | undefined>(undefined);
-  const local = `markettyped/v1/${db}/${key}`;
+  const local = `markettyped/v1/${db}/${on ? `${on.model}.${on.id}.` : ''}${key}`;
+  const onModel = on?.model;
+  const onId = on?.id;
   useEffect(() => {
     let live = true;
     setValue(undefined);
@@ -40,24 +45,109 @@ export function useTyped(key: string) {
       const mine = await AsyncStorage.getItem(local).catch(() => null);
       if (live && mine !== null) setValue(mine);
       if (client && !offline) {
-        const theirs = (await loadSettings(client))[key];
+        let theirs: string | undefined;
+        try {
+          if (onModel && onId) theirs = await loadNote(client, onModel, onId, key);
+          if (theirs === undefined) theirs = (await loadSettings(client))[key];
+        } catch {
+          theirs = undefined;
+        }
         if (live && mine === null) setValue(theirs ?? '');
       } else if (live && mine === null) setValue('');
     })();
     return () => {
       live = false;
     };
-  }, [client, offline, key, local]);
+  }, [client, offline, key, local, onModel, onId]);
   const put = useCallback(
     async (line: string) => {
       await AsyncStorage.setItem(local, line);
       setValue(line);
-      return save(settingChange(key, line));
+      return save(onModel && onId ? noteChange(onModel, onId, key, line) : settingChange(key, line));
     },
-    [local, key, save],
+    [local, key, save, onModel, onId],
   );
   return { value, put };
 }
+
+/** The Odoo event on this day, if there is one (so market day lines can be saved on it). Remembered on the phone for days without signal. */
+export function useEventOnDay(day: string, version = 0): { id: number; name: string } | null {
+  const { client, db, offline } = useOdoo();
+  const [ev, setEv] = useState<{ id: number; name: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    setEv(null);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+    const mem = `eventday/v1/${db}/${day}`;
+    (async () => {
+      if (!client || offline) {
+        const saved = await AsyncStorage.getItem(mem).catch(() => null);
+        if (live && saved) setEv(JSON.parse(saved));
+        return;
+      }
+      try {
+        const found = await eventOnDay(client, day);
+        if (live) setEv(found);
+        if (found) await AsyncStorage.setItem(mem, JSON.stringify(found)).catch(() => undefined);
+      } catch {
+        if (live) setEv(null);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [client, db, offline, day, version]);
+  return ev;
+}
+
+/**
+ * Top of every market-day page: says which Odoo event the lists are saved on,
+ * or, when there is none, makes one in a tap (name filled in, the day's date).
+ */
+export function EventCheck({ day, ev, onMade }: { day: string; ev: { id: number; name: string } | null; onMade: () => void }) {
+  const { client, offline } = useOdoo();
+  const { save } = useQueue();
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => setName(`Market day, ${day}`), [day]);
+  if (ev)
+    return (
+      <Card testID="event-found">
+        <Body>{`✓ ${ev.name}`}</Body>
+        <Body muted>Your lists for this day are saved on this event.</Body>
+      </Card>
+    );
+  if (!client || offline) return <Body muted>No signal and no event saved on the phone for this day. Entries will wait until the phone can check for one.</Body>;
+  const begin = `${day} 06:00:00`;
+  return (
+    <Card title="No event for this day" testID="event-missing">
+      <Body muted>Your lists are saved on an Odoo event. Make one now and carry on.</Body>
+      <Field label="Event name" value={name} onChangeText={setName} testID="event-name" />
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      <Button
+        label="Make event and continue"
+        busy={busy}
+        disabled={!name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(day)}
+        testID="event-make"
+        onPress={async () => {
+          setBusy(true);
+          setError('');
+          try {
+            await save(eventChange(name.trim(), day));
+            onMade();
+          } catch (e) {
+            setError(`Odoo would not make the event. ${why(e)}`);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+    </Card>
+  );
+}
+
+export const NO_EVENT = 'There is no event for that day yet. Make one first in Make, Events, then save again.';
 
 export function ResultsPage({ onBack }: { onBack: () => void }) {
   const { client, offline } = useOdoo();
@@ -126,7 +216,9 @@ export function DaySheetPage({ onBack }: { onBack: () => void }) {
 
 export function TakePage({ onBack }: { onBack: () => void }) {
   const [date, setDate] = useState(today());
-  const { value, put } = useTyped(marketKey(date));
+  const [ver, setVer] = useState(0);
+  const ev = useEventOnDay(date, ver);
+  const { value, put } = useTyped(marketKey(date), ev ? { model: 'event.event', id: ev.id } : null);
   const [rows, setRows] = useState<TakeRow[]>([]);
   const [sold, setSold] = useState<Record<number, number>>({});
   const [note, setNote] = useState('');
@@ -143,6 +235,7 @@ export function TakePage({ onBack }: { onBack: () => void }) {
   const set = (i: number, patch: Partial<TakeRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <Page title="Check out and check in" onBack={onBack} testID="take-page">
+      <EventCheck day={date} ev={ev} onMade={() => setVer((v) => v + 1)} />
       <Body muted>Type what you take to the market, then what came back. Odoo’s stock is not changed here; fix stock with Count stock.</Body>
       <Field label="Market day (year-month-day)" value={date} onChangeText={setDate} testID="take-date" />
       {rows.map((r, i) => {
@@ -166,6 +259,7 @@ export function TakePage({ onBack }: { onBack: () => void }) {
         testID="take-save"
         onPress={async () => {
           try {
+            if (client && !offline && !ev) return setError(NO_EVENT);
             const r = await put(takeToLine(rows));
             setNote(r.status === 'queued' ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
           } catch (e) {
@@ -196,7 +290,9 @@ async function loadDaySheetSold(c: NonNullable<ReturnType<typeof useOdoo>['clien
 export function TotalsPage({ onBack }: { onBack: () => void }) {
   const { client, offline } = useOdoo();
   const [date, setDate] = useState(today());
-  const { value, put } = useTyped(totalsKey(date));
+  const [ver, setVer] = useState(0);
+  const ev = useEventOnDay(date, ver);
+  const { value, put } = useTyped(totalsKey(date), ev ? { model: 'event.event', id: ev.id } : null);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [ways, setWays] = useState<{ way: string; amount: number }[]>([]);
   const [note, setNote] = useState('');
@@ -214,6 +310,7 @@ export function TotalsPage({ onBack }: { onBack: () => void }) {
   }, [client, offline, date]);
   return (
     <Page title="Day totals" onBack={onBack} testID="totals-page">
+      <EventCheck day={date} ev={ev} onMade={() => setVer((v) => v + 1)} />
       <Body muted>Type the total your Cash App or Venmo shows for the day. It is checked against what Odoo has for that way to pay.</Body>
       <Field label="Market day (year-month-day)" value={date} onChangeText={setDate} testID="totals-date" />
       {ways.map((w) => (
@@ -229,6 +326,7 @@ export function TotalsPage({ onBack }: { onBack: () => void }) {
         label="Save"
         testID="totals-save"
         onPress={async () => {
+          if (client && !offline && !ev) return setNote(NO_EVENT);
           const r = await put(totalsToLine(typed));
           setNote(r.status === 'queued' ? 'Saved on the phone.' : 'Saved in Odoo.');
         }}

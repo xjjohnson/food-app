@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, SwitchRow } from '../components/ui';
-import { loadSettings, settingChange } from '../lib/appSettings';
+import { loadSettings } from '../lib/appSettings';
+import { loadNote, loadNotes, noteChange } from '../lib/recordNotes';
 import { useInnerBack } from '../lib/innerBack';
 import { fmtQty } from '../lib/production';
 import { loadPlaces, loadPlaceStock, moveChange, Place, PlaceStock, placesOn } from '../lib/places';
@@ -36,8 +37,27 @@ export function WastePage({ onBack }: { onBack: () => void }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const { text, setText, found } = useProductSearch(!product);
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<ProductRow[]>([]);
+  const [saved, setSaved] = useState<Record<string, string>>({});
   useInnerBack(product ? () => setProduct(null) : null);
+  // Only ingredients (raw materials), not finished jars.
+  useEffect(() => {
+    if (!client || offline || product) return;
+    const t = setTimeout(() => searchProducts(client, text, false, true).then(setFound).catch(() => undefined), 250);
+    return () => clearTimeout(t);
+  }, [client, offline, product, text]);
+  // Matches are notes on each ingredient; ones saved before that are read from the settings.
+  useEffect(() => {
+    if (!client || offline || product) return;
+    (async () => {
+      const old = await loadSettings(client).catch(() => ({}) as Record<string, string>);
+      const mine = await loadNotes(client, 'product.product', found.map((f) => f.id), 'unit').catch(() => ({}) as Record<number, string>);
+      const out: Record<string, string> = { ...old };
+      for (const [id, v] of Object.entries(mine)) out[`unit.${id}`] = v;
+      setSaved(out);
+    })();
+  }, [client, offline, product, note, found]);
 
   const open = async (p: ProductRow) => {
     if (!client) return;
@@ -190,6 +210,11 @@ export function PlacesPage({ onBack }: { onBack: () => void }) {
   );
 }
 
+const unitText = (v?: string) => {
+  const [f, a, t] = (v ?? '').split('|');
+  return f && a && t ? `1 ${f} = ${a} ${t}` : 'Not set yet';
+};
+
 /** Unit helper: a typed match (1 cup of flour is 120 g) shown beside Odoo's unit. Nothing is converted in Odoo. */
 export function UnitHelperPage({ onBack }: { onBack: () => void }) {
   const { client, offline } = useOdoo();
@@ -201,14 +226,33 @@ export function UnitHelperPage({ onBack }: { onBack: () => void }) {
   const [typed, setTyped] = useState('1');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  const { text, setText, found } = useProductSearch(!product);
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<ProductRow[]>([]);
+  const [saved, setSaved] = useState<Record<string, string>>({});
   useInnerBack(product ? () => setProduct(null) : null);
+  // Only ingredients (raw materials), not finished jars.
+  useEffect(() => {
+    if (!client || offline || product) return;
+    const t = setTimeout(() => searchProducts(client, text, false, true).then(setFound).catch(() => undefined), 250);
+    return () => clearTimeout(t);
+  }, [client, offline, product, text]);
+  // Matches are notes on each ingredient; ones saved before that are read from the settings.
+  useEffect(() => {
+    if (!client || offline || product) return;
+    (async () => {
+      const old = await loadSettings(client).catch(() => ({}) as Record<string, string>);
+      const mine = await loadNotes(client, 'product.product', found.map((f) => f.id), 'unit').catch(() => ({}) as Record<number, string>);
+      const out: Record<string, string> = { ...old };
+      for (const [id, v] of Object.entries(mine)) out[`unit.${id}`] = v;
+      setSaved(out);
+    })();
+  }, [client, offline, product, note, found]);
 
   const open = async (p: ProductRow) => {
     setProduct(p);
     setNote('');
     if (!client) return;
-    const s = (await loadSettings(client))[`unit.${p.id}`];
+    const s = (await loadNote(client, 'product.product', p.id, 'unit').catch(() => undefined)) ?? (await loadSettings(client).catch(() => ({}) as Record<string, string>))[`unit.${p.id}`];
     const [f, a, t] = (s ?? '').split('|');
     if (f && a && t) {
       setFrom(f);
@@ -220,10 +264,12 @@ export function UnitHelperPage({ onBack }: { onBack: () => void }) {
   if (!product)
     return (
       <Screen title="Unit helper" testID="units-screen">
-        <Body muted>Cups, ounces and pounds beside Odoo’s own unit. Type a match once for an ingredient.</Body>
+        <Card title="What this is for">
+          <Body>Tell the app once how your kitchen measures an ingredient. Example: 1 cup of sugar = 0.44 lb. Odoo’s own unit never changes.</Body>
+        </Card>
         {offline ? <Body muted>No signal. Pick the ingredient when the phone is back online.</Body> : <Field label="Find an ingredient" value={text} onChangeText={setText} testID="units-search" />}
         {found.map((p) => (
-          <Row key={p.id} title={p.name} onPress={() => open(p)} testID={`units-product-${p.id}`} />
+          <Row key={p.id} title={p.name} detail={unitText(saved[`unit.${p.id}`])} onPress={() => open(p)} testID={`units-product-${p.id}`} />
         ))}
         <Button label="Back" kind="plain" onPress={onBack} />
       </Screen>
@@ -247,7 +293,7 @@ export function UnitHelperPage({ onBack }: { onBack: () => void }) {
         testID="units-save"
         onPress={async () => {
           try {
-            const out = await save(settingChange(`unit.${product.id}`, `${from.trim()}|${amount.trim()}|${to.trim()}`));
+            const out = await save(noteChange('product.product', product.id, 'unit', `${from.trim()}|${amount.trim()}|${to.trim()}`));
             setNote(out.status === 'queued' ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
           } catch (e) {
             setError(`Odoo would not take that. ${why(e)}`);

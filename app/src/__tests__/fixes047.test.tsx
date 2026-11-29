@@ -125,7 +125,7 @@ describe('pickups and deliveries are kept apart on the board', () => {
     expect(screen.getByText(/Next stop/)).toBeTruthy();
     expect(screen.getByText(/Next pickup/)).toBeTruthy();
     expect(screen.getByTestId(`stop-${d2}`)).toBeTruthy();
-    expect(screen.getByTestId(`stop-up-${d2}`)).toBeTruthy();
+    expect(screen.queryByTestId(`stop-up-${d2}`)).toBeNull();
     expect(await screen.findByTestId(`board-${pk}`)).toBeTruthy();
     expect(screen.queryByTestId(`stop-${pk}`)).toBeNull();
     expect(screen.queryByTestId(`board-map-${pk}`)).toBeNull();

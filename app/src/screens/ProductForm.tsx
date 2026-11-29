@@ -1,13 +1,16 @@
 import { useInnerBack } from '../lib/innerBack';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { Body, Button, Card, LookScope, Row } from '../components/ui';
+import { Body, Button, Card, Row } from '../components/ui';
 import { m2oId } from '../lib/odoo';
 import { fmtQty, loadRecipes, qtyWords, type Recipe } from '../lib/production';
-import { findPackagingField, loadLots, loadVariants, PRODUCT_SECTIONS, VARIANT_SECTIONS, type LotRow, type VariantRow } from '../lib/productForm';
+import { findPackagingField, loadLots, loadVariants, PRODUCT_SECTIONS, type LotRow, type VariantRow } from '../lib/productForm';
 import type { Section } from '../lib/odooForm';
 import { useOdoo } from '../lib/useOdoo';
 import { GenericForm } from './GenericForm';
+import { ProductHub } from './ProductHub';
+import { AttributesScreen } from './AttributesScreen';
+import { VariantHub } from './VariantHub';
 
 /**
  * Add a product, or change one, with the fields of Odoo's product form in
@@ -23,9 +26,12 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   const [variant, setVariant] = useState<number | null>(null);
   // A product that has a recipe is one page with the recipe: it gets a Recipe tab and the cookbook look.
   const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [recipeList, setRecipeList] = useState<Recipe[]>([]);
   // Packagings in Odoo 19 are units picked on the product; the field is found by its label.
   const [packSection, setPackSection] = useState<Section | null | undefined>(undefined);
-  useInnerBack(variant ? () => setVariant(null) : null);
+  const [managing, setManaging] = useState(false);
+  const [reload, setReload] = useState(0);
+  useInnerBack(variant ? () => setVariant(null) : managing ? () => setManaging(false) : null);
 
   useEffect(() => {
     if (!client || offline) {
@@ -50,44 +56,36 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
       setVariants(vs);
       setLots(await loadLots(client, vs.map((v) => v.id)));
       const rs = await loadRecipes(client).catch(() => [] as Recipe[]);
-      setRecipe(rs.find((r) => vs.some((v) => v.id === r.productId)) ?? null);
+      const mine = rs.filter((r) => vs.some((v) => v.id === r.productId));
+      setRecipeList(mine);
+      setRecipe(mine[0] ?? null);
     })().catch(() => setTmplId(0));
-  }, [client, offline, productId, templateId]);
+  }, [client, offline, productId, templateId, reload]);
 
   if (variant) {
-    const vr = variants.find((v) => v.id === variant);
     return (
-      <LookScope look={recipe ? 'cookbook' : 'clean'}>
-      <GenericForm
-        key="variant"
-        model="product.product"
-        recordId={variant}
-        title={vr?.name ?? 'Variant'}
-        noun="Variant"
-        sections={VARIANT_SECTIONS}
-        uniqueField="default_code"
-        onBack={() => {
-          setVariant(null);
+      <VariantHub
+        key={variant}
+        variantId={variant}
+        productName={variants.find((v) => v.id === variant)?.name.replace(/\s*\(.*\)\s*$/, '') || 'Product'}
+        lots={lots}
+        recipes={recipeList}
+        onChanged={() => {
           if (client) loadVariants(client, tmplId ?? 0).then(setVariants).catch(() => undefined);
         }}
-        testID="variant-form"
-        extraTabs={[
-          { id: 'vbatches', label: 'Batches', render: () => (
-            <Card title="Batches">
-              {lots.filter((l) => l.productId === variant).map((l) => (
-                <Row key={l.id} title={l.name} detail={`Expires ${l.expiration || 'not set'}. Off the shelf ${l.removal || 'not set'}.`} />
-              ))}
-              {!lots.some((l) => l.productId === variant) ? <Body muted>No batches yet.</Body> : null}
-            </Card>
-          ) },
-        ]}
       />
-      </LookScope>
     );
   }
+  if (managing && tmplId) {
+    return <AttributesScreen templateId={tmplId} productName={variants[0]?.name.replace(/\s*\(.*\)\s*$/, '') || 'Product'} onBack={() => setManaging(false)} onChanged={() => setReload((n) => n + 1)} />;
+  }
   if (packSection === undefined || ((productId || templateId) && tmplId === null)) return <Body muted>Opening the product…</Body>;
+  if ((productId || templateId) && tmplId) {
+    return (
+        <ProductHub templateId={tmplId} variants={variants} lots={lots} recipes={recipeList} packSection={packSection ?? null} onRecipe={onRecipe} onVariant={setVariant} onManage={() => setManaging(true)} />
+    );
+  }
   return (
-    <LookScope look={recipe ? 'cookbook' : 'clean'}>
     <GenericForm
       key="product"
       model="product.template"
@@ -147,6 +145,5 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
         },
       ]}
     />
-    </LookScope>
   );
 }

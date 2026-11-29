@@ -79,8 +79,10 @@ describe('edit screens', () => {
     await fireEvent.press(await screen.findByTestId(`recipe-edit-${k.bom}`));
     await settle();
     await fireEvent.changeText(await screen.findByTestId(`line-qty-${k.l1}`), '4');
-    await fireEvent.changeText(screen.getByTestId('recipe-makes'), '60');
+    await fireEvent.press(screen.getByTestId('recipe-details'));
+    await fireEvent.changeText(await screen.findByTestId('recipe-makes'), '60');
     await fireEvent.changeText(screen.getByTestId('recipe-code'), 'COOK-1');
+    await fireEvent.press(screen.getByTestId('details-done'));
     await fireEvent.press(screen.getByTestId('save-recipe'));
     await settle();
     expect(odoo.tables['mrp.bom.line']!.find((l) => l.id === k.l1)!.product_qty).toBe(4);

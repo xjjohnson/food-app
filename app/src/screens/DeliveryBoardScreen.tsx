@@ -1,17 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { applyRoute, moveStop, routeKey, routeLink, sortByZip } from '../lib/buying';
-import { useTyped } from './MarketDay';
+import { routeLink } from '../lib/buying';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Screen, Row, SectionLabel, Segments } from '../components/ui';
 import { useBrand } from '../lib/useBrand';
-import { thankYouChange } from '../lib/activities';
 import { BoardOrder, deliveredChange, loadBoard, mapLink, STEP_WORDS, Step } from '../lib/deliveryBoard';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { PhotosCard } from './PhotosCard';
-import { isClosed } from '../lib/shop';
 import { loadSettings } from '../lib/appSettings';
 import { payMethods, salePayChange } from '../lib/deliveryPay';
 import { Journal, loadJournals } from '../lib/ingredients';
@@ -20,6 +17,9 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const copyKey = (db: string) => `board/v1/${db}`;
 
 /** Today's deliveries and pickups: where each goes, its step, and a Delivered tick. */
+/** Stops in zip order (no zip last), so the drive and the Maps link follow a sensible route. */
+const byZip = <T extends { id: number; zip?: string | null }>(l: T[]): T[] => [...l].sort((a, z) => Number(!a.zip) - Number(!z.zip) || String(a.zip ?? '').localeCompare(String(z.zip ?? '')) || a.id - z.id);
+
 export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start, inline }: { onBack: () => void; onPack: (o: BoardOrder) => void; onWaiting?: () => void; start?: string; inline?: boolean }) {
   const { colors } = useBrand();
   const { client, db, offline } = useOdoo();
@@ -28,7 +28,6 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
   const [fromPhone, setFromPhone] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [closedToday, setClosedToday] = useState(false);
   const [stage, setStage] = useState<Step | null>(null);
   const [lateOnly, setLateOnly] = useState(start === 'late');
   const [focus, setFocus] = useState<number | null>(null);
@@ -76,12 +75,10 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
     }, [inline, load]),
   );
   useEffect(() => {
-    if (client && !offline) loadSettings(client).then((s) => setClosedToday(isClosed(s, new Date().toISOString().slice(0, 10)))).catch(() => undefined);
   }, [client, offline]);
 
-  const route = useTyped(routeKey(new Date().toISOString().slice(0, 10)));
   // Deliveries have a route and stops; pickups have none. Both are on the board.
-  const deliveries = list ? applyRoute(list.filter((o) => !o.pickup), route.value) : [];
+  const deliveries = list ? byZip(list.filter((o) => !o.pickup)) : [];
   const pickups = list ? list.filter((o) => o.pickup) : [];
   const today = new Date().toISOString().slice(0, 10);
   const waiting = new Set(items.filter((i) => i.step?.kind === 'note').map((i) => (i.step as { resId: number }).resId));
@@ -89,14 +86,14 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
   const stepOf = (o: BoardOrder): Step => (waiting.has(o.saleId) ? 'delivered' : o.step);
   const isLate = (o: BoardOrder) => stepOf(o) !== 'delivered' && o.date.slice(0, 10) < today;
   const keep = (o: BoardOrder) => !lateOnly || isLate(o);
-  const inMode = (o: BoardOrder, m: Step) => stepOf(o) === m && keep(o) && !(m === 'pack' && o.short);
+  const inMode = (o: BoardOrder, m: Step) => stepOf(o) === m && keep(o) && (m !== 'delivered' || o.paid !== true) && !(m === 'pack' && o.short);
   const needsCount = list ? list.filter((o) => stepOf(o) === 'pack' && o.short).length : 0;
   const modes: Step[] = ['pack', 'packed', 'delivered'];
-  const MODE_WORDS: Record<Step, string> = { pack: 'To pack', packed: 'Ready', delivered: 'Done' };
+  const MODE_WORDS: Record<Step, string> = { pack: 'To pack', packed: 'Ready', delivered: 'Not paid' };
   const count = (m: Step) => (list ? list.filter((o) => inMode(o, m)).length : 0);
   // "Late" opens on whichever side has a late order; otherwise the first side with a card.
   const active: Step = stage ?? modes.find((m) => count(m) > 0) ?? (start === 'packed' ? 'packed' : 'pack');
-  const stage0 = start === 'packed' && stage === null && count('packed') > 0 ? 'packed' : active;
+  const stage0 = start === 'packed' && stage === null && count('packed') > 0 ? 'packed' : start === 'delivered' && stage === null ? 'delivered' : active;
   const mode: Step = stage ?? stage0;
   // Cards on this side: deliveries in route order first, then pickups.
   const ordered = [...deliveries, ...pickups].filter((o) => inMode(o, mode));
@@ -112,7 +109,6 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
       await save(deliveredChange(o));
       // The invoice is made now; the payment is chosen on the card that opens.
       await save(salePayChange(o.saleId, o.origin || o.name, null, '', new Date().toISOString().slice(0, 10)));
-      if (o.partnerId && client) await save(thankYouChange({ partnerId: o.partnerId, customer: o.customer, saleName: o.origin || o.name }, client.session.uid)).catch(() => undefined);
       setStage('delivered');
       await load();
     } catch (e) {
@@ -172,26 +168,6 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
                   <Text style={{ fontSize: 14, color: colors.muted }}>{sub(o)}</Text>
                 </View>
               </Pressable>
-              {n >= 0 && stops.length > 1 ? (
-                <View style={{ gap: 4 }}>
-                  {[-1, 1].map((d) => {
-                    const off = d === -1 ? n === 0 : n === stops.length - 1;
-                    return (
-                      <Pressable
-                        key={d}
-                        disabled={off}
-                        onPress={() => route.put(moveStop(stops, n, d as 1 | -1).map((x) => x.id).join(','))}
-                        accessibilityRole="button"
-                        accessibilityLabel={d === -1 ? 'Move up' : 'Move down'}
-                        testID={d === -1 ? `stop-up-${o.id}` : `stop-down-${o.id}`}
-                        style={{ width: 40, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tint, opacity: off ? 0.35 : 1 }}
-                      >
-                        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>{d === -1 ? '▲' : '▼'}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
             </View>
           );
         })}
@@ -201,7 +177,6 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
 
   const content = (
     <>
-      {closedToday ? <Body>Today is marked as a closed day. This is only a warning.</Body> : null}
       {fromPhone ? <Body muted>No signal. Showing what the phone saw last.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {!list ? <Body muted>{busy ? 'Loading…' : 'Nothing to show yet. Connect to Odoo to load the board.'}</Body> : null}
@@ -219,12 +194,9 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
         </View>
       ) : null}
       {lateOnly ? <Button label="Showing late orders only. Show all" kind="plain" onPress={() => setLateOnly(false)} testID="board-late-off" /> : null}
-      {list && list.length && !ordered.length ? <Body muted>{mode === 'pack' ? 'Nothing to pack.' : mode === 'packed' ? 'Nothing packed and waiting to go.' : 'Nothing delivered yet today.'}</Body> : null}
+      {list && list.length && !ordered.length ? <Body muted>{mode === 'pack' ? 'Nothing to pack.' : mode === 'packed' ? 'Nothing packed and waiting to go.' : 'Nothing unpaid. Every delivered order is paid.'}</Body> : null}
       {mode === 'packed' && stops.length > 1 ? (
         <View style={{ flexDirection: 'row', gap: 10 }} testID="route-card">
-          <View style={{ flex: 1 }}>
-            <Button label="Sort by zip" kind="plain" onPress={() => route.put(sortByZip(stops.map((o) => ({ id: o.id, address: o.address, zip: o.zip ?? '' }))).map((x) => x.id).join(','))} testID="route-sort" />
-          </View>
           {routeUrl ? (
             <View style={{ flex: 1 }}>
               <Button label="Open in Maps" onPress={() => Linking.openURL(routeUrl)} testID="route-open" />
@@ -257,7 +229,7 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
         return (
           <View key={o.id} style={{ gap: 12 }}>
             {o.pickup && idx === stops.length && stops.length ? <SectionLabel>Pickups</SectionLabel> : null}
-          <DoneRow o={o} waitingToSend={isWaiting} />
+          <DoneRow o={o} waitingToSend={isWaiting} onPaid={load} />
           </View>
         );
       }) : null}
@@ -353,7 +325,7 @@ function ProofToggle({ o }: { o: BoardOrder }) {
 const journalKey = (db: string) => `money/journals/${db}`;
 
 /** After Delivered: how did the customer pay? Cash, Cash App, Venmo, or not yet. The invoice is Odoo's. */
-function PaymentCard({ order }: { order: BoardOrder }) {
+function PaymentCard({ order, onPaid }: { order: BoardOrder; onPaid?: () => void }) {
   const { client, db, offline } = useOdoo();
   const { save } = useQueue();
   const [journals, setJournals] = useState<Journal[]>([]);
@@ -390,7 +362,10 @@ function PaymentCard({ order }: { order: BoardOrder }) {
     try {
       const out = await save(salePayChange(order.saleId, name, journalId, label, new Date().toISOString().slice(0, 10)));
       const queued = out.status === 'queued';
-      if (journalId) setPaid(true);
+      if (journalId) {
+        setPaid(true);
+        if (!queued) onPaid?.();
+      }
       setNote(journalId ? (queued ? `Paid with ${label}. Saved on the phone; it goes to Odoo when signal is back.` : `Paid with ${label}. The invoice is in Odoo.`) : 'Not paid yet. The invoice is open in Odoo, under Money.');
     } catch (e) {
       setError(`Odoo would not take that. ${why(e)}`);
@@ -434,7 +409,7 @@ function usePaid(saleId: number): boolean | null {
 }
 
 /** A finished delivery or pickup as one slim card: name, order, date, and Paid or Not paid. Payment is recorded only when asked for. */
-function DoneRow({ o, waitingToSend }: { o: BoardOrder; waitingToSend: boolean }) {
+function DoneRow({ o, waitingToSend, onPaid }: { o: BoardOrder; waitingToSend: boolean; onPaid?: () => void }) {
   const { colors } = useBrand();
   const paid = usePaid(o.saleId);
   const [paying, setPaying] = useState(false);
@@ -454,7 +429,7 @@ function DoneRow({ o, waitingToSend }: { o: BoardOrder; waitingToSend: boolean }
       {o.saleId ? <GoodsList saleId={o.saleId} color={colors.muted} /> : null}
       {waitingToSend ? <Body muted>{`${o.pickup ? 'Picked up' : 'Delivered'} (waiting to send)`}</Body> : null}
       {o.saleId && paid !== true && !paying ? <Button label="Record payment" kind="plain" onPress={() => setPaying(true)} testID={`board-record-${o.id}`} /> : null}
-      {o.saleId && paying ? <PaymentCard order={o} /> : null}
+      {o.saleId && paying ? <PaymentCard order={o} onPaid={onPaid} /> : null}
       {o.saleId && !o.pickup ? <ProofToggle o={o} /> : null}
     </Card>
   );

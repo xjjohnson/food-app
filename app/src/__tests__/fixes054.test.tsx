@@ -51,15 +51,22 @@ describe('more page redesign', () => {
     expect(await loadAppearance()).toBe('phone');
   });
 
-  test('Management opens on People and has Setup and Odoo parts', async () => {
+  test('Management is a page of card rows that open People, Brand, alerts and the Odoo pages', async () => {
     const { odoo } = bakery();
     await open(odoo, '/management', 'owner');
+    expect(screen.getByTestId('open-products')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('open-people'));
+    await settle();
     expect(screen.getByTestId('reload-people')).toBeTruthy();
-    expect(screen.queryByTestId('alerts-card')).toBeNull();
-    await fireEvent.press(screen.getByTestId('mgmt-part-setup'));
-    expect(screen.getByTestId('alerts-card')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('mgmt-back'));
+    await fireEvent.press(screen.getByTestId('open-setup'));
+    await settle();
+    expect(screen.getByTestId('move-settings-card')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('mgmt-back'));
+    await fireEvent.press(screen.getByTestId('open-brand'));
     expect(screen.getByTestId('brand-card')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('mgmt-part-odoo'));
+    await fireEvent.press(screen.getByTestId('mgmt-back'));
+    await fireEvent.press(screen.getByTestId('open-odoo'));
     expect(screen.getByTestId('open-developer')).toBeTruthy();
   });
 

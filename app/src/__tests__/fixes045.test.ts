@@ -72,7 +72,7 @@ describe('Texas cottage-food rules', () => {
   });
 });
 
-import { loadHistory } from '../lib/activities';
+import { loadHistory } from '../lib/history';
 
 describe('changes list', () => {
   test('an empty-to-empty change is hidden, a real one shows with its numbers', async () => {

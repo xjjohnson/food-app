@@ -1,9 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { loadSettings, parseSettings, settingChange, useByDays, writeSettings } from '../lib/appSettings';
+import { loadSettings, movedFromContact, parseSettings, runSetting, settingChange, writeSettings } from '../lib/appSettings';
+import { moveSettings } from '../lib/moveSettings';
 import { OdooClient } from '../lib/odoo';
+import { loadNote } from '../lib/recordNotes';
+import { loadSurveyTests } from '../lib/testSurvey';
 import { moveChange, placesOn, runMove } from '../lib/places';
 import { loadQueue, saveOrQueue, sendQueue } from '../lib/queue';
-import { countChange, loadCountLines, loadExpiring, loadWasteReasons, wasteChange } from '../lib/stock';
+import { countChange, loadCountLines, loadWasteReasons, wasteChange } from '../lib/stock';
 import { loadToday } from '../lib/today';
 import { bakery, FakeOdoo, URL } from '../testing/fakeOdoo';
 
@@ -18,32 +21,68 @@ function shelf(odoo: FakeOdoo) {
 }
 
 describe('settings kept in Odoo', () => {
-  test('lines parse and write back, and the window falls back to 14 days', () => {
+  test('old contact lines parse and write back', () => {
     expect(parseSettings('<p>useByDays=10</p><p>unit.5=cup|120|g</p>')).toEqual({ useByDays: '10', 'unit.5': 'cup|120|g' });
     expect(writeSettings({ a: '1' })).toBe('<p>a=1</p>');
-    expect(useByDays({})).toBe(14);
-    expect(useByDays({ useByDays: '9' })).toBe(9);
-    expect(useByDays({ useByDays: 'x' })).toBe(14);
   });
 
-  test('saving makes the contact once, then changes it, offline or not; Today uses the number', async () => {
+  test('saving makes one system setting per key, offline or not, and an empty value removes it', async () => {
     const { odoo } = bakery();
     const c = await client(odoo);
     odoo.offline = true;
-    expect((await saveOrQueue(c, AsyncStorage, DB, 1, settingChange('useByDays', '30'))).status).toBe('queued');
+    expect((await saveOrQueue(c, AsyncStorage, DB, 1, settingChange('unit.5', 'cup|100|g'))).status).toBe('queued');
     odoo.offline = false;
     await sendQueue(c, AsyncStorage, DB);
     await saveOrQueue(c, AsyncStorage, DB, 1, settingChange('unit.5', 'cup|120|g'));
-    await saveOrQueue(c, AsyncStorage, DB, 1, settingChange('useByDays', '21'));
-    expect(odoo.tables['res.partner']!.filter((p) => p.name === 'Food app settings')).toHaveLength(1);
-    expect(await loadSettings(c)).toEqual({ useByDays: '21', 'unit.5': 'cup|120|g' });
-    // A batch 25 days out is seen with a 30-day window but not a 21-day one.
+    await saveOrQueue(c, AsyncStorage, DB, 1, settingChange('route.2026-12-01', 'stops'));
+    expect(odoo.tables['ir.config_parameter']!.filter((p) => p.key === 'food_app.unit.5')).toHaveLength(1);
+    expect(odoo.tables['res.partner']!.filter((p) => p.name === 'Food app settings')).toHaveLength(0);
+    expect(await loadSettings(c)).toEqual({ 'unit.5': 'cup|120|g', 'route.2026-12-01': 'stops' });
+    await saveOrQueue(c, AsyncStorage, DB, 1, settingChange('route.2026-12-01', ''));
+    expect(await loadSettings(c)).toEqual({ 'unit.5': 'cup|120|g' });
+  });
+
+  test('until moved, the old contact is read; the move puts each line in its new home and leaves removed features behind', async () => {
+    const { odoo } = bakery();
+    const ev = odoo.create('event.event', { name: 'Market', date_begin: '2026-12-05 08:00:00', date_end: '2026-12-05 14:00:00' });
+    const flour = odoo.create('product.product', { name: 'Flour' });
+    odoo.create('res.partner', {
+      name: 'Food app settings',
+      comment: `<p>unit.${flour}=cup|120|g</p><p>test.abc=3|Grape jelly|Less sugar|2|4|3|5|Good|keep</p><p>event.${ev}.bring=jam</p><p>market.2026-12-05=1|2</p><p>market.2026-12-12=1|2</p><p>season.1=09-15|11-30</p>`,
+    });
+    const c = await client(odoo);
+    expect(Object.keys(await loadSettings(c))).toHaveLength(6);
+    expect(await movedFromContact(c)).toBe(false);
+    const first = await moveSettings(c);
+    expect(first).toEqual({ moved: 4, left: ['market.2026-12-12'], dropped: 1 });
+    expect(await loadNote(c, 'product.product', flour, 'unit')).toBe('cup|120|g');
+    expect(await loadNote(c, 'event.event', ev, `event.${ev}.bring`)).toBe('jam');
+    expect(await loadNote(c, 'event.event', ev, 'market.2026-12-05')).toBe('1|2');
+    expect((await loadSurveyTests(c)).tests.map((t) => [t.key, t.taste, t.verdict])).toEqual([['test.abc', 4, 'keep']]);
+    expect(await movedFromContact(c)).toBe(false);
+    // Making the event and tapping again finishes it, and nothing is copied twice.
+    odoo.create('event.event', { name: 'Next', date_begin: '2026-12-12 08:00:00', date_end: '2026-12-12 14:00:00' });
+    expect(await moveSettings(c)).toEqual({ moved: 1, left: [], dropped: 1 });
+    expect((await loadSurveyTests(c)).tests).toHaveLength(1);
+    expect(await movedFromContact(c)).toBe(true);
+  });
+
+  test('Today flags batches by Odoo’s own alert date or an expiration that has passed', async () => {
+    const { odoo } = bakery();
     const s = shelf(odoo);
-    odoo.tables['stock.lot']!.find((l) => l.id === s.lot)!.expiration_date = `${new Date(Date.now() + 25 * 86400000).toISOString().slice(0, 10)} 00:00:00`;
-    expect((await loadExpiring(c, 21)).length).toBe(0);
-    await saveOrQueue(c, AsyncStorage, DB, 1, settingChange('useByDays', '30'));
+    const c = await client(odoo);
+    const lot = odoo.tables['stock.lot']!.find((l) => l.id === s.lot)!;
+    const day = (n: number) => `${new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)} 00:00:00`;
     const owner = { owner: true, production: false, inventory: false, sales: false, shipping: false };
-    expect((await loadToday(c, owner)).find((t) => t.id === 'expiring')!.count).toBe(1);
+    const count = async () => (await loadToday(c, owner)).find((t) => t.id === 'expiring')!.count;
+    lot.expiration_date = day(25);
+    lot.alert_date = day(10);
+    expect(await count()).toBe(0);
+    lot.alert_date = day(-1);
+    expect(await count()).toBe(1);
+    lot.alert_date = false;
+    lot.expiration_date = day(-2);
+    expect(await count()).toBe(1);
   });
 });
 

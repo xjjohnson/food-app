@@ -41,11 +41,11 @@ import {
   batchStep,
   finishReasons,
   qtyWords,
+  packNote,
   suggestBatchNumber,
 } from '../lib/production';
 import { PlanScreen } from './PlanScreen';
 import { DatePicker } from '../components/DatePicker';
-import { loadSettings, shelfLifeDefault } from '../lib/appSettings';
 import { ChecklistCard } from './ChecklistCard';
 import { PhotosCard } from './PhotosCard';
 import { loadAllergens } from '../lib/allergens';
@@ -65,7 +65,7 @@ interface Copy {
 
 const copyKey = (db: string) => `production/v1/${db}`;
 
-type View_ = { page: 'list' } | { page: 'plan'; tab: 'plan' | 'shop' } | { page: 'recipes'; open?: number } | { page: 'week' } | { page: 'start'; recipeId?: number; productId?: number; wantQty?: number } | { page: 'batch'; id: number; started?: boolean };
+type View_ = { page: 'list' } | { page: 'plan'; tab: 'plan' | 'shop' } | { page: 'recipes'; open?: number; newFor?: { variantId: number; from: number } } | { page: 'week' } | { page: 'start'; recipeId?: number; productId?: number; wantQty?: number } | { page: 'batch'; id: number; started?: boolean };
 
 /** Where Production opens: `start`, `recipes`, `recipe:<id>` or `batch:<id>`, from the Make tab and the plus button. */
 function initialView(go?: string): View_ {
@@ -76,6 +76,8 @@ function initialView(go?: string): View_ {
   if (go === 'recipes') return { page: 'recipes' };
   if (go === 'plan') return { page: 'plan', tab: 'plan' };
   if (go === 'week') return { page: 'week' };
+  const nr = /^newrecipe:(\d+):(\d+)$/.exec(go ?? '');
+  if (nr) return { page: 'recipes', newFor: { variantId: Number(nr[1]), from: Number(nr[2]) } };
   const [kind, id] = (go ?? '').split(':');
   const n = Number(id);
   if (kind === 'recipe' && n > 0) return { page: 'recipes', open: n };
@@ -130,7 +132,7 @@ export function ProductionScreen({ go }: { go?: string } = {}) {
 
   if (view.page === 'plan') return <PlanScreen recipes={data?.recipes ?? []} start={view.tab} onBack={() => setView({ page: 'list' })} />;
   if (view.page === 'week') return <WeekPage onBack={() => setView({ page: 'list' })} />;
-  if (view.page === 'recipes') return <RecipesScreen openId={view.open} onBack={() => { setView({ page: 'list' }); load(); }} />;
+  if (view.page === 'recipes') return <RecipesScreen openId={view.open} newFor={view.newFor} onBack={() => { setView({ page: 'list' }); load(); }} />;
   if (view.page === 'start')
     return <StartBatch recipes={data?.recipes ?? []} recipeId={view.recipeId} productId={view.productId} wantQty={view.wantQty} onBack={() => setView({ page: 'list' })} onSaved={(id) => { setView(id ? { page: 'batch', id, started: true } : { page: 'list' }); load(); }} />;
   if (view.page === 'batch') {
@@ -203,7 +205,7 @@ function StartBatch({ recipes, recipeId, productId, wantQty, onBack, onSaved }: 
       try {
         const ids = r.lines.map((l) => l.productId);
         setFree(await loadFreeStock(client, ids));
-        setUnits(await loadStockUnits(client, ids).catch(() => ({})));
+        setUnits(await loadStockUnits(client, [...ids, r.productId]).catch(() => ({})));
       } catch {
         // Not knowing stock is not a reason to stop the batch.
       }
@@ -247,6 +249,7 @@ function StartBatch({ recipes, recipeId, productId, wantQty, onBack, onSaved }: 
     <Screen title={recipe.name} testID="start-screen">
       <Field label={`How many ${/^units?$/i.test(recipe.unit ?? '') ? 'units' : recipe.unit || 'to make'}`} value={qtyText} onChangeText={setQtyText} keyboardType="decimal-pad" testID="batch-qty" />
       <Body muted>{`The recipe makes ${qtyWords(recipe.makes, recipe.unit)}`}</Body>
+      {okQty && packNote(qty, recipe.unit, units[recipe.productId]) ? <Body>{packNote(qty, recipe.unit, units[recipe.productId])}</Body> : null}
       <Segments options={[{ id: 'now', label: 'Start now' }, { id: 'later', label: 'Plan for later' }]} value={later ? 'later' : 'now'} onChange={(v) => setLater(v === 'later')} testID="batch-when" />
       <Segments options={[{ id: 'half', label: 'Half' }, { id: 'one', label: 'Recipe' }, { id: 'double', label: 'Double' }]} value={qty === recipe.makes / 2 ? 'half' : qty === recipe.makes * 2 ? 'double' : qty === recipe.makes ? 'one' : ('' as never)} onChange={(v) => setQtyText(fmtQty(v === 'half' ? recipe.makes / 2 : v === 'double' ? recipe.makes * 2 : recipe.makes))} testID="batch-scale" />
       {priceCost ? <Body muted>{priceCost.cost > 0 ? `Odoo: price ${priceCost.price.toFixed(2)} · cost ${priceCost.cost.toFixed(2)} each` : `Odoo: price ${priceCost.price.toFixed(2)} · no cost set in Odoo yet`}</Body> : null}
@@ -334,7 +337,7 @@ function BatchPage({ id, known, onBack, started }: { id: number; known?: Batch; 
         setLot((x) => x || suggestBatchNumber(detail.name));
         const n = await shelfLifeDays(client, detail.productId);
         setDays(n);
-        const start = useByStart(n, shelfLifeDefault(await loadSettings(client)));
+        const start = useByStart(n, null);
         setSource(start);
         setUseBy((x) => x || start.date);
       }

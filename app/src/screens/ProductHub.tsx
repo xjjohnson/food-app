@@ -1,0 +1,182 @@
+import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { Body, Button, Card, Row, Screen, SectionLabel, Segments } from '../components/ui';
+import { fmtQty, qtyWords, type Recipe } from '../lib/production';
+import { loadMadeBatches, loadStockInfo, loadSummary, STATE_WORDS, type HubSummary, type MadeBatch, type StockInfo } from '../lib/productHub';
+import { PRODUCT_SECTIONS, withoutCosts, type LotRow, type VariantRow } from '../lib/productForm';
+import type { Section } from '../lib/odooForm';
+import { useOdoo } from '../lib/useOdoo';
+import { useRoles } from '../lib/useRoles';
+import { GenericForm } from './GenericForm';
+
+type Tab = 'overview' | 'recipes' | 'stock' | 'batches' | 'edit';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'recipes', label: 'Recipes' },
+  { id: 'stock', label: 'Stock' },
+  { id: 'batches', label: 'Batches' },
+];
+
+const money = (n: number) => `$${n.toFixed(2)}`;
+const yes = (b: boolean) => (b ? 'Yes' : 'No');
+
+/**
+ * One page for one product: Overview, Recipes, Stock, Batches and Edit (every
+ * field of Odoo's product form). Reads come from Odoo; every change is made on
+ * the Edit tab and goes through the queue. Cost is shown to the owner only.
+ */
+export function ProductHub({
+  templateId,
+  variants,
+  lots,
+  recipes,
+  packSection,
+  onRecipe,
+  onVariant,
+  onManage,
+}: {
+  templateId: number;
+  variants: VariantRow[];
+  lots: LotRow[];
+  recipes: Recipe[];
+  packSection: Section | null;
+  onRecipe?: (bomId: number) => void;
+  onVariant: (id: number) => void;
+  onManage?: () => void;
+}) {
+  const { client, offline } = useOdoo();
+  const { roles } = useRoles();
+  const owner = roles.owner;
+  const [tab, setTab] = useState<Tab>('overview');
+  const [sum, setSum] = useState<HubSummary | null>(null);
+  const [stock, setStock] = useState<StockInfo | null>(null);
+  const [made, setMade] = useState<MadeBatch[]>([]);
+  const [error, setError] = useState('');
+  const ids = variants.map((v) => v.id).join(',');
+
+  const load = useCallback(() => {
+    if (!client || offline) return;
+    loadSummary(client, templateId, owner)
+      .then(setSum)
+      .catch((e) => setError(`Couldn’t read this product from Odoo. ${e instanceof Error ? e.message : String(e)}`));
+  }, [client, offline, templateId, owner]);
+  useEffect(load, [load]);
+  useEffect(() => {
+    if (!client || offline || !ids) return;
+    const v = ids.split(',').map(Number);
+    loadStockInfo(client, v).then(setStock).catch(() => undefined);
+    loadMadeBatches(client, v).then(setMade).catch(() => undefined);
+  }, [client, offline, ids]);
+
+  const recipe = recipes[0];
+  return (
+    <Screen title={sum?.name ?? 'Product'} subtitle="Product" testID="product-hub">
+      <Card testID="hub-header">
+        <Body>{sum ? `${money(sum.price)} · ${fmtQty(sum.onHand)} ${sum.unit} on hand` : offline ? 'No signal. Details come from Odoo.' : 'Reading from Odoo…'}</Body>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Button label={tab === 'edit' ? 'Done' : 'Edit'} testID="hub-edit" onPress={() => setTab(tab === 'edit' ? 'overview' : 'edit')} />
+          </View>
+          {recipe ? (
+            <View style={{ flex: 1 }}>
+              <Button label="Make batch" kind="plain" testID="hub-make" onPress={() => router.push(`/area/production?go=start:${recipe.id}`)} />
+            </View>
+          ) : null}
+        </View>
+      </Card>
+      {tab === 'edit' ? null : <Segments options={TABS} value={tab} onChange={setTab} testID="hub-tabs" />}
+      {error ? <Body>{error}</Body> : null}
+
+      {tab === 'overview' ? (
+        <>
+          <Card title="Details" testID="hub-overview">
+            <Row title="Category" value={sum?.category || '—'} />
+            <Row title="Internal reference" value={sum?.reference || '—'} />
+            <Row title="Barcode" value={sum?.barcode || '—'} />
+            <Row title="Can be sold" value={sum ? yes(sum.canSell) : '—'} />
+            <Row title="Can be bought" value={sum ? yes(sum.canBuy) : '—'} />
+            <Row title="Sold in Point of Sale" value={sum ? yes(sum.inPos) : '—'} />
+          </Card>
+          {variants.length > 1 || onManage ? (
+            <Card title="Sizes and variants">
+              {variants.length > 1
+                ? variants.map((v) => <Row key={v.id} title={v.name} value={`${fmtQty(v.onHand)} in stock`} onPress={() => onVariant(v.id)} testID={`variant-${v.id}`} />)
+                : null}
+              {onManage ? <Row title="Add or remove sizes and types" detail="Jar size, jar type and each one’s extra price" onPress={onManage} testID="hub-manage-sizes" /> : null}
+            </Card>
+          ) : null}
+          {owner ? (
+            <View testID="hub-owner-box">
+              <SectionLabel>Owner only</SectionLabel>
+              <Card title="Money">
+                <Row title="Cost" value={sum?.cost == null ? '—' : money(sum.cost)} />
+                <Body muted>Cost is what Odoo has on the product. The app works out no margin.</Body>
+              </Card>
+            </View>
+          ) : null}
+        </>
+      ) : null}
+
+      {tab === 'recipes' ? (
+        <Card title="Recipes" testID="hub-recipes">
+          {recipes.map((r) => (
+            <Row key={r.id} title={r.name} detail={`Makes ${qtyWords(r.makes, r.unit)} · ${r.lines.length} part${r.lines.length === 1 ? '' : 's'}`} onPress={() => (onRecipe ? onRecipe(r.id) : router.push(`/area/production?go=recipe:${r.id}`))} testID={`hub-recipe-${r.id}`} />
+          ))}
+          {!recipes.length ? <Body muted>No recipe yet.</Body> : null}
+          {variants.filter((v) => !recipes.some((r) => r.productId === v.id)).map((v) => (
+            <Row key={v.id} title={`Add recipe for ${v.name}`} detail={recipe ? 'Starts as a copy of the first recipe; change the amounts' : 'Start a new recipe'} onPress={() => router.push(`/area/production?go=newrecipe:${v.id}:${recipe?.id ?? 0}`)} testID={`hub-add-recipe-${v.id}`} />
+          ))}
+        </Card>
+      ) : null}
+
+      {tab === 'stock' ? (
+        <Card title="Stock" testID="hub-stock">
+          <Row title="On hand" value={sum ? `${fmtQty(sum.onHand)} ${sum.unit}`.trim() : '—'} />
+          <Row title="Forecast" value={sum ? `${fmtQty(sum.forecast)} ${sum.unit}`.trim() : '—'} />
+          {stock?.places.map((p, i) => (
+            <Row key={i} title={p.place} detail={p.lot || undefined} value={`${fmtQty(p.onHand)}${p.reserved ? ` (${fmtQty(p.reserved)} set aside)` : ''}`} />
+          ))}
+          <Row title="Reorder at" value={stock?.rule ? `${fmtQty(stock.rule.min)} up to ${fmtQty(stock.rule.max)}` : 'No rule'} />
+          <Body muted>Count stock or change reorder levels from Stock in the bottom bar.</Body>
+        </Card>
+      ) : null}
+
+      {tab === 'batches' ? (
+        <>
+          <Card title="Batches in stock" testID="hub-lots">
+            {lots.map((l) => (
+              <Row key={l.id} title={l.name} detail={`Expires ${l.expiration || 'not set'}. Off the shelf ${l.removal || 'not set'}.`} testID={`lot-${l.id}`} />
+            ))}
+            {!lots.length ? <Body muted>No batches yet.</Body> : null}
+            {lots.length ? <Body muted>Change a batch from Stock, Find a batch.</Body> : null}
+          </Card>
+          <Card title="Recently made">
+            {made.map((m) => (
+              <Row key={m.id} title={m.name} detail={`${STATE_WORDS[m.state] ?? m.state}${m.date ? ` · ${m.date}` : ''}`} value={fmtQty(m.qty)} />
+            ))}
+            {!made.length ? <Body muted>None yet.</Body> : null}
+          </Card>
+        </>
+      ) : null}
+
+      {tab === 'edit' ? (
+        <GenericForm
+          key="product"
+          embedded
+          model="product.template"
+          recordId={templateId}
+          title="Product"
+          noun="Product"
+          sections={owner ? (packSection ? [...PRODUCT_SECTIONS, packSection] : PRODUCT_SECTIONS) : withoutCosts(packSection ? [...PRODUCT_SECTIONS, packSection] : PRODUCT_SECTIONS)}
+          required={['name']}
+          onBack={() => {
+            load();
+            setTab('overview');
+          }}
+          testID="product-form"
+        />
+      ) : null}
+    </Screen>
+  );
+}

@@ -22,7 +22,6 @@ export function badgeText(count: number): string {
 /** Works out every dot from the Today counts and the number of stuck saves. */
 export function buildBadges(items: TodayItem[], stuck: number): Badges {
   const tabs: Badges['tabs'] = {
-    index: n(items, 'tasks'),
     buy: n(items, 'low') + n(items, 'deliveries'),
     make: n(items, 'batches') + n(items, 'expiring'),
     sell: n(items, 'orders'),

@@ -103,7 +103,29 @@ export class FakeOdoo {
   }
 
   private match(r: Rec, domain: unknown[]): boolean {
-    return domain.every((d) => {
+    // Odoo's prefix operators: '|' (or), '&' (and); terms with none are and-ed.
+    const pos = { i: 0 };
+    const term = (): boolean => {
+      const d = domain[pos.i++];
+      if (d === '|') {
+        const a = term();
+        const b = term();
+        return a || b;
+      }
+      if (d === '&') {
+        const a = term();
+        const b = term();
+        return a && b;
+      }
+      return this.matchTerm(r, d);
+    };
+    let ok = true;
+    while (pos.i < domain.length) ok = term() && ok;
+    return ok;
+  }
+
+  private matchTerm(r: Rec, d: unknown): boolean {
+    return [d].every((d) => {
       if (!Array.isArray(d)) return true;
       const [f, op, v] = d as [string, string, unknown];
       if (f.includes('.')) return true; // paths through other tables aren't pretended
@@ -121,6 +143,8 @@ export class FakeOdoo {
         const b = v as string | number;
         return op === '<=' ? a <= b : op === '<' ? a < b : op === '>' ? a > b : a >= b;
       }
+      if (op === '=like') return typeof val === 'string' && val.startsWith(String(v).replace(/%$/, ''));
+      if (op === '=ilike') return typeof val === 'string' && val.toLowerCase() === String(v).toLowerCase();
       if (op === 'ilike') return typeof val === 'string' && val.toLowerCase().includes(String(v).toLowerCase());
       return true;
     });
@@ -189,6 +213,21 @@ export class FakeOdoo {
       case 'create': {
         const vals = { ...(args[0] as Record<string, unknown>) };
         if (model === 'mrp.production') return this.createBatch(vals);
+        if (model === 'uom.uom' && typeof vals.relative_uom_id === 'number') {
+          const ref = (this.tables['uom.uom'] ?? []).find((x) => x.id === vals.relative_uom_id);
+          vals.relative_uom_id = [vals.relative_uom_id, String(ref?.name ?? '')];
+        }
+        if (model === 'survey.user_input' || model === 'survey.survey') {
+          // One2many commands [0, 0, vals] make their own rows, like Odoo.
+          const lines = ((vals.input_line_ids ?? vals.question_ids) as [number, number, Record<string, unknown>][] | undefined) ?? [];
+          const childModel = model === 'survey.user_input' ? 'survey.user_input.line' : 'survey.question';
+          const parentField = model === 'survey.user_input' ? 'user_input_id' : 'survey_id';
+          delete vals.input_line_ids;
+          delete vals.question_ids;
+          const id = this.create(model, vals);
+          for (const l of lines) this.create(childModel, { ...l[2], [parentField]: id });
+          return id;
+        }
         if (model === 'product.supplierinfo') {
           const id = this.create(model, { ...vals, partner_id: [vals.partner_id, String(this.tables['res.partner']!.find((x) => x.id === vals.partner_id)?.name ?? '')] });
           const t = this.tables['product.template']!.find((x) => x.id === vals.product_tmpl_id);

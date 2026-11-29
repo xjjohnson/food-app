@@ -152,6 +152,18 @@ export async function loadExpiring(c: Client, withinDays: number, today = new Da
     .filter((l) => l.qty > 0);
 }
 
+/**
+ * Batches with stock that Odoo itself flags: the lot's Alert Date has come
+ * (set from the product's Alert Time) or its expiration date has passed.
+ */
+export async function loadAlerting(c: Client, today = new Date()): Promise<ExpiringLot[]> {
+  const now = `${addDays(today, 0)} 23:59:59`;
+  const rows = (await c.call('stock.lot', 'search_read', [['&', ['expiration_date', '!=', false], '|', ['alert_date', '<=', now], ['expiration_date', '<=', now]]], { fields: ['name', 'product_id', 'expiration_date', 'product_qty'], order: 'expiration_date asc', limit: 100 })) as Record<string, unknown>[];
+  return rows
+    .map((r) => ({ id: r.id as number, lot: String(r.name), productId: m2oId(r.product_id), product: nameOf(r.product_id), useBy: day(r.expiration_date), qty: Number(r.product_qty ?? 0), days: daysUntil(day(r.expiration_date), today) }))
+    .filter((l) => l.qty > 0);
+}
+
 /** Throw out a whole batch: makes the scrap in Odoo and validates it, so the stock comes off. */
 export function throwOutChange(l: ExpiringLot, now = Date.now()): NewChange {
   const token = `food-app-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -239,10 +251,21 @@ export interface InStockRow {
 }
 
 /** What is on the shelves: every counted product with how much there is, in Odoo's own unit. */
+const storableMemo = new WeakMap<object, Promise<boolean>>();
+/** Whether this Odoo has the Track Inventory switch. Asked once per sign-in: reading every field is slow. */
+function hasStorable(c: Client): Promise<boolean> {
+  let p = storableMemo.get(c);
+  if (!p) {
+    p = (c.call('product.product', 'fields_get', [], { attributes: ['string'] }) as Promise<Record<string, unknown>>).then((f) => 'is_storable' in f);
+    p.catch(() => storableMemo.delete(c));
+    storableMemo.set(c, p);
+  }
+  return p;
+}
+
 export async function loadInStock(c: Client, text: string, kind: StockKind): Promise<InStockRow[]> {
   const domain: unknown[] = text.trim() ? [['name', 'ilike', text.trim()]] : [];
-  const fields = (await c.call('product.product', 'fields_get', [], { attributes: ['string'] })) as Record<string, unknown>;
-  if ('is_storable' in fields) domain.push(['is_storable', '=', true]);
+  if (await hasStorable(c)) domain.push(['is_storable', '=', true]);
   if (kind !== 'all') {
     const roots = (await c.call('product.category', 'search', [[['name', 'ilike', 'raw material']]], {})) as number[];
     if (roots.length) {
@@ -250,7 +273,7 @@ export async function loadInStock(c: Client, text: string, kind: StockKind): Pro
       domain.push(['categ_id', kind === 'raw' ? 'in' : 'not in', all]);
     }
   }
-  const rows = (await c.call('product.product', 'search_read', [domain], { fields: ['display_name', 'name', 'qty_available', 'free_qty', 'uom_id'], order: 'name asc, id asc', limit: 80 })) as Record<string, unknown>[];
+  const rows = (await c.call('product.product', 'search_read', [domain], { fields: ['display_name', 'name', 'qty_available', 'free_qty', 'uom_id'], order: 'name asc, id asc', limit: 1000 })) as Record<string, unknown>[];
   return rows.map((r) => ({ id: r.id as number, name: String(r.display_name || r.name), onHand: Number(r.qty_available ?? 0), free: Number(r.free_qty ?? 0), unit: Array.isArray(r.uom_id) ? String(r.uom_id[1]) : '' }));
 }
 
@@ -295,4 +318,37 @@ export function groupJars(rows: JarRow[], opts: { ingredientIds?: Set<number>; s
   return [...map.values()]
     .filter((g) => opts.showEmpty || g.total > 0)
     .sort((a, b) => (a.soon === undefined ? 1 : 0) - (b.soon === undefined ? 1 : 0) || (a.soon ?? 0) - (b.soon ?? 0) || (b.total > 0 ? 1 : 0) - (a.total > 0 ? 1 : 0) || b.total - a.total || a.name.localeCompare(b.name));
+}
+
+export interface MoveHistoryRow {
+  id: number;
+  date: string;
+  /** Plus when stock came in, minus when it went out. */
+  qty: number;
+  what: string;
+  ref: string;
+}
+
+const USAGE_WORDS: Record<string, string> = { production: 'Batch', supplier: 'Bought', customer: 'Sold', inventory: 'Count or adjustment', internal: 'Moved' };
+
+/** Where a product's stock came from and went: finished moves, newest first, read from Odoo. */
+export async function loadMoveHistory(c: Client, productId: number): Promise<MoveHistoryRow[]> {
+  const moves = (await c.call('stock.move', 'search_read', [[['product_id', '=', productId], ['state', '=', 'done']]], { fields: ['date', 'product_qty', 'location_id', 'location_dest_id', 'reference'], order: 'date desc, id desc', limit: 200 })) as Record<string, unknown>[];
+  const ids = [...new Set(moves.flatMap((m) => [m2oId(m.location_id), m2oId(m.location_dest_id)]).filter(Boolean))];
+  const locs = ids.length ? ((await c.call('stock.location', 'read', [ids], { fields: ['usage'] })) as { id: number; usage?: string }[]) : [];
+  const usage = new Map(locs.map((l) => [l.id, String(l.usage ?? '')]));
+  return moves.map((m) => {
+    const from = usage.get(m2oId(m.location_id)) ?? '';
+    const to = usage.get(m2oId(m.location_dest_id)) ?? '';
+    const qty = Number(m.product_qty ?? 0);
+    const inward = to === 'internal' && from !== 'internal';
+    const outward = from === 'internal' && to !== 'internal';
+    const other = inward ? from : to;
+    let what = USAGE_WORDS[other] ?? 'Moved';
+    if (other === 'production') what = inward ? 'Batch finished' : 'Used in a batch';
+    else if (other === 'inventory') what = inward ? 'Count: added' : 'Count: removed';
+    else if (other === 'customer' && inward) what = 'Returned';
+    else if (other === 'supplier' && outward) what = 'Sent back';
+    return { id: m.id as number, date: day(m.date), qty: inward ? qty : outward ? -qty : 0, what, ref: String(m.reference || '') };
+  });
 }

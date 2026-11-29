@@ -5,7 +5,7 @@
  */
 import { router } from 'expo-router';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, TextInputProps, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, TextInputProps, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Palette } from '../lib/palette';
 import { runInnerBack } from '../lib/innerBack';
@@ -16,19 +16,8 @@ import { useBadges } from '../lib/useBadges';
 
 export const TOUCH = 52;
 
-/** The page look: clean everywhere, "cookbook" (paper, dashed cards, serif titles) on recipe pages. */
-export type Look = 'clean' | 'cookbook';
-const LookContext = createContext<Look>('clean');
 /** True inside a Card: rows there stay flat. A tappable row on the bare page becomes its own card with a small tile. */
 const InCard = createContext(false);
-export const useLook = () => useContext(LookContext);
-/** Wrap recipe pages in this to give them the cookbook look. */
-export function LookScope({ look, children }: { look: Look; children: ReactNode }) {
-  return <LookContext.Provider value={look}>{children}</LookContext.Provider>;
-}
-const SERIF = Platform.select({ ios: 'Georgia', default: 'serif' });
-/** Warm paper tones for the cookbook look in light mode; dark mode keeps the brand dark colors. */
-export const PAPER = { page: '#FFFBEF', card: '#FFFDF6', edge: '#C9A66B' };
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
@@ -38,6 +27,8 @@ const makeStyles = (c: Palette) =>
     headBack: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center' },
     headBackText: { color: c.onHead, fontSize: 18, fontWeight: '700' },
     logo: { width: 40, height: 40, borderRadius: 8, backgroundColor: '#FFFFFF' },
+    footer: { paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.line },
+    sheet: { backgroundColor: c.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, gap: 12, maxHeight: '85%' },
     scroll: { padding: 16, gap: 16, paddingBottom: 120 },
     card: { backgroundColor: c.card, borderRadius: 20, borderWidth: 0, padding: 16, gap: 12, shadowColor: '#1E143C', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
     cardTitle: { fontSize: 20, fontWeight: '800', color: c.text },
@@ -76,18 +67,16 @@ export function useUi() {
 }
 
 /** A page with the brand header. `back` shows a Back button (full pages); the home screen has none. */
-export function Screen({ title, subtitle, back = true, children, right, testID, onRefresh }: { title: string; subtitle?: string; back?: boolean; children: ReactNode; right?: ReactNode; testID?: string; onRefresh?: () => Promise<unknown> | void }) {
+export function Screen({ title, subtitle, back = true, children, right, testID, onRefresh, footer }: { footer?: ReactNode; title: string; subtitle?: string; back?: boolean; children: ReactNode; right?: ReactNode; testID?: string; onRefresh?: () => Promise<unknown> | void }) {
   const s = useUi();
   const { brand, dark } = useBrand();
-  const look = useLook();
-  const paper = look === 'cookbook' && !dark;
   const [refreshing, setRefreshing] = useState(false);
   // A trail of screens in the log: the id of the screen, not what is on it.
   useEffect(() => {
     log.info('screen', testID ?? title);
   }, [testID, title]);
   return (
-    <SafeAreaView style={[s.page, paper && { backgroundColor: PAPER.page }]} edges={['top', 'left', 'right']} testID={testID}>
+    <SafeAreaView style={s.page} edges={['top', 'left', 'right']} testID={testID}>
       <View style={s.head}>
         <View pointerEvents="none" style={{ position: 'absolute', right: -50, top: -70, width: 190, height: 190, borderRadius: 95, backgroundColor: '#FFFFFF', opacity: 0.1 }} />
         {back ? (
@@ -101,7 +90,7 @@ export function Screen({ title, subtitle, back = true, children, right, testID, 
         ) : null}
         {subtitle ? (
           <View style={{ flex: 1 }}>
-            <Text style={[s.headTitle, { flex: 0 }, look === 'cookbook' && { fontFamily: SERIF }]} accessibilityRole="header" numberOfLines={1}>
+            <Text style={[s.headTitle, { flex: 0 }]} accessibilityRole="header" numberOfLines={1}>
               {title}
             </Text>
             <Text style={{ color: s.headTitle.color, opacity: 0.85, fontSize: 14 }} numberOfLines={1}>
@@ -109,7 +98,7 @@ export function Screen({ title, subtitle, back = true, children, right, testID, 
             </Text>
           </View>
         ) : (
-          <Text style={[s.headTitle, look === 'cookbook' && { fontFamily: SERIF }]} accessibilityRole="header" numberOfLines={1}>
+          <Text style={s.headTitle} accessibilityRole="header" numberOfLines={1}>
             {title}
           </Text>
         )}
@@ -133,19 +122,17 @@ export function Screen({ title, subtitle, back = true, children, right, testID, 
       >
         {children}
       </ScrollView>
+      {footer ? <View style={s.footer}>{footer}</View> : null}
     </SafeAreaView>
   );
 }
 
 export function Card({ title, children, testID }: { title?: string; children: ReactNode; testID?: string }) {
   const s = useUi();
-  const look = useLook();
-  const { dark } = useBrand();
-  const book = look === 'cookbook';
   return (
-    <View style={[s.card, book && { borderStyle: 'dashed', borderWidth: 2, borderRadius: 6 }, book && !dark && { backgroundColor: PAPER.card, borderColor: PAPER.edge }]} testID={testID}>
+    <View style={s.card} testID={testID}>
       {title ? (
-        <Text style={[s.cardTitle, book && { fontFamily: SERIF }]} accessibilityRole="header">
+        <Text style={s.cardTitle} accessibilityRole="header">
           {title}
         </Text>
       ) : null}
@@ -293,6 +280,71 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
       <Text style={s.label}>{label}</Text>
       <TextInput style={s.input} placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel={label} {...props} />
     </View>
+  );
+}
+
+/** A short row: the label on the left, a small box to type in on the right. */
+export function InlineField({ label, width = 150, ...props }: TextInputProps & { label: string; width?: number }) {
+  const s = useUi();
+  const { colors } = useBrand();
+  return (
+    <View style={s.row}>
+      <Text style={[s.rowTitle, { flex: 1 }]}>{label}</Text>
+      <TextInput style={[s.input, { width, minHeight: 44, textAlign: 'right' }]} placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel={label} {...props} />
+    </View>
+  );
+}
+
+/** A small round-ended button for one line: a unit, an arrow, a bin. */
+export function MiniButton({ label, onPress, disabled, danger, testID, accessibilityLabel }: { label: string; onPress: () => void; disabled?: boolean; danger?: boolean; testID?: string; accessibilityLabel?: string }) {
+  const s = useUi();
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} testID={testID} style={({ pressed }) => [{ minWidth: 44, minHeight: 44, borderRadius: 22, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }, danger ? s.danger : s.chip, { alignSelf: 'auto' }, disabled && s.disabled, pressed && s.pressed]}>
+      <Text style={[s.buttonText, { fontSize: 16 }, danger ? s.dangerText : s.plainText]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A panel that slides up from the bottom. The page behind stays where it is. */
+export function Sheet({ title, onClose, children, testID }: { title: string; onClose: () => void; children: ReactNode; testID?: string }) {
+  const s = useUi();
+  return (
+    <Modal transparent animationType="slide" onRequestClose={onClose} visible>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }} testID={testID}>
+        <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#00000066' }} onPress={onClose} accessibilityLabel="Close" />
+        <View style={s.sheet}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={[s.cardTitle, { flex: 1 }]} accessibilityRole="header">{title}</Text>
+            <Pressable onPress={onClose} style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Close" testID="sheet-close">
+              <Text style={s.rowValue}>✕</Text>
+            </Pressable>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 12 }}>{children}</ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** A small pop-up list to pick one thing: a unit, or what to do with a line. */
+export function Menu({ title, items, onClose }: { title?: string; items: { label: string; onPress: () => void; disabled?: boolean; danger?: boolean; testID?: string }[]; onClose: () => void }) {
+  const s = useUi();
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onClose} visible>
+      <View style={{ flex: 1, justifyContent: 'center', padding: 32 }}>
+        <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#00000066' }} onPress={onClose} accessibilityLabel="Close" />
+        <View style={[s.card, { maxHeight: '70%', padding: 8, gap: 0 }]}>
+          {title ? <Text style={[s.label, { padding: 10 }]}>{title}</Text> : null}
+          <ScrollView keyboardShouldPersistTaps="handled">
+            {items.map((it) => (
+              <Pressable key={it.label} disabled={it.disabled} onPress={() => { onClose(); it.onPress(); }} style={({ pressed }) => [{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 }, it.disabled && s.disabled, pressed && s.pressed]} accessibilityRole="button" accessibilityLabel={it.label} testID={it.testID}>
+                <Text style={[s.rowTitle, { fontWeight: '600' }, it.danger && { color: s.error.color }]}>{it.label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 

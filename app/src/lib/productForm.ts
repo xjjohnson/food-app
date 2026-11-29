@@ -29,6 +29,15 @@ export const PRODUCT_SECTIONS: Section[] = [
     ],
   },
   {
+    id: 'purchase',
+    title: 'Purchase',
+    fields: [
+      { name: 'supplier_taxes_id', label: 'Purchase taxes', kind: 'many', relation: 'account.tax', domain: [['type_tax_use', '=', 'purchase']], hint: 'Picked from Odoo’s list. The app never works out tax.' },
+      { name: 'purchase_method', label: 'Bill what was', kind: 'select', options: [{ id: 'purchase', label: 'Ordered' }, { id: 'receive', label: 'Received' }] },
+      { name: 'description_purchase', label: 'Description on purchase orders', kind: 'long' },
+    ],
+  },
+  {
     id: 'stock',
     title: 'Stock',
     fields: [
@@ -132,6 +141,7 @@ export const VARIANT_SECTIONS: Section[] = [
       { name: 'default_code', label: 'Internal reference', kind: 'text' },
       { name: 'barcode', label: 'Barcode', kind: 'text' },
       { name: 'lst_price', label: 'Sales price', kind: 'num', hint: 'Includes any extra for this variant. Set in Odoo, shown as is.' },
+      { name: 'price_extra', label: 'Extra price for this size', kind: 'num', readOnly: true, hint: 'Added to the product price by Odoo. Change it on the product under Variants in Odoo.' },
       { name: 'weight', label: 'Weight', kind: 'num' },
       { name: 'volume', label: 'Volume', kind: 'num' },
       { name: 'active', label: 'In use (switch off to archive)', kind: 'bool' },
@@ -151,4 +161,9 @@ export async function findPackagingField(c: Client): Promise<{ name: string; rel
     if (info?.string === 'Packagings' && info.type === 'many2many' && info.relation) return { name, relation: info.relation };
   }
   return null;
+}
+
+/** A form without the cost field, for everyone but the owner. */
+export function withoutCosts(sections: Section[]): Section[] {
+  return sections.map((s) => ({ ...s, fields: s.fields.filter((f) => f.name !== 'standard_price') }));
 }

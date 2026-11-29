@@ -11,9 +11,154 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    release: '0.1.95',
+    release: '0.1.117',
     changes: ['Shopping list, Make draft orders: only the items you ticked go in (all of them if none are ticked), each in its own unit, and an Open my orders button shows the drafts.'],
     test: ['Plan a short batch, Shopping list, tick two items, Make draft orders per supplier, then Open my orders. The draft has just those lines, in grams or ounces as shown.'],
+  },
+  {
+    release: '0.1.116',
+    changes: ['Management, Units: Add standard units. It first lists the common kitchen units Odoo is missing (mg, tsp, tbsp, fl oz, cup, pt, qt, Dozen and so on, each with its amount), then adds them when you tap. Units Odoo already has are not touched, and the amounts chain exactly (1 gal = 4 qt, 1 qt = 2 pt, 1 cup = 8 fl oz).'],
+    test: ['Management, Units, Add standard units: check the list, then tap Add. Check Units in Odoo: tsp, tbsp, cup and the rest are there and lb, oz, g are unchanged.', 'Open the screen again: it says Nothing missing.'],
+  },
+  {
+    release: '0.1.115',
+    changes: ['Market day pages (Check out, Check out and check in, Day totals) now start with an event check. If an Odoo event covers the day, its name shows and your lists save on it. If not, a card offers Make event and continue, with the name Market day and the date filled in. The event is made in Odoo and covers the whole day; rename it later in Make, Events.'],
+    test: ['Market, Day totals with no event for today: the No event card shows. Tap Make event and continue: the green event name shows, and Odoo has the new event.', 'Open Check out the same day: it shows the same event. Save a sheet, then check the event’s notes in Odoo.', 'With no signal and no saved event: the page says entries will wait.'],
+  },
+  {
+    release: '0.1.114',
+    changes: ['Recipe tests are now kept in Odoo Surveys, in a survey called Test batches (made the first time you save a test; needs the Surveys app). Unit helper matches are saved as a note on the ingredient. The delivery board no longer has a saved stop order (no up/down, no Sort by zip): stops show in zip order, with Open in Maps. Management, Odoo setup, Move settings to Odoo now copies each old line straight to its new home: unit matches to the ingredient, tests to Surveys, market day and event lists to the event. A market day with no event stays behind until you make the event. Nothing saves to system settings any more.'],
+    test: ['Management, Odoo setup, Move settings to Odoo: tap it and read the message. Then in Odoo: Surveys has Test batches with an answer per test, and an ingredient’s chatter has a food-app-note:unit note.', 'Make, Recipe tests: add a test, Save, change its scores and Save again: the list shows one test with the newest scores.', 'Stock, Unit helper: save a match and see it on the ingredient’s row.', 'Delivery board: the stops are in zip order and there are no up/down arrows.', 'When it says Done, delete the Food app settings contact.'],
+  },
+  {
+    release: '0.1.113',
+    changes: ['Market day lines (what you take, drawer and day totals) and event bring lists and results are now saved as notes on the Odoo event, so any staff who can open the event can save them. Make an event for the market day first; the app says so if there is none. Lines saved before are still read.'],
+    test: ['Make, Events: make an event for today, then in Market day save a Check out. Open the event in Odoo: its chatter has a note food-app-note:market.', 'Open the event in the app, Bring list and results, Save, then reopen: the text is still there.', 'With no event for the day, Save says to make one first.'],
+  },
+  {
+    release: '0.1.112',
+    changes: ['Saved details (unit matches, market days, test batches, events, routes) now go to Odoo’s own system settings instead of the Food app settings contact. Only Odoo admins can save these. Management, Odoo setup has a Move settings to Odoo button that copies the old lines across; after it says Done you can delete the contact. Use-by alerts now follow Odoo’s own Alert Date and expiration dates on each batch (set from the product’s Alert Time and Expiration Time in Odoo). The Alerts and shelf life page is gone.'],
+    test: ['Management, Odoo setup, Move settings to Odoo: tap it, then check Settings, Technical, System Parameters in Odoo for food_app. lines. Delete the Food app settings contact after.', 'Stock, Unit helper: your saved matches are still there. Save a new one and check it in System Parameters.', 'Home: batches close to use-by match the batches whose Alert Date has come in Odoo.'],
+  },
+  {
+    release: '0.1.111',
+    changes: ['Removed what you don’t use: Tasks (and birthdays, thank-you reminders), seasons, closed days, the month goal and budgets. Home no longer shows Tasks, birthdays or season counts. Prices and seasons is now just Prices. Changes history on record pages stays.'],
+    test: ['Home: no Tasks tile and no plus-button Task. Management, Prices: only Customer groups. Money: no Month goal or Budget. Open a contact: no birthday box. A product page still shows its Changes.'],
+  },
+  {
+    release: '0.1.110',
+    changes: ['Management, Units: a list of Odoo’s Units and Packagings (name, package type, what it contains, reference unit). Open one to change it, or add a new unit. This is Odoo’s own list, so a fixed match like 1 lb = 16 oz belongs here. Cups to pounds for one ingredient still goes in Stock, Unit helper.'],
+    test: ['Management, Units: the list shows lb, oz and so on. Open one, change the name, Save, and check it in Odoo.', 'Add a unit (for example Case, contains 12 Units), Save, and check it in Odoo Units & Packagings.'],
+  },
+  {
+    release: '0.1.109',
+    changes: ['Stock, Unit helper now lists only ingredients (no finished jars), explains itself with an example (1 cup of sugar = 0.44 lb), and shows each ingredient’s saved match on its row.'],
+    test: ['Stock, Unit helper: check only ingredients show, the top card is readable, and an ingredient you saved shows like 1 cup = 120 g. Others say Not set yet.'],
+  },
+  {
+    release: '0.1.108',
+    changes: ['Products: add or remove sizes and types right on the product page, like Odoo’s Attributes & Variants tab. On the Overview tab tap Add or remove sizes and types. Add a jar size or jar type value (pick one Odoo already has or type a new one), take one off, set each value’s extra price, add a whole new option like Jar size or Lid color, or remove an option. Odoo makes and archives the sizes itself.'],
+    test: ['Management, Products, open Pepper Jelly, Overview, Add or remove sizes and types: add a new jar size, then check the product page shows the new size.', 'Tap a value, set an extra price, Save, and check the size price in Odoo.', 'Take a value off: its sizes are archived in Odoo, not deleted.'],
+  },
+  {
+    release: '0.1.107',
+    changes: ['Ingredients and sizes get a page of their own, like products. Ingredient page: Overview, Vendors (with the vendor’s own name, code and price dates), Stock, Buying (purchase history, Prices paid over time, and a Buy more button that makes a draft order) and Used in (recipes). Size page: Overview (jar size and type, barcode, reference, weight, volume), Stock, Batches, Recipe (with Add recipe), and History (stock history and changes). Edit at the top opens the full form. Products get a Purchase section (purchase taxes, bill what was, purchase description). Cost and prices paid show to the owner only.'],
+    test: ['Stock, Ingredient list, open Apricot Halves: tap each tab. Tap Edit, then Done.', 'Vendors, Add a vendor: fill the vendor code and dates, Save, and check it in Odoo.', 'Tap Buy more: a draft purchase order to the first vendor is made in Odoo (not confirmed).', 'Open a product, tap a size: Overview, Stock, Batches, Recipe, History. On a size with no recipe tap Add recipe.', 'Sign in as a helper: no cost or prices paid anywhere on these pages.'],
+  },
+  {
+    release: '0.1.106',
+    changes: ['Product, variant, Batches and Changes pages now use the same white-card look as More and Management. The cream paper look and dashed borders are gone everywhere (recipe look removed), and the page background is a cooler neutral.'],
+    test: ['Open a product that has a recipe (for example Pepper Jelly) and a recipe page: white cards, no cream, no dashed borders.', 'Open one of its sizes: the Variant, Batches and Changes tabs look the same.'],
+  },
+  {
+    release: '0.1.105',
+    changes: ['Jars in stock now shows every jar with stock, including jars that also go into a pack and products far down the A to Z list.', 'Start a batch counted in packs (like Pack of 6) now says how many single jars that adds to stock.', 'Each size (variant) has a Stock history tab: batches finished, sales, counts and adjustments, with date and amount.'],
+    test: ['Make, Jars in stock: Pepper Jelly shows with its 8 oz count. Start a batch of Apricot Freezer Jam: a line under the amount says how many single jars it adds.'],
+  },
+  {
+    release: '0.1.104',
+    changes: [
+      'Sell: the Done tab is now Not paid. It lists delivered and picked-up orders that are still unpaid, and an order leaves it once it is paid. A new Not paid button with a count sits with the other status buttons.',
+      'Invoices: the filter buttons now read All, Paid, Owed, and All is what shows when you open the page.',
+    ],
+    test: [
+      'Sell > Sold: deliver an order, open Not paid, tap Record payment and pick Cash. The order should drop off and the count go down.',
+    ],
+  },
+  {
+    release: '0.1.103',
+    changes: [
+      'Website orders, Pack: tap a line to take it from a different batch, or split it across batches. The suggested batch (oldest use-by first) stays the starting point. What you choose is written to the delivery in Odoo before it is packed.',
+    ],
+    test: [
+      'Open a ready order with a batch-numbered product. Tap its line, move one jar to another batch with + and −, tap Use this. Check the line now lists both batches.',
+      'Tap Pack. In Odoo, open the delivery and check the batches used match.',
+      'Tap the line again and choose Back to the suggestion.',
+    ],
+  },
+  {
+    release: '0.1.102',
+    changes: [
+      'Batches: tap Select (or press and hold a batch) to pick several. Select all picks every batch on that tab. The bar at the bottom names the next step: Confirm, Start cooking or Finish. If Odoo refuses one (for example, not enough stock), it is named in a Result card and stays selected.',
+      'Finishing several at once gives each batch today’s date and its batch name as the batch number, and a use-by from the product’s shelf life. It asks once more before it does.',
+      'The red count on Make and Batches now refreshes a moment after you save, so it no longer shows batches you just finished.',
+    ],
+    test: [
+      'Make > Batches > Planned: tap Select, Select all, then Confirm. Check the batches are Confirmed in Odoo.',
+      'Press and hold one Cooking batch, add another, tap Finish, tap again. Check both are Finished with a batch number.',
+      'Finish the last open batch and look at the red count on Make: it should clear within a few seconds.',
+    ],
+  },
+  {
+    release: '0.1.101',
+    changes: [
+      'Website orders, What to make: batches already planned in Odoo now count. Once planned, the item stops offering "Add to planned batches".',
+      'Plan batches shows what is already planned in Odoo, not only the plan you are building.',
+      'This week lists planned batches that have no day or a day outside this week.',
+    ],
+    test: [
+      'Website orders > What to make: tap Add to planned batches, leave and come back. It should say already planned.',
+      'Make > Plan batches: the planned batches show under Already planned in Odoo.',
+      'Make > This week: the planned count on Make matches what you can see.',
+    ],
+  },
+  {
+    release: '0.1.100',
+    changes: ['Product page: the Edit button at the top now switches to the full form (and back with Done); the extra Edit tab is gone. The Recipes tab lists every size that has no recipe, with Add recipe: it opens a copy of the first recipe for that size so only the amounts and jar change.'],
+    test: ['Open a product with several sizes, tap Recipes: sizes with no recipe show Add recipe for ...', 'Tap one, change the amounts and jar, Save, and check the recipe is in Odoo.', 'Tap Edit at the top: the form shows and Done goes back.'],
+  },
+  {
+    release: '0.1.99',
+    changes: ['Management is rebuilt as a page of card rows: Products, People, Brand, Prices and seasons, Events and booths, Mileage, Alerts and shelf life, Odoo setup, Odoo connection. New Products list (search, All / Sold / Ingredients / Archived, Add product). Opening a product shows one page with tabs: Overview, Recipes, Stock, Batches and Edit (every field of the Odoo product form, with Discard and Save side by side). Cost shows to the owner only.'],
+    test: ['More, Management: a page of rows. Tap each one and check Back returns to the list.', 'Management, Products: search a name, tap a filter, tap a product.', 'On the product page tap Overview, Recipes, Stock, Batches, Edit. Change a price on Edit, tap Save, and check it in Odoo.', 'Sign in as a helper and check Management and cost do not show.'],
+  },
+  {
+    release: '0.1.98',
+    changes: ['Recipe page now matches the approved layout: Cook a batch and Copy on top, one Recipe details card (tap Edit for all fields), every ingredient and by-product on one line with amount, unit list and a ⋮ menu. Add opens a panel from the bottom. Save stays at the bottom with a ⋯ menu.'],
+    test: ['Open a recipe: details are one card; tap Edit to change Makes, Type, Reference.', 'Each ingredient is one line. Tap the unit for a list; tap ⋮ for Move up, Move down, Remove.', 'Tap + Add an ingredient: a panel slides up and the recipe stays behind it. Same for by-products.', 'Save is always at the bottom; ⋯ has Discard and Save as new version.'],
+  },
+  {
+    release: '0.1.97',
+    changes: ['Recipe page, second try: Makes, Unit, Type and Reference are now short rows. An opened ingredient shows amount, unit, ▲ ▼ and ✕ on one line.'],
+    test: ['Recipes, open a recipe: Makes + unit, Type and Reference are one short row each.', 'Tap an ingredient: amount, unit, ▲ ▼ and ✕ are on one line.', 'Add an ingredient: its line opens and the amount box is waiting for a number.'],
+  },
+  {
+    release: '0.1.96',
+    changes: ['The recipe page is much shorter. Product, Makes, Unit, Reference and Type sit in one card. Each ingredient is one line; tap it to change the amount or unit, move it up or down, or remove it. Discard and Save are side by side.'],
+    test: [
+      'Recipes, open a recipe: the top is one card and each ingredient is one line.',
+      'Tap an ingredient, change the amount, tap ▲ or ▼ to move it, then Save.',
+      'Tap Remove on an ingredient and check it goes. Add an ingredient and check its line opens.',
+    ],
+  },
+  {
+    release: '0.1.95',
+    changes: ['Faster loading. Home, the tab dots, What’s in stock and the Ingredient list now show what the phone saved last time right away, then update from Odoo behind it. Home counts are read all at once instead of one by one. Saved copies are wiped when you sign out or switch database.'],
+    test: [
+      'Open the app, go to Home, close the app and open it again: the counts and Also today show at once, then update.',
+      'Buy, Ingredient list, and Make, What’s in stock: open them twice. The second time the list shows straight away.',
+      'Sign out and sign in as someone else: nothing from the first person shows.',
+    ],
   },
   {
     release: '0.1.94',

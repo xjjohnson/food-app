@@ -1,18 +1,19 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Card, Chip, Row, Screen, SectionLabel, useUi } from '../components/ui';
 import { hasAnyRole, roleNames } from '../lib/roles';
 import { plusChoices } from '../lib/tabs';
-import { loadToday, TodayItem } from '../lib/today';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { readCache, writeCache } from '../lib/dataCache';
+import { loadTodayShared, TodayItem } from '../lib/today';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 
 /** Short names for the "All clear" line, and the four big tiles at the top (in this order). */
-const SHORT: Record<string, string> = { 'special-soon': 'birthdays', batches: 'batches', orders: 'orders to pack', expiring: 'use-by dates', low: 'low ingredients', deliveries: 'deliveries', 'web-new': 'new website orders', 'season-now': 'in season', 'season-soon': 'seasons', owed: 'invoices', 'out-today': 'pickups today' };
+const SHORT: Record<string, string> = { batches: 'batches', orders: 'orders to pack', expiring: 'use-by dates', low: 'low ingredients', deliveries: 'deliveries', 'web-new': 'new website orders', owed: 'invoices', 'out-today': 'pickups today' };
 const TILES: { id: string; label: string; hot: boolean }[] = [
-  { id: 'tasks', label: 'Tasks due or late', hot: true },
   { id: 'web-new', label: 'New website orders', hot: false },
   { id: 'expiring', label: 'Close to use-by date', hot: true },
   { id: 'orders', label: 'Orders to pack', hot: false },
@@ -38,10 +39,24 @@ export function HomeScreen() {
   const first = client?.session.name.split(' ')[0] ?? '';
   const [today, setToday] = useState<TodayItem[]>([]);
   // The counts are read again each time Today comes into view, and on pull down.
+  // The last counts show at once (even with no signal); Odoo is read behind them.
+  const cacheWho = client ? { db: client.session.db, uid: client.session.uid } : null;
+  const cdb = cacheWho?.db;
+  const cuid = cacheWho?.uid;
+  useEffect(() => {
+    if (!cdb || !cuid) return;
+    let alive = true;
+    readCache<TodayItem[]>(AsyncStorage, { db: cdb, uid: cuid }, 'today').then((c) => alive && c && setToday((cur) => (cur.length ? cur : c)));
+    return () => {
+      alive = false;
+    };
+  }, [cdb, cuid]);
   const reload = useCallback(async () => {
     if (!client || offline || !hasAnyRole(roles)) return;
     try {
-      setToday(await loadToday(client, roles));
+      const fresh = await loadTodayShared(client, roles);
+      setToday(fresh);
+      void writeCache(AsyncStorage, { db: client.session.db, uid: client.session.uid }, 'today', fresh);
     } catch {
       // Keep the last numbers.
     }
@@ -51,7 +66,7 @@ export function HomeScreen() {
       void reload();
     }, [reload]),
   );
-  const open = (t: TodayItem) => router.push(t.area === 'tasks' ? '/tasks' : (`/area/${t.area}${t.go ? `?go=${t.go}` : ''}` as never));
+  const open = (t: TodayItem) => router.push(`/area/${t.area}${t.go ? `?go=${t.go}` : ''}` as never);
   const tiles = TILES.flatMap((t) => {
     const item = today.find((x) => x.id === t.id);
     return item ? [{ item, label: t.label, hot: t.hot }] : [];
@@ -148,7 +163,6 @@ export function HomeScreen() {
         </>
       ) : null}
 
-      {hasAnyRole(roles) ? <Row title="Tasks" detail="Jobs to do, and special dates" onPress={() => router.push('/tasks')} testID="open-tasks" /> : null}
 
     </Screen>
   );

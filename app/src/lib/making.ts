@@ -45,6 +45,23 @@ export async function loadWeek(c: Client, from = new Date()): Promise<WeekBatch[
     .sort((a, z) => a.day.localeCompare(z.day) || a.id - z.id);
 }
 
+/** Planned batches that are not on a day in this week (no day set, or another week), so they are not lost from view. */
+export async function loadOtherPlanned(c: Client, from = new Date()): Promise<WeekBatch[]> {
+  const days = weekDays(from);
+  const rows = (await c.call('mrp.production', 'search_read', [[['state', 'in', ['draft', 'confirmed']]]], { fields: ['name', 'product_id', 'product_qty', 'state', 'date_start'], limit: 100 })) as Record<string, unknown>[];
+  return rows
+    .map((r) => ({
+      id: r.id as number,
+      name: String(r.name ?? ''),
+      product: Array.isArray(r.product_id) ? String(r.product_id[1] ?? '') : '',
+      qty: Number(r.product_qty ?? 0),
+      state: String(r.state ?? ''),
+      day: typeof r.date_start === 'string' ? r.date_start.slice(0, 10) : '',
+    }))
+    .filter((b) => !days.includes(b.day))
+    .sort((a, z) => a.id - z.id);
+}
+
 /** Moves a batch to another day. Noon, so a time zone can't push it to the next day. */
 export const moveBatchChange = (b: Pick<WeekBatch, 'id' | 'product'>, to: string): NewChange => ({
   label: `Move ${b.product} batch to ${to}`,
@@ -129,8 +146,6 @@ export const loadTests = (s: Settings): TestBatch[] =>
       return t ? [t] : [];
     })
     .sort((a, z) => z.key.localeCompare(a.key));
-
-export const saveTestChange = (t: TestBatch) => settingChange(t.key, testToLine(t));
 
 /** A small draft batch for the test. Not confirmed, so no ingredients are set aside. */
 export function testBatchChange(r: { id: number; productId: number; name: string }, qty: number, stamp: string): NewChange {

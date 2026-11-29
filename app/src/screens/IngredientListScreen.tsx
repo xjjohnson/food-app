@@ -1,6 +1,13 @@
 import { useInnerBack } from '../lib/innerBack';
 import { useCallback, useEffect, useState } from 'react';
-import { Body, Button, Card, ErrorText, Field, Row, Screen, SwitchRow } from '../components/ui';
+import { router } from 'expo-router';
+import { View } from 'react-native';
+import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, Segments, SwitchRow } from '../components/ui';
+import { draftOrderChanges } from '../lib/buying';
+import { PRODUCT_SECTIONS, withoutCosts } from '../lib/productForm';
+import { loadPurchaseHistory, loadStockInfo, loadUsedIn, PO_WORDS, variantIdsOf, type Bought, type StockInfo, type UsedIn } from '../lib/productHub';
+import { useRoles } from '../lib/useRoles';
+import { GenericForm } from './GenericForm';
 import {
   addVendorChange,
   editIngredientChange,
@@ -23,6 +30,7 @@ import { PriceHistoryScreen } from './PriceHistoryScreen';
 import { ProductForm } from './ProductForm';
 import { fmtQty } from '../lib/production';
 import type { NewChange } from '../lib/queue';
+import { useCachedLoad } from '../lib/useCachedLoad';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 
@@ -47,36 +55,33 @@ export function Choose({ title, items, onPick, onBack }: { title: string; items:
 /** The ingredient list: products Odoo can buy, in a category. Open one to change it, or add a new one. */
 export function IngredientListScreen({ onBack }: { onBack: () => void }) {
   const { client, offline } = useOdoo();
-  const [cats, setCats] = useState<Named[]>([]);
+  const { roles } = useRoles();
+  const owner = roles.owner;
   const [cat, setCat] = useState<Named | null | undefined>(undefined);
   const [choosing, setChoosing] = useState(false);
   const [text, setText] = useState('');
-  const [list, setList] = useState<IngredientRow[]>([]);
   const [open, setOpen] = useState<number | 'new' | null>(null);
   const [tick, setTick] = useState(0);
-  const [error, setError] = useState('');
   useInnerBack(open !== null ? () => { setOpen(null); setTick((n) => n + 1); } : choosing ? () => setChoosing(false) : null);
 
+  // The last categories and list show at once; Odoo is read behind them.
+  const catsLoad = useCachedLoad<Named[]>('ingredients/categories', () => loadCategories(client!), [client], { enabled: !!client && !offline });
+  const cats: Named[] = catsLoad.data ?? [];
   useEffect(() => {
-    if (!client || offline) return;
-    loadCategories(client)
-      .then((cs) => {
-        setCats(cs);
-        // Start on the category Odoo calls raw material, if it has one; the person can change it.
-        setCat((cur) => (cur === undefined ? cs.find((c) => /raw material/i.test(c.name)) ?? null : cur));
-      })
-      .catch(() => setCat((cur) => (cur === undefined ? null : cur)));
-  }, [client, offline]);
+    if (catsLoad.data) {
+      // Start on the category Odoo calls raw material, if it has one; the person can change it.
+      setCat((cur) => (cur === undefined ? catsLoad.data!.find((c) => /raw material/i.test(c.name)) ?? null : cur));
+    } else if (catsLoad.error) setCat((cur) => (cur === undefined ? null : cur));
+  }, [catsLoad.data, catsLoad.error]);
 
+  const [q, setQ] = useState('');
   useEffect(() => {
-    if (!client || offline || cat === undefined) return;
-    const t = setTimeout(() => {
-      loadIngredients(client, cat?.id ?? null, text)
-        .then(setList)
-        .catch((e) => setError(`Couldn’t read ingredients from Odoo. ${why(e)}`));
-    }, 250);
+    const t = setTimeout(() => setQ(text), 250);
     return () => clearTimeout(t);
-  }, [client, offline, cat, text, tick]);
+  }, [text]);
+  const listLoad = useCachedLoad<IngredientRow[]>(`ingredients/list/${cat?.id ?? 'all'}/${q.trim().toLowerCase()}`, () => loadIngredients(client!, cat?.id ?? null, q), [client, cat, q, tick], { enabled: !!client && !offline && cat !== undefined });
+  const list: IngredientRow[] = listLoad.data ?? [];
+  const error = listLoad.error ? `Couldn’t read ingredients from Odoo. ${why(listLoad.error)}` : '';
 
   if (choosing)
     return (
@@ -90,10 +95,20 @@ export function IngredientListScreen({ onBack }: { onBack: () => void }) {
         onBack={() => setChoosing(false)}
       />
     );
+  if (open !== null && open !== 'new')
+    return (
+      <IngredientHub
+        id={open}
+        onBack={() => {
+          setOpen(null);
+          setTick((n) => n + 1);
+        }}
+      />
+    );
   if (open !== null)
     return (
       <IngredientForm
-        id={open === 'new' ? null : open}
+        id={null}
         defaultCategory={cat ?? null}
         onBack={() => {
           setOpen(null);
@@ -110,7 +125,7 @@ export function IngredientListScreen({ onBack }: { onBack: () => void }) {
       <Field label="Search by name" value={text} onChangeText={setText} testID="ingredient-search" />
       {error ? <ErrorText>{error}</ErrorText> : null}
       {list.map((i) => (
-        <Row key={i.id} title={i.name} detail={`${i.variants > 1 ? `${i.variants} variants · ` : ''}Cost ${money(i.cost)}`} value={`${fmtQty(i.onHand)} ${i.unit}`.trim()} onPress={() => setOpen(i.id)} testID={`ingredient-${i.id}`} />
+        <Row key={i.id} title={i.name} detail={`${i.variants > 1 ? `${i.variants} variants` : ''}${owner && i.variants > 1 ? ' · ' : ''}${owner ? `Cost ${money(i.cost)}` : ''}` || undefined} value={`${fmtQty(i.onHand)} ${i.unit}`.trim()} onPress={() => setOpen(i.id)} testID={`ingredient-${i.id}`} />
       ))}
       {cat !== undefined && !list.length && !error ? <Body muted>No ingredients here yet.</Body> : null}
       <Button label="Back" kind="plain" onPress={onBack} />
@@ -293,7 +308,7 @@ export function IngredientForm({ id, defaultCategory, onBack, onCreated }: { id:
   );
 }
 
-function VendorForm({ ingredient, line, onSave, onBack }: { ingredient: Ingredient; line: VendorLine | null; onSave: (c: NewChange) => void; onBack: () => void }) {
+export function VendorForm({ ingredient, line, onSave, onBack }: { ingredient: Ingredient; line: VendorLine | null; onSave: (c: NewChange) => void; onBack: () => void }) {
   const { client, offline } = useOdoo();
   const [text, setText] = useState('');
   const [found, setFound] = useState<Named[]>([]);
@@ -301,6 +316,10 @@ function VendorForm({ ingredient, line, onSave, onBack }: { ingredient: Ingredie
   const [price, setPrice] = useState(line ? String(line.price) : '');
   const [minQty, setMinQty] = useState(line ? String(line.minQty) : '1');
   const [days, setDays] = useState(line ? String(line.days) : '0');
+  const [productName, setProductName] = useState(line?.productName ?? '');
+  const [productCode, setProductCode] = useState(line?.productCode ?? '');
+  const [dateStart, setDateStart] = useState(line?.dateStart ?? '');
+  const [dateEnd, setDateEnd] = useState(line?.dateEnd ?? '');
 
   useEffect(() => {
     if (!client || offline || partner) return;
@@ -323,16 +342,219 @@ function VendorForm({ ingredient, line, onSave, onBack }: { ingredient: Ingredie
       </Screen>
     );
   const ok = okMoney(price) && okMoney(minQty) && Number.isInteger(toNum(days)) && toNum(days) >= 0;
-  const v = { partnerId: partner.id, vendor: partner.name, price: toNum(price), minQty: toNum(minQty), days: toNum(days) };
+  const v = { partnerId: partner.id, vendor: partner.name, price: toNum(price), minQty: toNum(minQty), days: toNum(days), productName, productCode, dateStart, dateEnd };
   return (
     <Screen title={`${partner.name}`} testID="vendor-form">
       <Field label="Price" value={price} onChangeText={setPrice} keyboardType="decimal-pad" testID="vendor-price" />
       <Field label="Minimum amount" value={minQty} onChangeText={setMinQty} keyboardType="decimal-pad" testID="vendor-min" />
       <Field label="Days to deliver" value={days} onChangeText={setDays} keyboardType="number-pad" testID="vendor-days" />
+      <Field label="Vendor’s name for it (optional)" value={productName} onChangeText={setProductName} testID="vendor-product-name" />
+      <Field label="Vendor’s code (optional)" value={productCode} onChangeText={setProductCode} testID="vendor-product-code" />
+      <Field label="Price valid from (YYYY-MM-DD, optional)" value={dateStart} onChangeText={setDateStart} testID="vendor-date-start" />
+      <Field label="Price valid to (YYYY-MM-DD, optional)" value={dateEnd} onChangeText={setDateEnd} testID="vendor-date-end" />
       {!ok ? <Body muted>Fill in the price, minimum and days.</Body> : null}
       <Button label="Save" disabled={!ok} testID="save-vendor" onPress={() => onSave(line ? editVendorChange(line, ingredient.name, v) : addVendorChange(ingredient.id, ingredient.name, v))} />
       {line ? <Button label="Remove this vendor" kind="danger" onPress={() => onSave(removeVendorChange(line, ingredient.name))} testID="remove-vendor" /> : null}
       <Button label="Back" kind="plain" onPress={onBack} />
+    </Screen>
+  );
+}
+
+type IngTab = 'overview' | 'vendors' | 'stock' | 'buying' | 'used' | 'edit';
+const ING_TABS: { id: IngTab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'vendors', label: 'Vendors' },
+  { id: 'stock', label: 'Stock' },
+  { id: 'buying', label: 'Buying' },
+  { id: 'used', label: 'Used in' },
+];
+
+/**
+ * One page for one ingredient: Overview, Vendors, Stock, Buying (purchase
+ * history and a draft order) and Used in (recipes), with Edit opening the
+ * full Odoo product form. Cost and prices paid show to the owner only.
+ */
+export function IngredientHub({ id, onBack }: { id: number; onBack: () => void }) {
+  const { client, offline } = useOdoo();
+  const { save } = useQueue();
+  const { roles } = useRoles();
+  const owner = roles.owner;
+  const [tab, setTab] = useState<IngTab>('overview');
+  const [ing, setIng] = useState<Ingredient | null>(null);
+  const [vids, setVids] = useState<number[]>([]);
+  const [stock, setStock] = useState<StockInfo | null>(null);
+  const [bought, setBought] = useState<Bought[]>([]);
+  const [used, setUsed] = useState<UsedIn[]>([]);
+  const [vendor, setVendor] = useState<VendorLine | 'new' | null>(null);
+  const [history, setHistory] = useState(false);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  useInnerBack(vendor ? () => setVendor(null) : history ? () => setHistory(false) : null);
+
+  const load = useCallback(async () => {
+    if (!client || offline) return;
+    try {
+      setIng(await loadIngredient(client, id));
+      const v = await variantIdsOf(client, id);
+      setVids(v);
+      loadStockInfo(client, v).then(setStock).catch(() => undefined);
+      loadPurchaseHistory(client, v, owner).then(setBought);
+      loadUsedIn(client, v).then(setUsed);
+    } catch (e) {
+      setError(`Couldn’t read this ingredient from Odoo. ${why(e)}`);
+    }
+  }, [client, offline, id, owner]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const run = async (change: NewChange) => {
+    setError('');
+    try {
+      const r = await save(change);
+      setNote(r.status === 'queued' ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
+      await load();
+      return true;
+    } catch (e) {
+      setError(`Odoo said no: ${why(e)}`);
+      return false;
+    }
+  };
+
+  if (history) return <PriceHistoryScreen templateId={id} name={ing?.name || 'Ingredient'} onBack={() => setHistory(false)} />;
+  if (vendor && ing)
+    return (
+      <VendorForm
+        ingredient={ing}
+        line={vendor === 'new' ? null : vendor}
+        onSave={async (change) => {
+          if (await run(change)) setVendor(null);
+        }}
+        onBack={() => setVendor(null)}
+      />
+    );
+
+  const first = ing?.vendors[0];
+  const editing = tab === 'edit';
+  const sections = owner ? PRODUCT_SECTIONS : withoutCosts(PRODUCT_SECTIONS);
+  return (
+    <Screen title={ing?.name ?? 'Ingredient'} subtitle="Ingredient" testID="ingredient-hub">
+      <Card testID="ingredient-header">
+        <Body>{ing ? `${fmtQty(ing.onHand)} ${ing.unit} on hand · ${ing.category || 'No category'}` : offline ? 'No signal. Details come from Odoo.' : 'Reading from Odoo…'}</Body>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Button label={editing ? 'Done' : 'Edit'} testID="ingredient-edit" onPress={() => setTab(editing ? 'overview' : 'edit')} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              label="Buy more"
+              kind="plain"
+              testID="ingredient-buy"
+              disabled={!ing}
+              onPress={async () => {
+                if (!ing) return;
+                if (!first) {
+                  setError('Add a vendor first, then Buy more can start an order.');
+                  setTab('vendors');
+                  return;
+                }
+                const [change] = draftOrderChanges([{ productId: vids[0] ?? 0, name: ing.name, qty: Math.max(first.minQty, 1), supplierId: first.partnerId, supplier: first.vendor }], new Date().toISOString().slice(0, 10));
+                if (change && (await run(change))) setNote(`A draft order to ${first.vendor} is made. Open Buy to check and confirm it.`);
+              }}
+            />
+          </View>
+        </View>
+      </Card>
+      {editing ? null : <Segments options={ING_TABS} value={tab} onChange={setTab} testID="ingredient-tabs" />}
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {note ? <Body>{note}</Body> : null}
+
+      {tab === 'overview' && ing ? (
+        <>
+          <Card title="Details" testID="ingredient-overview">
+            <Row title="Category" value={ing.category || '—'} />
+            <Row title="Unit of measure" value={ing.unit || '—'} />
+            <Row title="Reference" value={ing.reference || '—'} />
+            <Row title="Barcode" value={ing.barcode || '—'} />
+            <Row title="Stock is counted" value={ing.tracked ? 'Yes' : 'No'} detail={ing.tracked ? undefined : 'Switch on Track Inventory on the Edit tab, Stock.'} />
+          </Card>
+          <Card title={`Used in ${used.length} recipe${used.length === 1 ? '' : 's'}`}>
+            {used.slice(0, 3).map((u) => (
+              <Row key={u.id} title={u.recipe} value={`${fmtQty(u.qty)} ${u.unit}`.trim()} onPress={() => router.push(`/area/production?go=recipe:${u.id}`)} />
+            ))}
+            {!used.length ? <Body muted>No recipe uses this yet.</Body> : null}
+          </Card>
+          {owner ? (
+            <View testID="ingredient-owner-box">
+              <SectionLabel>Owner only</SectionLabel>
+              <Card title="Money">
+                <Row title="Cost" value={`$${money(ing.cost)}`} detail="Average Cost is set by Odoo from what you pay" />
+              </Card>
+            </View>
+          ) : null}
+        </>
+      ) : null}
+
+      {tab === 'vendors' ? (
+        <Card title="Vendors" testID="ingredient-vendors">
+          {ing?.vendors.map((v) => (
+            <Row key={v.id} title={v.vendor} detail={`Minimum ${fmtQty(v.minQty)} · ${v.days} days${v.productCode ? ` · ${v.productCode}` : ''}`} value={owner ? money(v.price) : undefined} onPress={() => setVendor(v)} testID={`vendor-${v.id}`} />
+          ))}
+          {ing && !ing.vendors.length ? <Body muted>No vendors yet.</Body> : null}
+          <Button label="Add a vendor" kind="plain" onPress={() => setVendor('new')} testID="add-vendor" />
+        </Card>
+      ) : null}
+
+      {tab === 'stock' ? (
+        <Card title="Stock" testID="ingredient-stock">
+          <Row title="On hand" value={ing ? `${fmtQty(ing.onHand)} ${ing.unit}`.trim() : '—'} />
+          {stock?.places.map((p, i) => (
+            <Row key={i} title={p.place} detail={p.lot || undefined} value={fmtQty(p.onHand)} />
+          ))}
+          <Row title="Reorder at" value={stock?.rule ? `${fmtQty(stock.rule.min)} up to ${fmtQty(stock.rule.max)}` : 'No rule'} />
+          <Body muted>Count stock from Stock in the bottom bar. Change reorder levels in Odoo or from Stock.</Body>
+        </Card>
+      ) : null}
+
+      {tab === 'buying' ? (
+        <>
+          <Card title="Purchase history" testID="ingredient-buying">
+            {bought.map((b) => (
+              <Row key={b.id} title={`${b.order}${b.vendor ? ` · ${b.vendor}` : ''}`} detail={`${b.date || 'No date'} · ${fmtQty(b.qty)} ordered, ${fmtQty(b.received)} received · ${PO_WORDS[b.state] ?? b.state}`} value={owner ? `$${money(b.price)}` : undefined} />
+            ))}
+            {!bought.length ? <Body muted>No purchase orders for this yet.</Body> : null}
+          </Card>
+          {owner ? <Button label="Prices paid over time" kind="plain" onPress={() => setHistory(true)} testID="ingredient-history" /> : null}
+        </>
+      ) : null}
+
+      {tab === 'used' ? (
+        <Card title="Used in recipes" testID="ingredient-used">
+          {used.map((u, i) => (
+            <Row key={`${u.id}-${i}`} title={u.recipe} value={`${fmtQty(u.qty)} ${u.unit}`.trim()} onPress={() => router.push(`/area/production?go=recipe:${u.id}`)} testID={`used-${u.id}`} />
+          ))}
+          {!used.length ? <Body muted>No recipe uses this yet.</Body> : null}
+        </Card>
+      ) : null}
+
+      {editing ? (
+        <GenericForm
+          key="ingredient"
+          embedded
+          model="product.template"
+          recordId={id}
+          title="Ingredient"
+          noun="Ingredient"
+          sections={sections}
+          required={['name']}
+          onBack={() => {
+            load();
+            setTab('overview');
+          }}
+          testID="ingredient-form-full"
+        />
+      ) : null}
+      <Button label="Back to the list" kind="plain" onPress={onBack} />
     </Screen>
   );
 }

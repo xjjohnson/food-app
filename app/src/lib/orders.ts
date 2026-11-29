@@ -125,6 +125,23 @@ export function oldestFirst(stock: LotStock[], qty: number, today = new Date().t
   return { picks, short: Math.max(0, Math.round(left * 1000) / 1000) };
 }
 
+/**
+ * Turns the amounts chosen per batch into picks (batches left at zero are
+ * dropped). Each batch is held to what is on the shelf, and the total is held
+ * to what the order needs, so nothing over-takes.
+ */
+export function picksFromAmounts(stock: LotStock[], amounts: Record<number, number>, need: number, today = new Date().toISOString().slice(0, 10)): { picks: LotPick[]; short: number } {
+  const picks: LotPick[] = [];
+  let left = need;
+  for (const s of stock) {
+    const want = Math.max(0, Math.min(Number(amounts[s.lotId] ?? 0), s.qty, left));
+    if (want <= 0) continue;
+    picks.push({ lotId: s.lotId, lot: s.lot, useBy: s.useBy, qty: want, ...(s.useBy && s.useBy < today ? { expired: true } : {}) });
+    left -= want;
+  }
+  return { picks, short: Math.max(0, Math.round(left * 1000) / 1000) };
+}
+
 /** True when what Odoo set aside is already the same batches. */
 export const samePicks = (current: PackLine['current'], picks: LotPick[]) =>
   current.length === picks.length && picks.every((p) => current.some((c) => c.lotId === p.lotId && Math.abs(c.qty - p.qty) < 0.0001));
@@ -275,8 +292,10 @@ export interface ToMake {
   /** What the waiting orders ask for in all. */
   need: number;
   free: number;
-  /** How many more to make. */
+  /** How many more to make, after what is already planned. */
   short: number;
+  /** Already planned in Odoo (open batches), not yet made. */
+  planned: number;
 }
 
 /**
@@ -292,11 +311,26 @@ export async function loadToMake(c: Client, waiting: Order[]): Promise<ToMake[]>
     }
   }
   const free = await loadFree(c, [...need.keys()]);
+  // Batches already planned or running in Odoo count toward what is short.
+  const planned = new Map<number, number>();
+  if (need.size) {
+    try {
+      const rows = (await c.call('mrp.production', 'search_read', [[['state', 'in', ['draft', 'confirmed', 'progress']], ['product_id', 'in', [...need.keys()]]]], { fields: ['product_id', 'product_qty'], limit: 200 })) as Record<string, unknown>[];
+      for (const r of rows) {
+        const id = Array.isArray(r.product_id) ? Number(r.product_id[0]) : 0;
+        planned.set(id, (planned.get(id) ?? 0) + Number(r.product_qty ?? 0));
+      }
+    } catch {
+      // Not known: show the full amount.
+    }
+  }
   const out: ToMake[] = [];
   for (const [productId, n] of need) {
     const f = free.get(productId);
     const short = makeShort(n.qty, f);
-    if (short > 0) out.push({ productId, name: n.name, need: n.qty, free: Math.max(0, f ?? 0), short });
+    if (short <= 0) continue;
+    const have = Math.min(short, planned.get(productId) ?? 0);
+    out.push({ productId, name: n.name, need: n.qty, free: Math.max(0, f ?? 0), short: Math.round((short - have) * 1000) / 1000, planned: have });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }

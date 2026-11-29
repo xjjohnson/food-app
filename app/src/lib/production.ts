@@ -112,6 +112,17 @@ const ODOO_WORDS: Record<string, string> = { draft: 'Draft', confirmed: 'Confirm
 /** "Planned (Odoo: Confirmed)": our word first, Odoo's word in small print beside it. */
 export const stateWithOdoo = (s: BatchState | string): string => `${stateLabel(s)} (Odoo: ${ODOO_WORDS[s] ?? s})`;
 
+/**
+ * When a batch is counted in packs ("Pack of 6") but the product is stocked in
+ * single jars, say how many singles that adds to stock, so a typo is seen before saving.
+ */
+export function packNote(qty: number, recipeUnit?: string, stockUnit?: string): string {
+  const pack = /^pack of (\d+)$/i.exec((recipeUnit ?? '').trim());
+  if (!pack || !Number.isFinite(qty) || qty <= 0) return '';
+  if (stockUnit && stockUnit.trim().toLowerCase() === (recipeUnit ?? '').trim().toLowerCase()) return '';
+  return `That is ${qtyWords(qty, recipeUnit)}, ${fmtQty(qty * Number(pack[1]))} single ${stockUnit && !/^units?$/i.test(stockUnit) ? stockUnit : 'jars'} in stock.`;
+}
+
 /** A quantity without trailing zeros: 4, 2.5. */
 export const fmtQty = (n: number) => String(Math.round(n * 100) / 100);
 

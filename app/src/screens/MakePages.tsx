@@ -1,7 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Body, Button, Card, Field, Row, Screen, Segments, useUi } from '../components/ui';
+import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments, useUi } from '../components/ui';
+import { BULK_WORDS, BulkResult, groupByStep, runBulk } from '../lib/batchBulk';
+import { useQueue } from '../lib/useQueue';
 import type { Palette } from '../lib/palette';
 import { batchStep, fmtQty, groupRecipes, loadBatches, loadRecipes, qtyWords, Batch, Recipe, stateLabel } from '../lib/production';
 import { groupJars, JarRow, loadExpiring, loadInStock } from '../lib/stock';
@@ -38,6 +40,11 @@ const makeStyles = (c: Palette) =>
     chipOff: { backgroundColor: 'transparent', borderWidth: 1, borderStyle: 'dashed', borderColor: c.line },
     chipText: { fontSize: 14, color: c.text },
     chipTextOff: { color: c.muted },
+    pick: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
+    pickOn: { backgroundColor: c.accent, borderColor: c.accent },
+    pickMark: { color: c.card, fontWeight: '800', fontSize: 15 },
+    bcardOn: { borderColor: c.accent, borderWidth: 2 },
+    bar: { backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.line, padding: 12, gap: 8 },
     more: { fontSize: 16, fontWeight: '800', color: c.accent, paddingVertical: 10 },
   });
 
@@ -57,45 +64,142 @@ export function MakeStats({ batches, testID }: { batches: Batch[] | null; testID
   );
 }
 
-/** Batches: stage tabs with counts, a card per batch with how far along it is. */
+/** Batches: stage tabs with counts, a card per batch with how far along it is. Select moves several one step at once. */
 export function MakeBatchesScreen() {
   const { client, offline } = useOdoo();
+  const { save } = useQueue();
   const s = useStyles(makeStyles);
   const ui = useUi();
   const [batches, setBatches] = useState<Batch[] | null>(null);
   const [stage, setStage] = useState<Stage | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [results, setResults] = useState<BulkResult[]>([]);
+  const reload = useCallback(() => {
+    if (!client || offline) return Promise.resolve();
+    return loadBatches(client).then((b) => setBatches([...b.open, ...b.done])).catch(() => setBatches([]));
+  }, [client, offline]);
   useFocusEffect(
     useCallback(() => {
-      if (!client || offline) return;
-      loadBatches(client).then((b) => setBatches([...b.open, ...b.done])).catch(() => setBatches([]));
-    }, [client, offline]),
+      reload();
+    }, [reload]),
   );
   const inStage = (id: Stage) => (batches ?? []).filter((b) => stageOf(b.state) === id);
   // The board opens on the first stage that has a batch.
   const active: Stage = stage ?? STAGES.find((x) => inStage(x.id).length > 0)?.id ?? 'planned';
+  const shown = inStage(active);
+  const canSelect = active !== 'done' && shown.length > 0;
+  const chosen = shown.filter((b) => picked.includes(b.id));
+  const groups = groupByStep(chosen);
+  const stop = () => {
+    setSelecting(false);
+    setPicked([]);
+    setSure(false);
+  };
+  const toggle = (id: number) => {
+    setSure(false);
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  };
+  const goStage = (id: Stage) => {
+    setStage(id);
+    setPicked([]);
+    setSure(false);
+    if (id === 'done') setSelecting(false);
+  };
+  const run = async (step: 'confirm' | 'cook' | 'finish', list: Batch[]) => {
+    if (!client) return;
+    // Finishing writes batch numbers and use-by dates, so it asks once more.
+    if (step === 'finish' && !sure) {
+      setSure(true);
+      return;
+    }
+    setSure(false);
+    setBusy(step);
+    setResults([]);
+    const r = await runBulk(client, save, step, list);
+    setResults(r);
+    setPicked((p) => p.filter((id) => r.some((x) => x.id === id && !x.ok)));
+    await reload();
+    setBusy('');
+  };
+  const failed = results.filter((r) => !r.ok);
+  const doneCount = results.filter((r) => r.ok).length;
+  const bar = selecting ? (
+    <View style={s.bar} testID="batch-bar">
+      <Text style={ui.rowTitle}>{chosen.length ? `${chosen.length} selected` : 'Tap batches to select them'}</Text>
+      {groups.map((g) => (
+        <Button
+          key={g.step}
+          label={`${sure && g.step === 'finish' ? 'Tap again to finish' : BULK_WORDS[g.step].button} ${g.batches.length} ${g.batches.length === 1 ? 'batch' : 'batches'}`}
+          busy={busy === g.step}
+          disabled={!!busy || offline}
+          onPress={() => run(g.step, g.batches)}
+          testID={`bulk-${g.step}`}
+        />
+      ))}
+      {sure ? <Body muted>Each batch gets today’s date and its batch name as the batch number, and a use-by from the product’s shelf life. Change one on its own page afterwards if needed.</Body> : null}
+      <Button label="Done selecting" kind="plain" onPress={stop} testID="bulk-done" />
+    </View>
+  ) : null;
   return (
-    <Screen title="Batches" testID="make-batches-screen">
+    <Screen title="Batches" testID="make-batches-screen" footer={bar}>
       <Button label="Start a batch" onPress={() => router.push('/area/production?go=start')} testID="make-start-batch" />
       <View testID="make-batches">
-        <Segments<Stage> options={STAGES.map((x) => ({ id: x.id, label: `${x.label} (${inStage(x.id).length})` }))} value={active} onChange={setStage} testID="make-stages" />
+        <Segments<Stage> options={STAGES.map((x) => ({ id: x.id, label: `${x.label} (${inStage(x.id).length})` }))} value={active} onChange={goStage} testID="make-stages" />
       </View>
-      {inStage(active).map((b) => (
-        <Pressable key={b.id} style={s.bcard} onPress={() => router.push(`/area/production?go=batch:${b.id}`)} accessibilityRole="button" testID={`make-batch-${b.id}`}>
-          <View style={s.bhead}>
-            <View style={s.btitle}>
-              <Text style={ui.rowTitle}>{`${fmtQty(b.qty)} ${b.product}`}</Text>
-              <Text style={ui.muted}>{b.name}</Text>
+      {canSelect && !offline ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {!selecting ? <Button label="Select" kind="plain" onPress={() => setSelecting(true)} testID="bulk-select" /> : null}
+          {selecting ? <Button label={chosen.length === shown.length ? 'Clear all' : `Select all ${shown.length}`} kind="plain" onPress={() => { setSure(false); setPicked(chosen.length === shown.length ? [] : shown.map((b) => b.id)); }} testID="bulk-all" /> : null}
+        </View>
+      ) : null}
+      {doneCount || failed.length ? (
+        <Card title="Result" testID="bulk-results">
+          {doneCount ? <Body>{`${doneCount} moved forward${results.some((r) => r.queued) ? ' (some saved on the phone, they go to Odoo when signal is back)' : ''}.`}</Body> : null}
+          {failed.map((r) => (
+            <ErrorText key={r.id}>{`${r.name}: ${r.error}`}</ErrorText>
+          ))}
+        </Card>
+      ) : null}
+      {shown.map((b) => {
+        const on = picked.includes(b.id);
+        return (
+          <Pressable
+            key={b.id}
+            style={[s.bcard, on && s.bcardOn]}
+            onPress={() => (selecting ? toggle(b.id) : router.push(`/area/production?go=batch:${b.id}`))}
+            onLongPress={() => {
+              if (!canSelect || offline) return;
+              setSelecting(true);
+              if (!picked.includes(b.id)) toggle(b.id);
+            }}
+            accessibilityRole="button"
+            accessibilityState={selecting ? { selected: on } : undefined}
+            testID={`make-batch-${b.id}`}
+          >
+            <View style={s.bhead}>
+              {selecting ? (
+                <View style={[s.pick, on && s.pickOn]}>
+                  <Text style={s.pickMark}>{on ? '✓' : ''}</Text>
+                </View>
+              ) : null}
+              <View style={s.btitle}>
+                <Text style={ui.rowTitle}>{`${fmtQty(b.qty)} ${b.product}`}</Text>
+                <Text style={ui.muted}>{b.name}</Text>
+              </View>
+              <View style={s.tag}>
+                <Text style={s.tagText}>{stateLabel(b.state)}</Text>
+              </View>
             </View>
-            <View style={s.tag}>
-              <Text style={s.tagText}>{stateLabel(b.state)}</Text>
+            <View style={s.track}>
+              <View style={[s.fill, { width: `${Math.round(((batchStep(b.state) + (b.state === 'progress' ? 0.5 : 0)) / 3) * 100)}%` }]} />
             </View>
-          </View>
-          <View style={s.track}>
-            <View style={[s.fill, { width: `${Math.round(((batchStep(b.state) + (b.state === 'progress' ? 0.5 : 0)) / 3) * 100)}%` }]} />
-          </View>
-        </Pressable>
-      ))}
-      {batches && !inStage(active).length ? <Body muted>{batches.length ? 'Nothing in this stage.' : 'No batches yet. Tap Start a batch.'}</Body> : null}
+          </Pressable>
+        );
+      })}
+      {batches && !shown.length ? <Body muted>{batches.length ? 'Nothing in this stage.' : 'No batches yet. Tap Start a batch.'}</Body> : null}
     </Screen>
   );
 }
@@ -155,7 +259,9 @@ export function MakeJarsScreen() {
     }, [client, offline]),
   );
   // Ingredients are not jars: leave out anything a recipe uses as an ingredient.
-  const ingredientIds = new Set((recipes ?? []).flatMap((r) => r.lines.map((l) => l.productId)));
+  // A jar that is also made here (for example one that goes into a gift pack) still counts as a jar.
+  const madeIds = new Set((recipes ?? []).map((r) => r.productId));
+  const ingredientIds = new Set((recipes ?? []).flatMap((r) => r.lines.map((l) => l.productId)).filter((id) => !madeIds.has(id)));
   const shown = jars ? groupJars(jars, { ingredientIds, showEmpty, text }) : null;
   return (
     <Screen title="Jars in stock" testID="make-jars-screen">
