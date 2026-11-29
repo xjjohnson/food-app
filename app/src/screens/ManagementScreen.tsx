@@ -6,13 +6,14 @@ import { Image, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, SwitchRow } from '../components/ui';
 import { useInnerBack } from '../lib/innerBack';
 import { ProductsScreen } from './ProductsScreen';
+import { UnitsScreen } from './UnitsScreen';
 import { listPeople, Person, roleNames, ROLES, Roles, saveRoles } from '../lib/roles';
 import { setUpMarketStock } from '../lib/marketStock';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 
-type Page = 'products' | 'people' | 'brand' | 'alerts' | 'setup' | 'odoo';
+type Page = 'products' | 'units' | 'people' | 'brand' | 'alerts' | 'setup' | 'odoo';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -198,6 +199,7 @@ export function ManagementScreen() {
     );
 
   if (page === 'products') return <ProductsScreen onBack={() => setPage(null)} />;
+  if (page === 'units') return <UnitsScreen onBack={() => setPage(null)} />;
 
   const back = <Button label="Back" kind="plain" onPress={() => setPage(null)} testID="mgmt-back" />;
 
@@ -277,6 +279,7 @@ export function ManagementScreen() {
       <SectionLabel>Products</SectionLabel>
       <Row title="Products" detail="Every product with its recipes, stock and batches" onPress={() => setPage('products')} testID="open-products" />
       <SectionLabel>People and look</SectionLabel>
+      <Row title="Units" detail="Odoo’s units and packagings, like lb, oz and case" onPress={() => setPage('units')} testID="open-units" />
       <Row title="People" detail="Roles for each person" onPress={() => setPage('people')} testID="open-people" />
       <Row title="Brand" detail="Name, logo and colors from Odoo" onPress={() => setPage('brand')} testID="open-brand" />
       <SectionLabel>Selling</SectionLabel>

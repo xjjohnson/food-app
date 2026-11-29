@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.110',
+    changes: ['Management, Units: a list of Odoo’s Units and Packagings (name, package type, what it contains, reference unit). Open one to change it, or add a new unit. This is Odoo’s own list, so a fixed match like 1 lb = 16 oz belongs here. Cups to pounds for one ingredient still goes in Stock, Unit helper.'],
+    test: ['Management, Units: the list shows lb, oz and so on. Open one, change the name, Save, and check it in Odoo.', 'Add a unit (for example Case, contains 12 Units), Save, and check it in Odoo Units & Packagings.'],
+  },
+  {
     release: '0.1.109',
     changes: ['Stock, Unit helper now lists only ingredients (no finished jars), explains itself with an example (1 cup of sugar = 0.44 lb), and shows each ingredient’s saved match on its row.'],
     test: ['Stock, Unit helper: check only ingredients show, the top card is readable, and an ingredient you saved shows like 1 cup = 120 g. Others say Not set yet.'],
