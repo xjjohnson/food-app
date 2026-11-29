@@ -11,6 +11,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.101',
+    changes: [
+      'Website orders, What to make: batches already planned in Odoo now count. Once planned, the item stops offering "Add to planned batches".',
+      'Plan batches shows what is already planned in Odoo, not only the plan you are building.',
+      'This week lists planned batches that have no day or a day outside this week.',
+    ],
+    test: [
+      'Website orders > What to make: tap Add to planned batches, leave and come back. It should say already planned.',
+      'Make > Plan batches: the planned batches show under Already planned in Odoo.',
+      'Make > This week: the planned count on Make matches what you can see.',
+    ],
+  },
+  {
     release: '0.1.100',
     changes: ['Product page: the Edit button at the top now switches to the full form (and back with Done); the extra Edit tab is gone. The Recipes tab lists every size that has no recipe, with Add recipe: it opens a copy of the first recipe for that size so only the amounts and jar change.'],
     test: ['Open a product with several sizes, tap Recipes: sizes with no recipe show Add recipe for ...', 'Tap one, change the amounts and jar, Save, and check the recipe is in Odoo.', 'Tap Edit at the top: the form shows and Done goes back.'],

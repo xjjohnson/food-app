@@ -121,8 +121,8 @@ export function OrdersScreen({ go }: { go?: string } = {}) {
           <Body muted>These orders are waiting on product. Add one to the planned batches on Make, or tap it to start a batch now with the amount filled in.</Body>
           {toMake.map((m) => (
             <View key={m.productId} style={{ gap: 8 }}>
-              <Row title={`${fmtQty(m.short)} ${m.name}`} detail={`Waiting orders need ${fmtQty(m.need)}, ${fmtQty(m.free)} free`} onPress={() => router.push(makeLink(m.productId, m.short))} testID={`tomake-${m.productId}`} />
-              <Button label={planned[m.productId] ? 'Added to planned batches ✓' : 'Add to planned batches'} kind={planned[m.productId] ? 'plain' : 'main'} onPress={() => (planned[m.productId] ? undefined : addToPlan(m))} testID={`tomake-plan-${m.productId}`} />
+              <Row title={m.short > 0 ? `${fmtQty(m.short)} ${m.name}` : m.name} detail={`Waiting orders need ${fmtQty(m.need)}, ${fmtQty(m.free)} free${m.planned > 0 ? `, ${fmtQty(m.planned)} already planned` : ''}`} onPress={() => router.push(makeLink(m.productId, m.short > 0 ? m.short : m.planned))} testID={`tomake-${m.productId}`} />
+              {m.short > 0 && !planned[m.productId] ? <Button label="Add to planned batches" kind="main" onPress={() => addToPlan(m)} testID={`tomake-plan-${m.productId}`} /> : <Body muted>Already in the planned batches ✓</Body>}
             </View>
           ))}
         </Card>

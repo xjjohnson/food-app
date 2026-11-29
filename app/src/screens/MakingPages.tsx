@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments } from '../components/ui';
 import { loadSettings } from '../lib/appSettings';
 import { useInnerBack } from '../lib/innerBack';
-import { bringKey, EVENT_SECTIONS, EventRow, loadEvents, loadTests, loadWeek, moveBatchChange, resultsKey, saveTestChange, testBatchChange, testKey, TestBatch, versionChanges, weekDays, WeekBatch } from '../lib/making';
+import { bringKey, EVENT_SECTIONS, EventRow, loadEvents, loadTests, loadOtherPlanned, loadWeek, moveBatchChange, resultsKey, saveTestChange, testBatchChange, testKey, TestBatch, versionChanges, weekDays, WeekBatch } from '../lib/making';
 import { fmtQty, loadRecipes, Recipe as RecipeRow } from '../lib/production';
 import { fromLine, toLine } from '../lib/records';
 import { loadRecipe } from '../lib/recipe';
@@ -21,6 +21,7 @@ export function WeekPage({ onBack }: { onBack: () => void }) {
   const { client, offline } = useOdoo();
   const { save } = useQueue();
   const [batches, setBatches] = useState<WeekBatch[] | null>(null);
+  const [other, setOther] = useState<WeekBatch[]>([]);
   const [moving, setMoving] = useState<WeekBatch | null>(null);
   const [error, setError] = useState('');
   const days = weekDays();
@@ -29,6 +30,7 @@ export function WeekPage({ onBack }: { onBack: () => void }) {
     if (!client || offline) return;
     try {
       setBatches(await loadWeek(client));
+      setOther(await loadOtherPlanned(client).catch(() => []));
     } catch (e) {
       setError(`Couldn’t read the week from Odoo. ${why(e)}`);
     }
@@ -43,6 +45,8 @@ export function WeekPage({ onBack }: { onBack: () => void }) {
     try {
       await save(moveBatchChange(moving, to));
       setBatches((l) => (l ? l.map((b) => (b.id === moving.id ? { ...b, day: to } : b)) : l));
+      setOther((l) => l.filter((b) => b.id !== moving.id));
+      load();
       setMoving(null);
     } catch (e) {
       setError(`Odoo would not take that. ${why(e)}`);
@@ -69,11 +73,18 @@ export function WeekPage({ onBack }: { onBack: () => void }) {
           <Card key={d} title={dayName(d)}>
             {!list.length ? <Body muted>Nothing planned.</Body> : null}
             {list.map((b) => (
-              <Row key={b.id} title={`${fmtQty(b.qty)} ${b.product}`} detail={`${b.name} · ${b.state === 'draft' ? 'planned' : 'started'}`} onPress={() => setMoving(b)} testID={`week-batch-${b.id}`} />
+              <Row key={b.id} title={`${fmtQty(b.qty)} ${b.product}`} detail={`${b.name} · ${b.state === 'draft' || b.state === 'confirmed' ? 'planned' : 'started'}`} onPress={() => setMoving(b)} testID={`week-batch-${b.id}`} />
             ))}
           </Card>
         );
       })}
+      {other.length ? (
+        <Card title="Planned, not on a day this week" testID="week-other">
+          {other.map((b) => (
+            <Row key={b.id} title={`${fmtQty(b.qty)} ${b.product}`} detail={`${b.name} · ${b.day ? dayName(b.day) : 'no day yet'} · tap to pick a day`} onPress={() => setMoving(b)} testID={`week-batch-${b.id}`} />
+          ))}
+        </Card>
+      ) : null}
       <Button label="Back" kind="plain" onPress={onBack} />
     </Screen>
   );
