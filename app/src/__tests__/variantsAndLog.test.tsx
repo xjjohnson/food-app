@@ -81,7 +81,7 @@ describe('packagings are units picked on the product (Odoo 19)', () => {
     await settle();
     await fireEvent.press(screen.getByTestId('edit-product-30'));
     await settle();
-    await fireEvent.press(await screen.findByTestId('hub-tabs-edit'));
+    await fireEvent.press(await screen.findByTestId('hub-edit'));
     await settle();
     return settle;
   }
@@ -156,5 +156,37 @@ describe('pickers search Odoo by name', () => {
     expect((await searchRelation(c, 'uom.uom', 'pack', [['name', 'ilike', '6']])).map((r) => r.name)).toEqual(['Pack of 6']);
     odoo.oldNameSearch = true;
     expect((await searchRelation(c, 'uom.uom', 'pack', [['name', 'ilike', '12']])).map((r) => r.name)).toEqual(['Pack of 12']);
+  });
+});
+
+describe('add a recipe for a size that has none', () => {
+  test('the Recipes tab offers it and opens a copy of the first recipe for that size', async () => {
+    await AsyncStorage.clear();
+    const { odoo } = bakery();
+    const k = jam(odoo);
+    const sugar = odoo.create('product.product', { name: 'Sugar', display_name: 'Sugar', uom_id: [1, 'Units'], product_tmpl_id: [99, 'Sugar'] });
+    const bom = odoo.create('mrp.bom', { product_tmpl_id: [30, 'Apricot Freezer Jam'], product_id: [k.a, 'x'], product_qty: 12, product_uom_id: [1, 'Units'], type: 'normal', bom_line_ids: [] });
+    const l = odoo.create('mrp.bom.line', { bom_id: bom, product_id: [sugar, 'Sugar'], product_qty: 2, product_uom_id: [1, 'Units'] });
+    odoo.tables['mrp.bom']!.find((b) => b.id === bom)!.bom_line_ids = [l];
+    globalThis.fetch = ((u: string, i: never) => odoo.fetch(u, i)) as never;
+    const login = { url: URL, db: 'food-test', login: 'baker@example.com' };
+    await AsyncStorage.setItem(ODOO_STORAGE_KEY, JSON.stringify(login));
+    await deviceSecrets().set('odoo.secret', 'key');
+    await setDbKind(AsyncStorage, login, 'test');
+    const settle = async () => {
+      for (let i = 0; i < 30; i++) await act(async () => undefined);
+    };
+    await renderRouter('src/app', { initialUrl: '/lookup' });
+    await settle();
+    await fireEvent.press(await screen.findByTestId('open-product-30'));
+    await settle();
+    await fireEvent.press(await screen.findByTestId('edit-product-30'));
+    await settle();
+    await fireEvent.press(await screen.findByTestId('hub-tabs-recipes'));
+    expect(screen.queryByTestId(`hub-add-recipe-${k.a}`)).toBeNull();
+    await fireEvent.press(await screen.findByTestId(`hub-add-recipe-${k.b}`));
+    await settle();
+    expect(await screen.findByTestId('recipe-editor')).toBeTruthy();
+    expect(screen.getByText(/Sugar/)).toBeTruthy();
   });
 });

@@ -65,7 +65,7 @@ interface Copy {
 
 const copyKey = (db: string) => `production/v1/${db}`;
 
-type View_ = { page: 'list' } | { page: 'plan'; tab: 'plan' | 'shop' } | { page: 'recipes'; open?: number } | { page: 'week' } | { page: 'start'; recipeId?: number; productId?: number; wantQty?: number } | { page: 'batch'; id: number; started?: boolean };
+type View_ = { page: 'list' } | { page: 'plan'; tab: 'plan' | 'shop' } | { page: 'recipes'; open?: number; newFor?: { variantId: number; from: number } } | { page: 'week' } | { page: 'start'; recipeId?: number; productId?: number; wantQty?: number } | { page: 'batch'; id: number; started?: boolean };
 
 /** Where Production opens: `start`, `recipes`, `recipe:<id>` or `batch:<id>`, from the Make tab and the plus button. */
 function initialView(go?: string): View_ {
@@ -76,6 +76,8 @@ function initialView(go?: string): View_ {
   if (go === 'recipes') return { page: 'recipes' };
   if (go === 'plan') return { page: 'plan', tab: 'plan' };
   if (go === 'week') return { page: 'week' };
+  const nr = /^newrecipe:(\d+):(\d+)$/.exec(go ?? '');
+  if (nr) return { page: 'recipes', newFor: { variantId: Number(nr[1]), from: Number(nr[2]) } };
   const [kind, id] = (go ?? '').split(':');
   const n = Number(id);
   if (kind === 'recipe' && n > 0) return { page: 'recipes', open: n };
@@ -130,7 +132,7 @@ export function ProductionScreen({ go }: { go?: string } = {}) {
 
   if (view.page === 'plan') return <PlanScreen recipes={data?.recipes ?? []} start={view.tab} onBack={() => setView({ page: 'list' })} />;
   if (view.page === 'week') return <WeekPage onBack={() => setView({ page: 'list' })} />;
-  if (view.page === 'recipes') return <RecipesScreen openId={view.open} onBack={() => { setView({ page: 'list' }); load(); }} />;
+  if (view.page === 'recipes') return <RecipesScreen openId={view.open} newFor={view.newFor} onBack={() => { setView({ page: 'list' }); load(); }} />;
   if (view.page === 'start')
     return <StartBatch recipes={data?.recipes ?? []} recipeId={view.recipeId} productId={view.productId} wantQty={view.wantQty} onBack={() => setView({ page: 'list' })} onSaved={(id) => { setView(id ? { page: 'batch', id, started: true } : { page: 'list' }); load(); }} />;
   if (view.page === 'batch') {

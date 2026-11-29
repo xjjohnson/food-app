@@ -16,7 +16,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'recipes', label: 'Recipes' },
   { id: 'stock', label: 'Stock' },
   { id: 'batches', label: 'Batches' },
-  { id: 'edit', label: 'Edit' },
 ];
 
 const money = (n: number) => `$${n.toFixed(2)}`;
@@ -75,7 +74,7 @@ export function ProductHub({
         <Body>{sum ? `${money(sum.price)} · ${fmtQty(sum.onHand)} ${sum.unit} on hand` : offline ? 'No signal. Details come from Odoo.' : 'Reading from Odoo…'}</Body>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <Button label="Edit" testID="hub-edit" onPress={() => setTab('edit')} />
+            <Button label={tab === 'edit' ? 'Done' : 'Edit'} testID="hub-edit" onPress={() => setTab(tab === 'edit' ? 'overview' : 'edit')} />
           </View>
           {recipe ? (
             <View style={{ flex: 1 }}>
@@ -84,7 +83,7 @@ export function ProductHub({
           ) : null}
         </View>
       </Card>
-      <Segments options={TABS} value={tab} onChange={setTab} testID="hub-tabs" />
+      {tab === 'edit' ? null : <Segments options={TABS} value={tab} onChange={setTab} testID="hub-tabs" />}
       {error ? <Body>{error}</Body> : null}
 
       {tab === 'overview' ? (
@@ -121,7 +120,10 @@ export function ProductHub({
           {recipes.map((r) => (
             <Row key={r.id} title={r.name} detail={`Makes ${qtyWords(r.makes, r.unit)} · ${r.lines.length} part${r.lines.length === 1 ? '' : 's'}`} onPress={() => (onRecipe ? onRecipe(r.id) : router.push(`/area/production?go=recipe:${r.id}`))} testID={`hub-recipe-${r.id}`} />
           ))}
-          {!recipes.length ? <Body muted>No recipe yet. Add one from Make, Recipes.</Body> : null}
+          {!recipes.length ? <Body muted>No recipe yet.</Body> : null}
+          {variants.filter((v) => !recipes.some((r) => r.productId === v.id)).map((v) => (
+            <Row key={v.id} title={`Add recipe for ${v.name}`} detail={recipe ? 'Starts as a copy of the first recipe; change the amounts' : 'Start a new recipe'} onPress={() => router.push(`/area/production?go=newrecipe:${v.id}:${recipe?.id ?? 0}`)} testID={`hub-add-recipe-${v.id}`} />
+          ))}
         </Card>
       ) : null}
 

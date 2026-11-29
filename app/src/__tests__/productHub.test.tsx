@@ -57,7 +57,7 @@ describe('product management', () => {
     expect(screen.getByTestId('hub-owner-box')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('hub-tabs-stock'));
     expect(screen.getByTestId('hub-stock')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('hub-tabs-edit'));
+    await fireEvent.press(screen.getByTestId('hub-edit'));
     await settle();
     expect(screen.getByTestId('save-form')).toBeTruthy();
     expect(screen.getByTestId('discard-form')).toBeTruthy();

@@ -79,7 +79,7 @@ describe('product screen', () => {
     await settle();
     await fireEvent.press(screen.getByTestId(`edit-product-${k.tmpl}`));
     await settle();
-    await fireEvent.press(await screen.findByTestId('hub-tabs-edit'));
+    await fireEvent.press(await screen.findByTestId('hub-edit'));
     await settle();
     await fireEvent.press(await screen.findByTestId('form-tabs-stock'));
     await fireEvent(screen.getByTestId('f-is_storable'), 'valueChange', true);
