@@ -44,9 +44,9 @@ const dayLabel = (d: string) => {
 const isLate = (r: MoneyRow, today: string) => !r.paid && r.state === 'posted' && !!r.due && r.due < today;
 
 const SHOW: { id: Show; label: string }[] = [
-  { id: 'owed', label: 'Not paid' },
-  { id: 'paid', label: 'Paid' },
   { id: 'all', label: 'All' },
+  { id: 'paid', label: 'Paid' },
+  { id: 'owed', label: 'Not paid' },
 ];
 
 /** Invoices (what customers owe) or Purchase history (every vendor bill): newest first, tap for the lines, mark paid. */
@@ -56,7 +56,7 @@ export function MoneyScreen({ kind, onBack, partnerId, title }: { kind: MoneyKin
   const w = WORDS[kind];
   const [rows, setRows] = useState<MoneyRow[] | null>(null);
   const [fromPhone, setFromPhone] = useState(false);
-  const [show, setShow] = useState<Show>(kind === 'in' ? 'all' : 'owed');
+  const [show, setShow] = useState<Show>('all');
   const [billItems, setBillItems] = useState<Record<number, MoneyLine[]>>({});
   const [text, setText] = useState('');
   const [open, setOpen] = useState<MoneyRow | null>(null);

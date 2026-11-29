@@ -116,6 +116,8 @@ describe('screens', () => {
     };
     await renderRouter('src/app', { initialUrl: '/area/invoices' });
     await settle();
+    expect(await screen.findByTestId(`money-${b.paid}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('money-show-owed'));
     expect(await screen.findByTestId(`money-${b.owed}`)).toBeTruthy();
     expect(screen.queryByTestId(`money-${b.paid}`)).toBeNull();
     await fireEvent.press(screen.getByTestId(`money-${b.owed}`));

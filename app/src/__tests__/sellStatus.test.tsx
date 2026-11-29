@@ -28,7 +28,7 @@ describe('Sell status buttons', () => {
     const { odoo } = bakery();
     seed(odoo);
     const s = await loadOrderStatus(await client(odoo), new Date('2026-11-27T12:00:00Z'));
-    expect(s).toEqual({ packed: 1, toPack: 2, needs: 0, late: 1 });
+    expect(s).toEqual({ packed: 1, toPack: 2, needs: 0, notPaid: 0, late: 1 });
   });
 
   test('customer counts read customers and unpaid invoices', async () => {
