@@ -152,6 +152,18 @@ export async function loadExpiring(c: Client, withinDays: number, today = new Da
     .filter((l) => l.qty > 0);
 }
 
+/**
+ * Batches with stock that Odoo itself flags: the lot's Alert Date has come
+ * (set from the product's Alert Time) or its expiration date has passed.
+ */
+export async function loadAlerting(c: Client, today = new Date()): Promise<ExpiringLot[]> {
+  const now = `${addDays(today, 0)} 23:59:59`;
+  const rows = (await c.call('stock.lot', 'search_read', [['&', ['expiration_date', '!=', false], '|', ['alert_date', '<=', now], ['expiration_date', '<=', now]]], { fields: ['name', 'product_id', 'expiration_date', 'product_qty'], order: 'expiration_date asc', limit: 100 })) as Record<string, unknown>[];
+  return rows
+    .map((r) => ({ id: r.id as number, lot: String(r.name), productId: m2oId(r.product_id), product: nameOf(r.product_id), useBy: day(r.expiration_date), qty: Number(r.product_qty ?? 0), days: daysUntil(day(r.expiration_date), today) }))
+    .filter((l) => l.qty > 0);
+}
+
 /** Throw out a whole batch: makes the scrap in Odoo and validates it, so the stock comes off. */
 export function throwOutChange(l: ExpiringLot, now = Date.now()): NewChange {
   const token = `food-app-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;

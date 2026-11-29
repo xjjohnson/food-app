@@ -46,7 +46,6 @@ import {
 } from '../lib/production';
 import { PlanScreen } from './PlanScreen';
 import { DatePicker } from '../components/DatePicker';
-import { loadSettings, shelfLifeDefault } from '../lib/appSettings';
 import { ChecklistCard } from './ChecklistCard';
 import { PhotosCard } from './PhotosCard';
 import { loadAllergens } from '../lib/allergens';
@@ -338,7 +337,7 @@ function BatchPage({ id, known, onBack, started }: { id: number; known?: Batch; 
         setLot((x) => x || suggestBatchNumber(detail.name));
         const n = await shelfLifeDays(client, detail.productId);
         setDays(n);
-        const start = useByStart(n, shelfLifeDefault(await loadSettings(client)));
+        const start = useByStart(n, null);
         setSource(start);
         setUseBy((x) => x || start.date);
       }

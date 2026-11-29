@@ -103,7 +103,29 @@ export class FakeOdoo {
   }
 
   private match(r: Rec, domain: unknown[]): boolean {
-    return domain.every((d) => {
+    // Odoo's prefix operators: '|' (or), '&' (and); terms with none are and-ed.
+    const pos = { i: 0 };
+    const term = (): boolean => {
+      const d = domain[pos.i++];
+      if (d === '|') {
+        const a = term();
+        const b = term();
+        return a || b;
+      }
+      if (d === '&') {
+        const a = term();
+        const b = term();
+        return a && b;
+      }
+      return this.matchTerm(r, d);
+    };
+    let ok = true;
+    while (pos.i < domain.length) ok = term() && ok;
+    return ok;
+  }
+
+  private matchTerm(r: Rec, d: unknown): boolean {
+    return [d].every((d) => {
       if (!Array.isArray(d)) return true;
       const [f, op, v] = d as [string, string, unknown];
       if (f.includes('.')) return true; // paths through other tables aren't pretended
@@ -121,6 +143,7 @@ export class FakeOdoo {
         const b = v as string | number;
         return op === '<=' ? a <= b : op === '<' ? a < b : op === '>' ? a > b : a >= b;
       }
+      if (op === '=like') return typeof val === 'string' && val.startsWith(String(v).replace(/%$/, ''));
       if (op === 'ilike') return typeof val === 'string' && val.toLowerCase().includes(String(v).toLowerCase());
       return true;
     });
