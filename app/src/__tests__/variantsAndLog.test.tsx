@@ -55,7 +55,6 @@ describe('variants live on the product', () => {
     await settle();
     await fireEvent.press(screen.getByTestId('edit-product-30'));
     await settle();
-    await fireEvent.press(await screen.findByTestId('form-tabs-variants'));
     await fireEvent.press(await screen.findByTestId(`variant-${k.b}`));
     await settle();
     await fireEvent.changeText(await screen.findByTestId('f-barcode'), '12345');
@@ -81,6 +80,8 @@ describe('packagings are units picked on the product (Odoo 19)', () => {
     await fireEvent.press(await screen.findByTestId('open-product-30'));
     await settle();
     await fireEvent.press(screen.getByTestId('edit-product-30'));
+    await settle();
+    await fireEvent.press(await screen.findByTestId('hub-tabs-edit'));
     await settle();
     return settle;
   }

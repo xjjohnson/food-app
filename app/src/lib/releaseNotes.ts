@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.99',
+    changes: ['Management is rebuilt as a page of card rows: Products, People, Brand, Prices and seasons, Events and booths, Mileage, Alerts and shelf life, Odoo setup, Odoo connection. New Products list (search, All / Sold / Ingredients / Archived, Add product). Opening a product shows one page with tabs: Overview, Recipes, Stock, Batches and Edit (every field of the Odoo product form, with Discard and Save side by side). Cost shows to the owner only.'],
+    test: ['More, Management: a page of rows. Tap each one and check Back returns to the list.', 'Management, Products: search a name, tap a filter, tap a product.', 'On the product page tap Overview, Recipes, Stock, Batches, Edit. Change a price on Edit, tap Save, and check it in Odoo.', 'Sign in as a helper and check Management and cost do not show.'],
+  },
+  {
     release: '0.1.98',
     changes: ['Recipe page now matches the approved layout: Cook a batch and Copy on top, one Recipe details card (tap Edit for all fields), every ingredient and by-product on one line with amount, unit list and a ⋮ menu. Add opens a panel from the bottom. Save stays at the bottom with a ⋯ menu.'],
     test: ['Open a recipe: details are one card; tap Edit to change Makes, Type, Reference.', 'Each ingredient is one line. Tap the unit for a list; tap ⋮ for Move up, Move down, Remove.', 'Tap + Add an ingredient: a panel slides up and the recipe stays behind it. Same for by-products.', 'Save is always at the bottom; ⋯ has Discard and Save as new version.'],

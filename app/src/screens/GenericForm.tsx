@@ -2,6 +2,7 @@ import { categoryCostMethod } from '../lib/costing';
 import { HistoryCard } from './TasksScreen';
 import { useInnerBack } from '../lib/innerBack';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { Body, Button, ErrorText, Screen, Segments } from '../components/ui';
 import { allFields, blankValue, changedValues, formProblems, loadDraft, onlyPresent, presentFields, type Draft, type FieldDef, type Section, type Val } from '../lib/odooForm';
 import type { NewChange } from '../lib/queue';
@@ -40,6 +41,8 @@ export interface GenericFormProps {
   saveLabel?: string;
   /** Called after the first field loads, for the screen to learn the draft. */
   onBack: () => void;
+  /** Show inside another screen (the product hub): no own screen or title, and Discard beside Save. */
+  embedded?: boolean;
   testID?: string;
 }
 
@@ -47,7 +50,7 @@ export interface GenericFormProps {
  * Any Odoo form: tabs of fields, one Save that sends only what changed, and
  * pickers for linked records. Fields this Odoo doesn't have are left out.
  */
-export function GenericForm({ model, recordId, title, sections: all, required = [], uniqueField = 'name', defaults = {}, noun, extraTabs = [], onCreated, saveLabel, onBack, testID }: GenericFormProps) {
+export function GenericForm({ model, recordId, title, sections: all, required = [], uniqueField = 'name', defaults = {}, noun, extraTabs = [], onCreated, saveLabel, onBack, embedded, testID }: GenericFormProps) {
   const { client, offline } = useOdoo();
   const { save } = useQueue();
   const [sections, setSections] = useState<Section[]>([]);
@@ -150,8 +153,8 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
     }
   };
 
-  return (
-    <Screen title={recordId ? label || title : `New ${noun.toLowerCase()}`} testID={testID ?? 'generic-form'}>
+  const inner = (
+    <>
       {offline && !recordId ? <Body muted>No signal. You can save the basics now and they go to Odoo when signal is back.</Body> : null}
       {offline && recordId ? <Body muted>No signal. The details come from Odoo.</Body> : null}
       {tabs.length > 1 ? <Segments options={tabs} value={tab} onChange={setTab} testID="form-tabs" /> : null}
@@ -162,8 +165,27 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
       ))}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
-      <Button label={recordId ? (count ? `Save ${count} change${count > 1 ? 's' : ''}` : 'Nothing changed') : saveLabel ?? `Save ${noun.toLowerCase()}`} disabled={!ready} busy={busy} testID="save-form" onPress={doSave} />
-      <Button label="Back" kind="plain" onPress={onBack} />
+      {embedded ? (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Button label="Discard" kind="plain" disabled={!count || busy} testID="discard-form" onPress={() => before && setDraft(before)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button label={count ? `Save ${count}` : 'Nothing changed'} disabled={!ready} busy={busy} testID="save-form" onPress={doSave} />
+          </View>
+        </View>
+      ) : (
+        <>
+          <Button label={recordId ? (count ? `Save ${count} change${count > 1 ? 's' : ''}` : 'Nothing changed') : saveLabel ?? `Save ${noun.toLowerCase()}`} disabled={!ready} busy={busy} testID="save-form" onPress={doSave} />
+          <Button label="Back" kind="plain" onPress={onBack} />
+        </>
+      )}
+    </>
+  );
+  if (embedded) return inner;
+  return (
+    <Screen title={recordId ? label || title : `New ${noun.toLowerCase()}`} testID={testID ?? 'generic-form'}>
+      {inner}
     </Screen>
   );
 }

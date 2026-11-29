@@ -3,12 +3,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { loadSettings, settingChange, shelfLifeDefault, useByDays } from '../lib/appSettings';
 import { useQueue } from '../lib/useQueue';
 import { Image, View } from 'react-native';
-import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments, SwitchRow } from '../components/ui';
+import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, SwitchRow } from '../components/ui';
+import { useInnerBack } from '../lib/innerBack';
+import { ProductsScreen } from './ProductsScreen';
 import { listPeople, Person, roleNames, ROLES, Roles, saveRoles } from '../lib/roles';
 import { setUpMarketStock } from '../lib/marketStock';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
+
+type Page = 'products' | 'people' | 'brand' | 'alerts' | 'setup' | 'odoo';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -166,7 +170,8 @@ export function ManagementScreen() {
   const [open, setOpen] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [part, setPart] = useState<'people' | 'setup' | 'odoo'>('people');
+  const [page, setPage] = useState<Page | null>(null);
+  useInnerBack(page ? () => setPage(null) : null);
 
   const load = useCallback(async () => {
     if (!client) return;
@@ -192,73 +197,96 @@ export function ManagementScreen() {
       </Screen>
     );
 
-  return (
-    <Screen title="Management" testID="management-screen">
-      <Segments
-        value={part}
-        onChange={setPart}
-        options={[{ id: 'people', label: 'People' }, { id: 'setup', label: 'Setup' }, { id: 'odoo', label: 'Odoo' }]}
-        testID="mgmt-part"
-      />
-      {part === 'people' ? (
-      <Card title="People and roles">
-        <Body muted>Roles decide which parts of the app each person sees. They are saved as Tags on each Employee in Odoo, so you can also change them there. What someone may change is still up to their Odoo access rights.</Body>
-        {offline ? <Body muted>No signal: roles can be changed once the phone is back online.</Body> : null}
-        {error ? <ErrorText>{error}</ErrorText> : null}
-        {people?.map((p) => (
-          <View key={p.id}>
-            <Row title={p.name} detail={roleNames(p.roles) || 'No role'} value={open === p.id ? '▲' : '▼'} onPress={() => setOpen(open === p.id ? null : p.id)} testID={`open-person-${p.id}`} />
-            {open === p.id ? (
-              <PersonRoles
-                person={p}
-                onSaved={(np) => {
-                  setPeople((list) => list?.map((x) => (x.id === np.id ? np : x)) ?? null);
-                  if (np.login && np.login === client?.session.login) reloadMine();
-                }}
-              />
-            ) : null}
-          </View>
-        ))}
-        {people && !people.length ? <Body>No employees in Odoo yet. Add them in Odoo’s Employees app.</Body> : null}
-        <Button label="Read again from Odoo" kind="plain" busy={busy} disabled={offline} onPress={load} testID="reload-people" />
-      </Card>
-      ) : null}
+  if (page === 'products') return <ProductsScreen onBack={() => setPage(null)} />;
 
-      {part === 'setup' ? (
-      <>
-      <Card title="Company brand" testID="brand-card">
-        <Body muted>The app’s name, logo and colors come from your company in Odoo (Settings, Companies, and Configure Document Layout for the colors). Change them there; the app follows.</Body>
-        <Row title="Name" value={name} />
-        {brand.logo ? <Image source={{ uri: brand.logo }} style={{ width: 120, height: 60 }} resizeMode="contain" accessibilityLabel="Company logo" /> : <Row title="Logo" value="None in Odoo" />}
-        <Row title="Main color" value={brand.primary || 'None in Odoo'} right={<View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: colors.head }} />} />
-        <Row title="Second color" value={brand.secondary || 'None in Odoo'} right={<View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: colors.second }} />} />
-        <Button label="Read the brand again" kind="plain" disabled={offline} onPress={() => refresh()} testID="refresh-brand" />
-      </Card>
+  const back = <Button label="Back" kind="plain" onPress={() => setPage(null)} testID="mgmt-back" />;
 
-      <Card title="Mileage">
-        <Row title="Mileage" detail="Odometer readings with Odoo’s free Fleet app" onPress={() => router.push('/mileage')} testID="open-mileage" />
-      </Card>
-      <Card title="Events and booths">
-        <Row title="Events and booths" detail="Dates, place, bring-list and results" onPress={() => router.push('/events')} testID="open-events" />
-      </Card>
-      <Card title="Prices and seasons">
-        <Row title="Prices and seasons" detail="Customer groups (price lists) and when products are in season" onPress={() => router.push('/prices')} testID="open-prices" />
-      </Card>
+  if (page === 'people')
+    return (
+      <Screen title="People" subtitle="Who does what in the app" testID="mgmt-people">
+        <Card title="People and roles">
+          <Body muted>Roles decide which parts of the app each person sees. They are saved as Tags on each Employee in Odoo, so you can also change them there. What someone may change is still up to their Odoo access rights.</Body>
+          {offline ? <Body muted>No signal: roles can be changed once the phone is back online.</Body> : null}
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          {people?.map((p) => (
+            <View key={p.id}>
+              <Row title={p.name} detail={roleNames(p.roles) || 'No role'} value={open === p.id ? '▲' : '▼'} onPress={() => setOpen(open === p.id ? null : p.id)} testID={`open-person-${p.id}`} />
+              {open === p.id ? (
+                <PersonRoles
+                  person={p}
+                  onSaved={(np) => {
+                    setPeople((list) => list?.map((x) => (x.id === np.id ? np : x)) ?? null);
+                    if (np.login && np.login === client?.session.login) reloadMine();
+                  }}
+                />
+              ) : null}
+            </View>
+          ))}
+          {people && !people.length ? <Body>No employees in Odoo yet. Add them in Odoo’s Employees app.</Body> : null}
+          <Button label="Read again from Odoo" kind="plain" busy={busy} disabled={offline} onPress={load} testID="reload-people" />
+        </Card>
+        {back}
+      </Screen>
+    );
 
-      <StockAlerts />
-      <ShelfLifeDefault />
-      </>
-      ) : null}
+  if (page === 'brand')
+    return (
+      <Screen title="Brand" subtitle="Name, logo and colors" testID="mgmt-brand">
+        <Card title="Company brand" testID="brand-card">
+          <Body muted>The app’s name, logo and colors come from your company in Odoo (Settings, Companies, and Configure Document Layout for the colors). Change them there; the app follows.</Body>
+          <Row title="Name" value={name} />
+          {brand.logo ? <Image source={{ uri: brand.logo }} style={{ width: 120, height: 60 }} resizeMode="contain" accessibilityLabel="Company logo" /> : <Row title="Logo" value="None in Odoo" />}
+          <Row title="Main color" value={brand.primary || 'None in Odoo'} right={<View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: colors.head }} />} />
+          <Row title="Second color" value={brand.secondary || 'None in Odoo'} right={<View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: colors.second }} />} />
+          <Button label="Read the brand again" kind="plain" disabled={offline} onPress={() => refresh()} testID="refresh-brand" />
+        </Card>
+        {back}
+      </Screen>
+    );
 
-      {part === 'odoo' ? (
+  if (page === 'alerts')
+    return (
+      <Screen title="Alerts and shelf life" subtitle="Use-by days" testID="mgmt-alerts">
+        <StockAlerts />
+        <ShelfLifeDefault />
+        {back}
+      </Screen>
+    );
+
+  if (page === 'setup')
+    return (
+      <Screen title="Odoo setup" subtitle="Changes in Odoo, only when you tap" testID="mgmt-setup">
+        <MarketStockCard />
+        {back}
+      </Screen>
+    );
+
+  if (page === 'odoo')
+    return (
+      <Screen title="Odoo connection" subtitle="Check and test database" testID="mgmt-odoo">
         <Card title="Odoo connection" testID="odoo-card">
           <Body muted>Check that Odoo is set up the way the app needs, and use the test database. The check only reads. It never changes Odoo.</Body>
           <Row title="Connection check and test database" detail="Developer screen" onPress={() => router.push('/developer')} testID="open-developer" />
         </Card>
-      ) : null}
-      {part === 'odoo' ? (
-        <MarketStockCard />
-      ) : null}
+        {back}
+      </Screen>
+    );
+
+  return (
+    <Screen title="Management" subtitle="Owner only" testID="management-screen">
+      <SectionLabel>Products</SectionLabel>
+      <Row title="Products" detail="Every product with its recipes, stock and batches" onPress={() => setPage('products')} testID="open-products" />
+      <SectionLabel>People and look</SectionLabel>
+      <Row title="People" detail="Roles for each person" onPress={() => setPage('people')} testID="open-people" />
+      <Row title="Brand" detail="Name, logo and colors from Odoo" onPress={() => setPage('brand')} testID="open-brand" />
+      <SectionLabel>Selling</SectionLabel>
+      <Row title="Prices and seasons" detail="Customer groups and when products are in season" onPress={() => router.push('/prices')} testID="open-prices" />
+      <Row title="Events and booths" detail="Dates, place, bring-list and results" onPress={() => router.push('/events')} testID="open-events" />
+      <Row title="Mileage" detail="Odometer readings with Odoo’s free Fleet app" onPress={() => router.push('/mileage')} testID="open-mileage" />
+      <SectionLabel>Odoo</SectionLabel>
+      <Row title="Alerts and shelf life" detail="How many days ahead use-by alerts show" onPress={() => setPage('alerts')} testID="open-alerts" />
+      <Row title="Odoo setup" detail="Market stock" onPress={() => setPage('setup')} testID="open-setup" />
+      <Row title="Odoo connection" detail="Check and test database" onPress={() => setPage('odoo')} testID="open-odoo" />
     </Screen>
   );
 }
