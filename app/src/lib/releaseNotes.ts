@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.109',
+    changes: ['Stock, Unit helper now lists only ingredients (no finished jars), explains itself with an example (1 cup of sugar = 0.44 lb), and shows each ingredient’s saved match on its row.'],
+    test: ['Stock, Unit helper: check only ingredients show, the top card is readable, and an ingredient you saved shows like 1 cup = 120 g. Others say Not set yet.'],
+  },
+  {
     release: '0.1.108',
     changes: ['Products: add or remove sizes and types right on the product page, like Odoo’s Attributes & Variants tab. On the Overview tab tap Add or remove sizes and types. Add a jar size or jar type value (pick one Odoo already has or type a new one), take one off, set each value’s extra price, add a whole new option like Jar size or Lid color, or remove an option. Odoo makes and archives the sizes itself.'],
     test: ['Management, Products, open Pepper Jelly, Overview, Add or remove sizes and types: add a new jar size, then check the product page shows the new size.', 'Tap a value, set an extra price, Save, and check the size price in Odoo.', 'Take a value off: its sizes are archived in Odoo, not deleted.'],
