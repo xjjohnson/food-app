@@ -6,6 +6,7 @@ import { m2oId } from '../lib/odoo';
 import { fmtQty, loadRecipes, qtyWords, type Recipe } from '../lib/production';
 import { findPackagingField, loadLots, loadVariants, PRODUCT_SECTIONS, VARIANT_SECTIONS, type LotRow, type VariantRow } from '../lib/productForm';
 import type { Section } from '../lib/odooForm';
+import { loadMoveHistory, type MoveHistoryRow } from '../lib/stock';
 import { useOdoo } from '../lib/useOdoo';
 import { GenericForm } from './GenericForm';
 import { ProductHub } from './ProductHub';
@@ -22,6 +23,11 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   const [variants, setVariants] = useState<VariantRow[]>([]);
   const [lots, setLots] = useState<LotRow[]>([]);
   const [variant, setVariant] = useState<number | null>(null);
+  const [history, setHistory] = useState<MoveHistoryRow[] | null>(null);
+  useEffect(() => {
+    setHistory(null);
+    if (variant && client && !offline) loadMoveHistory(client, variant).then(setHistory).catch(() => setHistory([]));
+  }, [client, offline, variant]);
   // A product that has a recipe is one page with the recipe: it gets a Recipe tab and the cookbook look.
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [recipeList, setRecipeList] = useState<Recipe[]>([]);
@@ -76,6 +82,15 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
         }}
         testID="variant-form"
         extraTabs={[
+          { id: 'vhistory', label: 'Stock history', render: () => (
+            <Card title="Stock history (newest first)" testID="variant-history">
+              {(history ?? []).map((h) => (
+                <Row key={h.id} title={h.what} detail={`${h.date}${h.ref ? ` · ${h.ref}` : ''}`} value={`${h.qty > 0 ? '+' : ''}${fmtQty(h.qty)}`} />
+              ))}
+              {history && !history.length ? <Body muted>Nothing has moved yet.</Body> : null}
+              {!history ? <Body muted>{offline ? 'Needs a signal.' : 'Loading…'}</Body> : null}
+            </Card>
+          ) },
           { id: 'vbatches', label: 'Batches', render: () => (
             <Card title="Batches">
               {lots.filter((l) => l.productId === variant).map((l) => (

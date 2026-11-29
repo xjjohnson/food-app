@@ -307,3 +307,36 @@ export function groupJars(rows: JarRow[], opts: { ingredientIds?: Set<number>; s
     .filter((g) => opts.showEmpty || g.total > 0)
     .sort((a, b) => (a.soon === undefined ? 1 : 0) - (b.soon === undefined ? 1 : 0) || (a.soon ?? 0) - (b.soon ?? 0) || (b.total > 0 ? 1 : 0) - (a.total > 0 ? 1 : 0) || b.total - a.total || a.name.localeCompare(b.name));
 }
+
+export interface MoveHistoryRow {
+  id: number;
+  date: string;
+  /** Plus when stock came in, minus when it went out. */
+  qty: number;
+  what: string;
+  ref: string;
+}
+
+const USAGE_WORDS: Record<string, string> = { production: 'Batch', supplier: 'Bought', customer: 'Sold', inventory: 'Count or adjustment', internal: 'Moved' };
+
+/** Where a product's stock came from and went: finished moves, newest first, read from Odoo. */
+export async function loadMoveHistory(c: Client, productId: number): Promise<MoveHistoryRow[]> {
+  const moves = (await c.call('stock.move', 'search_read', [[['product_id', '=', productId], ['state', '=', 'done']]], { fields: ['date', 'product_qty', 'location_id', 'location_dest_id', 'reference'], order: 'date desc, id desc', limit: 200 })) as Record<string, unknown>[];
+  const ids = [...new Set(moves.flatMap((m) => [m2oId(m.location_id), m2oId(m.location_dest_id)]).filter(Boolean))];
+  const locs = ids.length ? ((await c.call('stock.location', 'read', [ids], { fields: ['usage'] })) as { id: number; usage?: string }[]) : [];
+  const usage = new Map(locs.map((l) => [l.id, String(l.usage ?? '')]));
+  return moves.map((m) => {
+    const from = usage.get(m2oId(m.location_id)) ?? '';
+    const to = usage.get(m2oId(m.location_dest_id)) ?? '';
+    const qty = Number(m.product_qty ?? 0);
+    const inward = to === 'internal' && from !== 'internal';
+    const outward = from === 'internal' && to !== 'internal';
+    const other = inward ? from : to;
+    let what = USAGE_WORDS[other] ?? 'Moved';
+    if (other === 'production') what = inward ? 'Batch finished' : 'Used in a batch';
+    else if (other === 'inventory') what = inward ? 'Count: added' : 'Count: removed';
+    else if (other === 'customer' && inward) what = 'Returned';
+    else if (other === 'supplier' && outward) what = 'Sent back';
+    return { id: m.id as number, date: day(m.date), qty: inward ? qty : outward ? -qty : 0, what, ref: String(m.reference || '') };
+  });
+}

@@ -468,3 +468,19 @@ test('jars stay listed when they are also made here', () => {
   const rows = [{ id: 1, name: 'Pepper Jelly (8 oz)', onHand: 10, free: 10, unit: 'Units' }];
   expect(groupJars(rows, { ingredientIds: new Set<number>() }).map((g) => g.name)).toEqual(['Pepper Jelly']);
 });
+
+import { loadMoveHistory } from '../lib/stock';
+test('stock history reads finished moves with plain words and signs', async () => {
+  const locs: Record<number, string> = { 1: 'production', 2: 'internal', 3: 'customer' };
+  const c = {
+    call: async (_m: string, method: string) =>
+      method === 'search_read'
+        ? [
+            { id: 1, date: '2026-11-20 10:00:00', product_qty: 3600, location_id: [1, 'P'], location_dest_id: [2, 'S'], reference: 'WH/MO/1' },
+            { id: 2, date: '2026-11-21 10:00:00', product_qty: 5, location_id: [2, 'S'], location_dest_id: [3, 'C'], reference: 'WH/OUT/1' },
+          ]
+        : Object.entries(locs).map(([id, usage]) => ({ id: Number(id), usage })),
+  };
+  const h = await loadMoveHistory(c as never, 7);
+  expect(h.map((r) => [r.what, r.qty])).toEqual([['Batch finished', 3600], ['Sold', -5]]);
+});
