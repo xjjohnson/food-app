@@ -36,8 +36,20 @@ export function WastePage({ onBack }: { onBack: () => void }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const { text, setText, found } = useProductSearch(!product);
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<ProductRow[]>([]);
+  const [saved, setSaved] = useState<Record<string, string>>({});
   useInnerBack(product ? () => setProduct(null) : null);
+  // Only ingredients (raw materials), not finished jars.
+  useEffect(() => {
+    if (!client || offline || product) return;
+    const t = setTimeout(() => searchProducts(client, text, false, true).then(setFound).catch(() => undefined), 250);
+    return () => clearTimeout(t);
+  }, [client, offline, product, text]);
+  useEffect(() => {
+    if (!client || offline || product) return;
+    loadSettings(client).then(setSaved).catch(() => undefined);
+  }, [client, offline, product, note]);
 
   const open = async (p: ProductRow) => {
     if (!client) return;
@@ -190,6 +202,11 @@ export function PlacesPage({ onBack }: { onBack: () => void }) {
   );
 }
 
+const unitText = (v?: string) => {
+  const [f, a, t] = (v ?? '').split('|');
+  return f && a && t ? `1 ${f} = ${a} ${t}` : 'Not set yet';
+};
+
 /** Unit helper: a typed match (1 cup of flour is 120 g) shown beside Odoo's unit. Nothing is converted in Odoo. */
 export function UnitHelperPage({ onBack }: { onBack: () => void }) {
   const { client, offline } = useOdoo();
@@ -201,8 +218,20 @@ export function UnitHelperPage({ onBack }: { onBack: () => void }) {
   const [typed, setTyped] = useState('1');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  const { text, setText, found } = useProductSearch(!product);
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<ProductRow[]>([]);
+  const [saved, setSaved] = useState<Record<string, string>>({});
   useInnerBack(product ? () => setProduct(null) : null);
+  // Only ingredients (raw materials), not finished jars.
+  useEffect(() => {
+    if (!client || offline || product) return;
+    const t = setTimeout(() => searchProducts(client, text, false, true).then(setFound).catch(() => undefined), 250);
+    return () => clearTimeout(t);
+  }, [client, offline, product, text]);
+  useEffect(() => {
+    if (!client || offline || product) return;
+    loadSettings(client).then(setSaved).catch(() => undefined);
+  }, [client, offline, product, note]);
 
   const open = async (p: ProductRow) => {
     setProduct(p);
@@ -220,10 +249,12 @@ export function UnitHelperPage({ onBack }: { onBack: () => void }) {
   if (!product)
     return (
       <Screen title="Unit helper" testID="units-screen">
-        <Body muted>Cups, ounces and pounds beside Odoo’s own unit. Type a match once for an ingredient.</Body>
+        <Card title="What this is for">
+          <Body>Tell the app once how your kitchen measures an ingredient. Example: 1 cup of sugar = 0.44 lb. Odoo’s own unit never changes.</Body>
+        </Card>
         {offline ? <Body muted>No signal. Pick the ingredient when the phone is back online.</Body> : <Field label="Find an ingredient" value={text} onChangeText={setText} testID="units-search" />}
         {found.map((p) => (
-          <Row key={p.id} title={p.name} onPress={() => open(p)} testID={`units-product-${p.id}`} />
+          <Row key={p.id} title={p.name} detail={unitText(saved[`unit.${p.id}`])} onPress={() => open(p)} testID={`units-product-${p.id}`} />
         ))}
         <Button label="Back" kind="plain" onPress={onBack} />
       </Screen>
