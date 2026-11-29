@@ -32,6 +32,7 @@ function Plan({ recipes, tab, setTab, onBack }: TabProps) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<PlanLine[]>([]);
   const needs = useMemo(() => planNeeds(plan), [plan]);
 
   useEffect(() => {
@@ -41,6 +42,11 @@ function Plan({ recipes, tab, setTab, onBack }: TabProps) {
     }
     loadNeedRows(client, needs).then(setRows).catch((e) => setError(`Couldn’t read stock. ${why(e)}`));
   }, [client, offline, needs]);
+
+  useEffect(() => {
+    if (!client || offline) return;
+    loadPlanned(client, recipes).then(setSaved).catch(() => setSaved([]));
+  }, [client, offline, recipes, note]);
 
   const run = async (make: (p: PlanLine) => ReturnType<typeof planBatchChange>, done: string) => {
     setBusy(true);
@@ -87,6 +93,13 @@ function Plan({ recipes, tab, setTab, onBack }: TabProps) {
           <Row key={i} title={`${fmtQty(p.qty)} ${p.recipe.name}`} detail="Tap to take it out" onPress={() => setPlan(plan.filter((_, j) => j !== i))} testID={`plan-line-${i}`} />
         ))}
       </Card>
+      {saved.length ? (
+        <Card title="Already planned in Odoo" testID="plan-saved">
+          {saved.map((p, i) => (
+            <Row key={i} title={`${fmtQty(p.qty)} ${p.recipe.name}`} testID={`plan-saved-${i}`} />
+          ))}
+        </Card>
+      ) : null}
       {plan.length && !offline ? (
         <Card title={short.length ? 'Short for this plan' : 'What it needs'} testID="plan-needs">
           {rows.map((r) => (

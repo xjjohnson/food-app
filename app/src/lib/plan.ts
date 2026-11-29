@@ -77,7 +77,7 @@ export function planBatchChange(recipe: Recipe, qty: number, now = Date.now()): 
 
 /** Draft batches already planned in Odoo, matched to their recipe. */
 export async function loadPlanned(c: Client, recipes: Recipe[]): Promise<PlanLine[]> {
-  const rows = (await c.call('mrp.production', 'search_read', [[['state', '=', 'draft']]], { fields: ['bom_id', 'product_qty'], limit: 60 })) as Record<string, unknown>[];
+  const rows = (await c.call('mrp.production', 'search_read', [[['state', 'in', ['draft', 'confirmed']]]], { fields: ['bom_id', 'product_qty'], limit: 60 })) as Record<string, unknown>[];
   return rows.flatMap((r) => {
     const recipe = recipes.find((x) => x.id === m2oId(r.bom_id));
     return recipe ? [{ recipe, qty: Number(r.product_qty ?? 0) }] : [];

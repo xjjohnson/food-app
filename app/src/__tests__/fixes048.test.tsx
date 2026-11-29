@@ -112,7 +112,11 @@ describe('plan work from waiting orders', () => {
     }
     const c = await client(odoo);
     const waiting = odoo.tables['stock.picking']!.map((p) => ({ id: p.id as number })) as never;
-    expect(await loadToMake(c, waiting)).toEqual([{ productId: jam, name: 'Strawberry Jam', need: 5, free: 1, short: 4 }]);
+    expect(await loadToMake(c, waiting)).toEqual([{ productId: jam, name: 'Strawberry Jam', need: 5, free: 1, short: 4, planned: 0 }]);
+    odoo.create('mrp.production', { name: 'MO9', product_id: [jam, 'Strawberry Jam'], product_qty: 3, state: 'draft' });
+    expect((await loadToMake(c, waiting))[0]).toMatchObject({ short: 1, planned: 3 });
+    odoo.create('mrp.production', { name: 'MO10', product_id: [jam, 'Strawberry Jam'], product_qty: 5, state: 'confirmed' });
+    expect((await loadToMake(c, waiting))[0]).toMatchObject({ short: 0, planned: 4 });
     expect(makeShort(3, 1)).toBe(2);
     expect(makeShort(3, 5)).toBe(0);
     expect(makeLink(7, 4)).toBe('/area/production?go=make:7:4');

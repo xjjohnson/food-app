@@ -275,8 +275,10 @@ export interface ToMake {
   /** What the waiting orders ask for in all. */
   need: number;
   free: number;
-  /** How many more to make. */
+  /** How many more to make, after what is already planned. */
   short: number;
+  /** Already planned in Odoo (open batches), not yet made. */
+  planned: number;
 }
 
 /**
@@ -292,11 +294,26 @@ export async function loadToMake(c: Client, waiting: Order[]): Promise<ToMake[]>
     }
   }
   const free = await loadFree(c, [...need.keys()]);
+  // Batches already planned or running in Odoo count toward what is short.
+  const planned = new Map<number, number>();
+  if (need.size) {
+    try {
+      const rows = (await c.call('mrp.production', 'search_read', [[['state', 'in', ['draft', 'confirmed', 'progress']], ['product_id', 'in', [...need.keys()]]]], { fields: ['product_id', 'product_qty'], limit: 200 })) as Record<string, unknown>[];
+      for (const r of rows) {
+        const id = Array.isArray(r.product_id) ? Number(r.product_id[0]) : 0;
+        planned.set(id, (planned.get(id) ?? 0) + Number(r.product_qty ?? 0));
+      }
+    } catch {
+      // Not known: show the full amount.
+    }
+  }
   const out: ToMake[] = [];
   for (const [productId, n] of need) {
     const f = free.get(productId);
     const short = makeShort(n.qty, f);
-    if (short > 0) out.push({ productId, name: n.name, need: n.qty, free: Math.max(0, f ?? 0), short });
+    if (short <= 0) continue;
+    const have = Math.min(short, planned.get(productId) ?? 0);
+    out.push({ productId, name: n.name, need: n.qty, free: Math.max(0, f ?? 0), short: Math.round((short - have) * 1000) / 1000, planned: have });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
