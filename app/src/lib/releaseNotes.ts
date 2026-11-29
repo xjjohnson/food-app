@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.98',
+    changes: ['Recipe page now matches the approved layout: Cook a batch and Copy on top, one Recipe details card (tap Edit for all fields), every ingredient and by-product on one line with amount, unit list and a ⋮ menu. Add opens a panel from the bottom. Save stays at the bottom with a ⋯ menu.'],
+    test: ['Open a recipe: details are one card; tap Edit to change Makes, Type, Reference.', 'Each ingredient is one line. Tap the unit for a list; tap ⋮ for Move up, Move down, Remove.', 'Tap + Add an ingredient: a panel slides up and the recipe stays behind it. Same for by-products.', 'Save is always at the bottom; ⋯ has Discard and Save as new version.'],
+  },
+  {
     release: '0.1.97',
     changes: ['Recipe page, second try: Makes, Unit, Type and Reference are now short rows. An opened ingredient shows amount, unit, ▲ ▼ and ✕ on one line.'],
     test: ['Recipes, open a recipe: Makes + unit, Type and Reference are one short row each.', 'Tap an ingredient: amount, unit, ▲ ▼ and ✕ are on one line.', 'Add an ingredient: its line opens and the amount box is waiting for a number.'],
