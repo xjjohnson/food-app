@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { loadProductList, loadSummary, productDomain } from '../lib/productHub';
+import { loadProductList, loadPurchaseHistory, loadSummary, loadUsedIn, productDomain } from '../lib/productHub';
 import { setDbKind } from '../lib/dbSwitch';
 import { ODOO_STORAGE_KEY, OdooClient } from '../lib/odoo';
 import { deviceSecrets } from '../lib/secrets';
@@ -71,5 +71,19 @@ describe('product management', () => {
     await settle();
     expect(screen.getByText('Only the owner can open this.')).toBeTruthy();
     expect(screen.queryByTestId('open-products')).toBeNull();
+  });
+
+  test('Used in lists the recipes that have the ingredient; purchase prices are read only for the owner', async () => {
+    const { odoo } = bakery();
+    const flour = odoo.create('product.product', { name: 'Flour' });
+    const bom = odoo.create('mrp.bom', { product_tmpl_id: [1, 'Cookies'], product_qty: 12, product_uom_id: [1, 'Units'], type: 'normal', bom_line_ids: [] });
+    odoo.create('mrp.bom.line', { bom_id: [bom, 'Cookies'], product_id: [flour, 'Flour'], product_qty: 3, product_uom_id: [1, 'lb'] });
+    odoo.tables['purchase.order.line'] = [{ id: 1, order_id: [5, 'P00005'], partner_id: [2, 'HEB'], product_id: [flour, 'Flour'], product_qty: 10, qty_received: 10, price_unit: 0.5, date_order: '2026-11-10 10:00:00', state: 'purchase' }];
+    const c = await client(odoo, 'justin@example.com');
+    expect(await loadUsedIn(c, [flour])).toEqual([{ id: bom, recipe: 'Cookies', qty: 3, unit: 'lb' }]);
+    odoo.calls.length = 0;
+    await loadPurchaseHistory(c, [flour], false);
+    expect(JSON.stringify(odoo.calls.find((x) => x.model === 'purchase.order.line')?.kwargs)).not.toContain('price_unit');
+    expect((await loadPurchaseHistory(c, [flour], true))[0]).toMatchObject({ order: 'P00005', vendor: 'HEB', qty: 10, price: 0.5 });
   });
 });

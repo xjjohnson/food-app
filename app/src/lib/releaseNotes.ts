@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.107',
+    changes: ['Ingredients and sizes get a page of their own, like products. Ingredient page: Overview, Vendors (with the vendor’s own name, code and price dates), Stock, Buying (purchase history, Prices paid over time, and a Buy more button that makes a draft order) and Used in (recipes). Size page: Overview (jar size and type, barcode, reference, weight, volume), Stock, Batches, Recipe (with Add recipe), and History (stock history and changes). Edit at the top opens the full form. Products get a Purchase section (purchase taxes, bill what was, purchase description). Cost and prices paid show to the owner only.'],
+    test: ['Stock, Ingredient list, open Apricot Halves: tap each tab. Tap Edit, then Done.', 'Vendors, Add a vendor: fill the vendor code and dates, Save, and check it in Odoo.', 'Tap Buy more: a draft purchase order to the first vendor is made in Odoo (not confirmed).', 'Open a product, tap a size: Overview, Stock, Batches, Recipe, History. On a size with no recipe tap Add recipe.', 'Sign in as a helper: no cost or prices paid anywhere on these pages.'],
+  },
+  {
     release: '0.1.106',
     changes: ['Product, variant, Batches and Changes pages now use the same white-card look as More and Management. The cream paper look and dashed borders are gone everywhere (recipe look removed), and the page background is a cooler neutral.'],
     test: ['Open a product that has a recipe (for example Pepper Jelly) and a recipe page: white cards, no cream, no dashed borders.', 'Open one of its sizes: the Variant, Batches and Changes tabs look the same.'],

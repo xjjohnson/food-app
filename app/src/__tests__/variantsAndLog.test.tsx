@@ -57,6 +57,10 @@ describe('variants live on the product', () => {
     await settle();
     await fireEvent.press(await screen.findByTestId(`variant-${k.b}`));
     await settle();
+    expect(await screen.findByTestId('variant-hub')).toBeTruthy();
+    expect(screen.queryByTestId('variant-owner-box')).toBeNull();
+    await fireEvent.press(screen.getByTestId('variant-edit'));
+    await settle();
     await fireEvent.changeText(await screen.findByTestId('f-barcode'), '12345');
     await fireEvent.press(screen.getByTestId('save-form'));
     await settle();

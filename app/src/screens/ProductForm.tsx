@@ -4,12 +4,12 @@ import { router } from 'expo-router';
 import { Body, Button, Card, Row } from '../components/ui';
 import { m2oId } from '../lib/odoo';
 import { fmtQty, loadRecipes, qtyWords, type Recipe } from '../lib/production';
-import { findPackagingField, loadLots, loadVariants, PRODUCT_SECTIONS, VARIANT_SECTIONS, type LotRow, type VariantRow } from '../lib/productForm';
+import { findPackagingField, loadLots, loadVariants, PRODUCT_SECTIONS, type LotRow, type VariantRow } from '../lib/productForm';
 import type { Section } from '../lib/odooForm';
-import { loadMoveHistory, type MoveHistoryRow } from '../lib/stock';
 import { useOdoo } from '../lib/useOdoo';
 import { GenericForm } from './GenericForm';
 import { ProductHub } from './ProductHub';
+import { VariantHub } from './VariantHub';
 
 /**
  * Add a product, or change one, with the fields of Odoo's product form in
@@ -23,11 +23,6 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   const [variants, setVariants] = useState<VariantRow[]>([]);
   const [lots, setLots] = useState<LotRow[]>([]);
   const [variant, setVariant] = useState<number | null>(null);
-  const [history, setHistory] = useState<MoveHistoryRow[] | null>(null);
-  useEffect(() => {
-    setHistory(null);
-    if (variant && client && !offline) loadMoveHistory(client, variant).then(setHistory).catch(() => setHistory([]));
-  }, [client, offline, variant]);
   // A product that has a recipe is one page with the recipe: it gets a Recipe tab and the cookbook look.
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [recipeList, setRecipeList] = useState<Recipe[]>([]);
@@ -65,40 +60,16 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   }, [client, offline, productId, templateId]);
 
   if (variant) {
-    const vr = variants.find((v) => v.id === variant);
     return (
-      <GenericForm
-        key="variant"
-        model="product.product"
-        recordId={variant}
-        title={vr?.name ?? 'Variant'}
-        noun="Variant"
-        sections={VARIANT_SECTIONS}
-        uniqueField="default_code"
-        onBack={() => {
-          setVariant(null);
+      <VariantHub
+        key={variant}
+        variantId={variant}
+        productName={variants.find((v) => v.id === variant)?.name.replace(/\s*\(.*\)\s*$/, '') || 'Product'}
+        lots={lots}
+        recipes={recipeList}
+        onChanged={() => {
           if (client) loadVariants(client, tmplId ?? 0).then(setVariants).catch(() => undefined);
         }}
-        testID="variant-form"
-        extraTabs={[
-          { id: 'vhistory', label: 'Stock history', render: () => (
-            <Card title="Stock history (newest first)" testID="variant-history">
-              {(history ?? []).map((h) => (
-                <Row key={h.id} title={h.what} detail={`${h.date}${h.ref ? ` · ${h.ref}` : ''}`} value={`${h.qty > 0 ? '+' : ''}${fmtQty(h.qty)}`} />
-              ))}
-              {history && !history.length ? <Body muted>Nothing has moved yet.</Body> : null}
-              {!history ? <Body muted>{offline ? 'Needs a signal.' : 'Loading…'}</Body> : null}
-            </Card>
-          ) },
-          { id: 'vbatches', label: 'Batches', render: () => (
-            <Card title="Batches">
-              {lots.filter((l) => l.productId === variant).map((l) => (
-                <Row key={l.id} title={l.name} detail={`Expires ${l.expiration || 'not set'}. Off the shelf ${l.removal || 'not set'}.`} />
-              ))}
-              {!lots.some((l) => l.productId === variant) ? <Body muted>No batches yet.</Body> : null}
-            </Card>
-          ) },
-        ]}
       />
     );
   }
