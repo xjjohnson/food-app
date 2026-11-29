@@ -90,7 +90,7 @@ const INK = '#151210';
 export function makePalette(primaryIn: string, secondaryIn: string, dark: boolean): Palette {
   const primary = hexToRgb(primaryIn) ? primaryIn.toUpperCase() : DEFAULT_PRIMARY;
   const secondary = hexToRgb(secondaryIn) ? secondaryIn.toUpperCase() : primary;
-  const bg = dark ? mix('#0E0C0B', primary, 0.06) : mix('#F7F4F1', primary, 0.05);
+  const bg = dark ? mix('#0E0C0B', primary, 0.06) : mix('#F4F5F7', primary, 0.04);
   const card = dark ? mix('#1A1715', primary, 0.06) : WHITE;
   const text = dark ? '#F2EEEA' : INK;
   const muted = dark ? '#B9B1AA' : '#57504A';
