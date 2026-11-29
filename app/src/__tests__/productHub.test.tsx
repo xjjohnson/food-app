@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
+import { addExistingValue, addLine, addNewValue, loadAttributeLines, removeLine, removeValue, setExtraPrice } from '../lib/attributes';
 import { loadProductList, loadPurchaseHistory, loadSummary, loadUsedIn, productDomain } from '../lib/productHub';
 import { setDbKind } from '../lib/dbSwitch';
 import { ODOO_STORAGE_KEY, OdooClient } from '../lib/odoo';
@@ -85,5 +86,53 @@ describe('product management', () => {
     await loadPurchaseHistory(c, [flour], false);
     expect(JSON.stringify(odoo.calls.find((x) => x.model === 'purchase.order.line')?.kwargs)).not.toContain('price_unit');
     expect((await loadPurchaseHistory(c, [flour], true))[0]).toMatchObject({ order: 'P00005', vendor: 'HEB', qty: 10, price: 0.5 });
+  });
+
+  function withSizes() {
+    const { odoo } = bakery();
+    const id = odoo.create('product.template', { name: 'Pepper Jelly', list_price: 8, sale_ok: true, attribute_line_ids: [] });
+    odoo.tables['product.attribute'] = [{ id: 1, name: 'Jar size' }, { id: 2, name: 'Jar type' }];
+    odoo.tables['product.attribute.value'] = [{ id: 11, name: '8 oz', attribute_id: 1 }, { id: 12, name: '4 oz', attribute_id: 1 }, { id: 21, name: 'Quilted', attribute_id: 2 }];
+    odoo.tables['product.template.attribute.line'] = [{ id: 5, product_tmpl_id: id, attribute_id: [1, 'Jar size'], value_ids: [11], product_template_value_ids: [31] }];
+    odoo.tables['product.template.attribute.value'] = [{ id: 31, product_attribute_value_id: [11, '8 oz'], price_extra: 1.5, name: '8 oz' }];
+    odoo.tables['product.template']!.find((t) => t.id === id)!.attribute_line_ids = [5];
+    return { odoo, id };
+  }
+
+  test('attribute lines load with each value’s extra price, and the changes are the right Odoo writes', async () => {
+    const { odoo, id } = withSizes();
+    const c = await client(odoo, 'justin@example.com');
+    const lines = await loadAttributeLines(c, id);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ attribute: 'Jar size', attributeId: 1, values: [{ ptavId: 31, valueId: 11, name: '8 oz', extra: 1.5 }] });
+    const l = lines[0]!;
+    expect(addExistingValue('P', l, { id: 12, name: '4 oz' }).args).toEqual([[5], { value_ids: [[4, 12]] }]);
+    expect(addNewValue('P', l, ' 2 oz ').args).toEqual([[5], { value_ids: [[0, 0, { name: '2 oz', attribute_id: 1 }]] }]);
+    expect(removeValue('P', l, l.values[0]!).args).toEqual([[5], { value_ids: [[3, 11]] }]);
+    expect(setExtraPrice('P', l, l.values[0]!, 2)).toMatchObject({ model: 'product.template.attribute.value', args: [[31], { price_extra: 2 }] });
+    expect(addLine(id, 'P', { id: 2, name: 'Jar type' }, 'Quilted')).toMatchObject({ method: 'create', args: [{ attribute_id: 2, value_ids: [[0, 0, { name: 'Quilted', attribute_id: 2 }]] }] });
+    expect(removeLine('P', l)).toMatchObject({ method: 'unlink', args: [[5]] });
+  });
+
+  test('the owner opens a product’s sizes and types and changes an extra price', async () => {
+    const { odoo, id } = withSizes();
+    odooRef = odoo;
+    await signedInAs('justin@example.com');
+    await renderRouter('src/app', { initialUrl: '/management' });
+    await settle();
+    await fireEvent.press(screen.getByTestId('open-products'));
+    await settle();
+    await waitFor(() => expect(screen.getByTestId(`product-${id}`)).toBeTruthy());
+    await fireEvent.press(screen.getByTestId(`product-${id}`));
+    await settle();
+    await fireEvent.press(screen.getByTestId('hub-manage-sizes'));
+    await settle();
+    await waitFor(() => expect(screen.getByTestId('attr-line-5')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('attr-value-11'));
+    await settle();
+    await fireEvent.changeText(screen.getByTestId('attr-extra'), '2.25');
+    await fireEvent.press(screen.getByTestId('attr-extra-save'));
+    await settle();
+    await waitFor(() => expect(odoo.tables['product.template.attribute.value']![0]!.price_extra).toBe(2.25));
   });
 });

@@ -34,6 +34,7 @@ export function ProductHub({
   packSection,
   onRecipe,
   onVariant,
+  onManage,
 }: {
   templateId: number;
   variants: VariantRow[];
@@ -42,6 +43,7 @@ export function ProductHub({
   packSection: Section | null;
   onRecipe?: (bomId: number) => void;
   onVariant: (id: number) => void;
+  onManage?: () => void;
 }) {
   const { client, offline } = useOdoo();
   const { roles } = useRoles();
@@ -96,11 +98,12 @@ export function ProductHub({
             <Row title="Can be bought" value={sum ? yes(sum.canBuy) : '—'} />
             <Row title="Sold in Point of Sale" value={sum ? yes(sum.inPos) : '—'} />
           </Card>
-          {variants.length > 1 ? (
+          {variants.length > 1 || onManage ? (
             <Card title="Sizes and variants">
-              {variants.map((v) => (
-                <Row key={v.id} title={v.name} value={`${fmtQty(v.onHand)} in stock`} onPress={() => onVariant(v.id)} testID={`variant-${v.id}`} />
-              ))}
+              {variants.length > 1
+                ? variants.map((v) => <Row key={v.id} title={v.name} value={`${fmtQty(v.onHand)} in stock`} onPress={() => onVariant(v.id)} testID={`variant-${v.id}`} />)
+                : null}
+              {onManage ? <Row title="Add or remove sizes and types" detail="Jar size, jar type and each one’s extra price" onPress={onManage} testID="hub-manage-sizes" /> : null}
             </Card>
           ) : null}
           {owner ? (

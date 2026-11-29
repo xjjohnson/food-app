@@ -9,6 +9,7 @@ import type { Section } from '../lib/odooForm';
 import { useOdoo } from '../lib/useOdoo';
 import { GenericForm } from './GenericForm';
 import { ProductHub } from './ProductHub';
+import { AttributesScreen } from './AttributesScreen';
 import { VariantHub } from './VariantHub';
 
 /**
@@ -28,7 +29,9 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   const [recipeList, setRecipeList] = useState<Recipe[]>([]);
   // Packagings in Odoo 19 are units picked on the product; the field is found by its label.
   const [packSection, setPackSection] = useState<Section | null | undefined>(undefined);
-  useInnerBack(variant ? () => setVariant(null) : null);
+  const [managing, setManaging] = useState(false);
+  const [reload, setReload] = useState(0);
+  useInnerBack(variant ? () => setVariant(null) : managing ? () => setManaging(false) : null);
 
   useEffect(() => {
     if (!client || offline) {
@@ -57,7 +60,7 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
       setRecipeList(mine);
       setRecipe(mine[0] ?? null);
     })().catch(() => setTmplId(0));
-  }, [client, offline, productId, templateId]);
+  }, [client, offline, productId, templateId, reload]);
 
   if (variant) {
     return (
@@ -73,10 +76,13 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
       />
     );
   }
+  if (managing && tmplId) {
+    return <AttributesScreen templateId={tmplId} productName={variants[0]?.name.replace(/\s*\(.*\)\s*$/, '') || 'Product'} onBack={() => setManaging(false)} onChanged={() => setReload((n) => n + 1)} />;
+  }
   if (packSection === undefined || ((productId || templateId) && tmplId === null)) return <Body muted>Opening the product…</Body>;
   if ((productId || templateId) && tmplId) {
     return (
-        <ProductHub templateId={tmplId} variants={variants} lots={lots} recipes={recipeList} packSection={packSection ?? null} onRecipe={onRecipe} onVariant={setVariant} />
+        <ProductHub templateId={tmplId} variants={variants} lots={lots} recipes={recipeList} packSection={packSection ?? null} onRecipe={onRecipe} onVariant={setVariant} onManage={() => setManaging(true)} />
     );
   }
   return (
