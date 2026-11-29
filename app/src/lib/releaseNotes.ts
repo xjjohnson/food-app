@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.118',
+    changes: ['Sell tab: new Products to sell row. It lists the finished products you sell (search, Sold or Archived), opens the full product page to change one, and Add product makes a new one that can be sold. Management, Products still shows everything, ingredients too.'],
+    test: ['Sell tab, Products to sell: jams and cookies show, plain ingredients do not. Open one, change the price, save, and check it in Odoo.', 'Add product: the new product is marked Can be sold and shows in the list.', 'Management, Products, All: ingredients and finished products both show.'],
+  },
+  {
     release: '0.1.117',
     changes: ['Shopping list, Make draft orders: only the items you ticked go in (all of them if none are ticked), each in its own unit, and an Open my orders button shows the drafts.'],
     test: ['Plan a short batch, Shopping list, tick two items, Make draft orders per supplier, then Open my orders. The draft has just those lines, in grams or ounces as shown.'],

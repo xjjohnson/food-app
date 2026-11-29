@@ -136,3 +136,9 @@ describe('product management', () => {
     await waitFor(() => expect(odoo.tables['product.template.attribute.value']![0]!.price_extra).toBe(2.25));
   });
 });
+
+describe('sell products list', () => {
+  test('the Sold filter keeps ingredients out', () => {
+    expect(productDomain('sold', '')).toEqual([['sale_ok', '=', true]]);
+  });
+});

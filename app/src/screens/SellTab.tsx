@@ -53,6 +53,7 @@ export function SellTab() {
           {has('sell') ? (
             <>
               <Row title="Quotes and open orders" detail="New quote, open, confirm, share, invoice" onPress={() => open('sell', 'list')} testID="sell-list-tab" />
+              <Row title="Products to sell" detail="Change finished products or add new ones" onPress={() => open('sell', 'products')} testID="sell-products-tab" />
             </>
           ) : null}
           {has('invoices') ? (
