@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.108',
+    changes: ['Products: add or remove sizes and types right on the product page, like Odoo’s Attributes & Variants tab. On the Overview tab tap Add or remove sizes and types. Add a jar size or jar type value (pick one Odoo already has or type a new one), take one off, set each value’s extra price, add a whole new option like Jar size or Lid color, or remove an option. Odoo makes and archives the sizes itself.'],
+    test: ['Management, Products, open Pepper Jelly, Overview, Add or remove sizes and types: add a new jar size, then check the product page shows the new size.', 'Tap a value, set an extra price, Save, and check the size price in Odoo.', 'Take a value off: its sizes are archived in Odoo, not deleted.'],
+  },
+  {
     release: '0.1.107',
     changes: ['Ingredients and sizes get a page of their own, like products. Ingredient page: Overview, Vendors (with the vendor’s own name, code and price dates), Stock, Buying (purchase history, Prices paid over time, and a Buy more button that makes a draft order) and Used in (recipes). Size page: Overview (jar size and type, barcode, reference, weight, volume), Stock, Batches, Recipe (with Add recipe), and History (stock history and changes). Edit at the top opens the full form. Products get a Purchase section (purchase taxes, bill what was, purchase description). Cost and prices paid show to the owner only.'],
     test: ['Stock, Ingredient list, open Apricot Halves: tap each tab. Tap Edit, then Done.', 'Vendors, Add a vendor: fill the vendor code and dates, Save, and check it in Odoo.', 'Tap Buy more: a draft purchase order to the first vendor is made in Odoo (not confirmed).', 'Open a product, tap a size: Overview, Stock, Batches, Recipe, History. On a size with no recipe tap Add recipe.', 'Sign in as a helper: no cost or prices paid anywhere on these pages.'],
