@@ -295,8 +295,8 @@ export function EventsScreen() {
 }
 
 function EventNotes({ id, name, onBack }: { id: number; name: string; onBack: () => void }) {
-  const bring = useTyped(bringKey(id));
-  const res = useTyped(resultsKey(id));
+  const bring = useTyped(bringKey(id), { model: 'event.event', id });
+  const res = useTyped(resultsKey(id), { model: 'event.event', id });
   const [b, setB] = useState<string | null>(null);
   const [r, setR] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
