@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.113',
+    changes: ['Market day lines (what you take, drawer and day totals) and event bring lists and results are now saved as notes on the Odoo event, so any staff who can open the event can save them. Make an event for the market day first; the app says so if there is none. Lines saved before are still read.'],
+    test: ['Make, Events: make an event for today, then in Market day save a Check out. Open the event in Odoo: its chatter has a note food-app-note:market.', 'Open the event in the app, Bring list and results, Save, then reopen: the text is still there.', 'With no event for the day, Save says to make one first.'],
+  },
+  {
     release: '0.1.112',
     changes: ['Saved details (unit matches, market days, test batches, events, routes) now go to Odoo’s own system settings instead of the Food app settings contact. Only Odoo admins can save these. Management, Odoo setup has a Move settings to Odoo button that copies the old lines across; after it says Done you can delete the contact. Use-by alerts now follow Odoo’s own Alert Date and expiration dates on each batch (set from the product’s Alert Time and Expiration Time in Odoo). The Alerts and shelf life page is gone.'],
     test: ['Management, Odoo setup, Move settings to Odoo: tap it, then check Settings, Technical, System Parameters in Odoo for food_app. lines. Delete the Food app settings contact after.', 'Stock, Unit helper: your saved matches are still there. Save a new one and check it in System Parameters.', 'Home: batches close to use-by match the batches whose Alert Date has come in Odoo.'],
