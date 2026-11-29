@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.121',
+    changes: ['Sell, Products to sell: a new Turned off tab lists finished products that are not for sale (Can be sold is off), so you can find one and turn it back on. They no longer disappear between Sold and Archived.'],
+    test: ['Open a product from Products to sell and turn Can be sold off. It leaves Sold and shows under Turned off.', 'Open it from Turned off, turn Can be sold back on: it is back under Sold, in its category.'],
+  },
+  {
     release: '0.1.120',
     changes: ['Product page: a small photo sits beside the price and stock, with an Add photo or Change photo button. It takes a picture with the camera and saves it as the product’s own picture in Odoo, so it also shows in the shop and Point of Sale. With no signal the photo waits on the phone.'],
     test: ['Open a product from Sell, Products to sell. Tap Add photo, take a picture: the thumbnail shows it.', 'Check the product in Odoo: its picture is the new photo, and the website shop shows it.', 'With no signal: take a photo. It says it is waiting, and it appears in Odoo once the phone is back online.'],

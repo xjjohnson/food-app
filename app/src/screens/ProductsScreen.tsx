@@ -79,7 +79,7 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
     <Screen title={sellOnly ? 'Products to sell' : 'Products'} subtitle={sellOnly ? 'Finished products you sell: change them or add new ones' : 'Every product, with its recipes, stock and batches'} testID={sellOnly ? 'sell-products-screen' : 'products-screen'}>
       <Button label="Add product" onPress={() => setOpen('new')} testID="product-add" />
       <Field label="Search by name, reference or barcode" value={text} onChangeText={setText} testID="product-search" />
-      <Segments options={sellOnly ? PRODUCT_FILTERS.filter((f) => f.id === 'sold' || f.id === 'archived') : PRODUCT_FILTERS} value={filter} onChange={setFilter} testID="product-filter" />
+      <Segments options={sellOnly ? PRODUCT_FILTERS.filter((f) => f.id === 'sold' || f.id === 'off' || f.id === 'archived') : PRODUCT_FILTERS} value={filter} onChange={setFilter} testID="product-filter" />
       {offline ? <Body muted>No signal. The list comes from Odoo.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {groups ? (

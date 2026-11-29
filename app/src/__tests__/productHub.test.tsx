@@ -142,6 +142,7 @@ describe('product management', () => {
 describe('sell products list', () => {
   test('the Sold filter keeps ingredients out', () => {
     expect(productDomain('sold', '')).toEqual([['sale_ok', '=', true]]);
+    expect(productDomain('off', '')).toEqual([['sale_ok', '=', false], ['purchase_ok', '=', false]]);
   });
 });
 
