@@ -68,7 +68,7 @@ describe('pay on delivery', () => {
     await fireEvent.press(await screen.findByTestId(`board-record-${p}`));
     await fireEvent.press(await screen.findByTestId(`pay-${p}-j${cash}`));
     await settle();
-    expect(screen.getByText(/Paid with Cash/)).toBeTruthy();
+    expect(screen.queryByTestId(`board-paid-${p}`)).toBeNull();
     expect(odoo.tables['account.move']![0]!.payment_state).toBe('paid');
     expect((odoo.tables['account.payment']![0]!.journal_id as [number, string])[0]).toBe(cash);
   });

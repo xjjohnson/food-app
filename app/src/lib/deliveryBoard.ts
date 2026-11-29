@@ -32,6 +32,8 @@ export interface BoardOrder {
   later?: boolean;
   /** Needs product: Odoo is waiting for stock, or a stocked line is short on hand. */
   short?: boolean;
+  /** Delivered orders only: every live invoice is paid. Unknown or no invoice yet counts as not paid. */
+  paid?: boolean;
 }
 
 export const STEP_WORDS: Record<Step, string> = { pack: 'To pack', packed: 'Packed', delivered: 'Delivered' };
@@ -44,9 +46,11 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 export async function loadBoard(c: Client, now = new Date()): Promise<BoardOrder[]> {
   const day = (d: Date) => d.toISOString().slice(0, 10);
   const since = `${day(new Date(now.getTime() - 2 * 86400000))} 00:00:00`;
-  const fields = ['name', 'origin', 'partner_id', 'state', 'scheduled_date', 'sale_id'];
+  // Delivered orders stay on the Not paid list until paid, so look back further for them.
+  const wide = `${day(new Date(now.getTime() - 60 * 86400000))} 00:00:00`;
+  const fields = ['name', 'origin', 'partner_id', 'state', 'scheduled_date', 'sale_id', 'date_done'];
   const open = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['assigned', 'confirmed', 'waiting']]]], { fields, order: 'scheduled_date asc, id asc', limit: 80 })) as Record<string, unknown>[];
-  const recent = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', '=', 'done'], ['date_done', '>=', since]]], { fields, order: 'scheduled_date asc, id asc', limit: 80 })) as Record<string, unknown>[];
+  const recent = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', '=', 'done'], ['date_done', '>=', wide]]], { fields, order: 'scheduled_date asc, id asc', limit: 80 })) as Record<string, unknown>[];
   const rows = [...open, ...recent].sort((a, b) => String(a.scheduled_date).localeCompare(String(b.scheduled_date)));
   if (!rows.length) return [];
   const partnerIds = [...new Set(rows.map((r) => m2oId(r.partner_id)).filter(Boolean))];
@@ -55,8 +59,10 @@ export async function loadBoard(c: Client, now = new Date()): Promise<BoardOrder
   const done = saleIds.length ? ((await c.call('mail.message', 'search_read', [[['model', '=', 'sale.order'], ['res_id', 'in', saleIds], ['body', 'ilike', DELIVERED_TAG]]], { fields: ['res_id'] })) as { res_id: number }[]) : [];
   const delivered = new Set(done.map((m) => m.res_id));
   const pickups = await pickupSales(c, saleIds);
+  const paidSales = await paidOf(c, [...delivered]);
   const short = await needsProduct(c, open.map((r) => ({ id: r.id as number, state: str(r.state) })));
   return rows
+    .filter((r) => r.state !== 'done' || delivered.has(m2oId(r.sale_id)) || str(r.date_done) >= since)
     .map((r) => {
       const p = partners.find((x) => x.id === m2oId(r.partner_id)) ?? {};
       const saleId = m2oId(r.sale_id);
@@ -75,11 +81,32 @@ export async function loadBoard(c: Client, now = new Date()): Promise<BoardOrder
         notes: str(p.comment).replace(/<[^>]+>/g, ' ').trim(),
         date: str(r.scheduled_date),
         step,
+        ...(step === 'delivered' ? { paid: paidSales.has(saleId) } : {}),
         ...(pickups.has(saleId) ? { pickup: true } : {}),
         ...(!picked && short.has(r.id as number) ? { short: true } : {}),
         ...(!picked && str(r.scheduled_date).slice(0, 10) > day(now) ? { later: true } : {}),
       };
     });
+}
+
+/** Sale orders whose live invoices are all paid. Orders with no invoice yet are left out (not paid). */
+async function paidOf(c: Client, saleIds: number[]): Promise<Set<number>> {
+  const out = new Set<number>();
+  if (!saleIds.length) return out;
+  try {
+    const sales = (await c.call('sale.order', 'read', [saleIds], { fields: ['invoice_ids'] })) as { id: number; invoice_ids?: number[] }[];
+    const ids = [...new Set(sales.flatMap((x) => x.invoice_ids ?? []))];
+    if (!ids.length) return out;
+    const moves = (await c.call('account.move', 'read', [ids], { fields: ['payment_state', 'state'] })) as { id: number; payment_state?: string; state?: string }[];
+    const byId = new Map(moves.map((m) => [m.id, m]));
+    for (const x of sales) {
+      const live = (x.invoice_ids ?? []).map((i) => byId.get(i)).filter((m): m is NonNullable<typeof m> => !!m && m.state !== 'cancel');
+      if (live.length && live.every((m) => m.payment_state === 'paid' || m.payment_state === 'in_payment')) out.add(x.id);
+    }
+  } catch {
+    // If Odoo can't say, nothing is hidden: the order stays on Not paid.
+  }
+  return out;
 }
 
 export const mapLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;

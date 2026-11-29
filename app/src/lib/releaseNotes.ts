@@ -11,6 +11,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.103',
+    changes: [
+      'Sell: the Done tab is now Not paid. It lists delivered and picked-up orders that are still unpaid, and an order leaves it once it is paid. A new Not paid button with a count sits with the other status buttons.',
+      'Invoices: the filter buttons now read All, Paid, Owed, and All is what shows when you open the page.',
+    ],
+    test: [
+      'Sell > Sold: deliver an order, open Not paid, tap Record payment and pick Cash. The order should drop off and the count go down.',
+    ],
+  },
+  {
     release: '0.1.102',
     changes: [
       'Batches: tap Select (or press and hold a batch) to pick several. Select all picks every batch on that tab. The bar at the bottom names the next step: Confirm, Start cooking or Finish. If Odoo refuses one (for example, not enough stock), it is named in a Result card and stays selected.',
