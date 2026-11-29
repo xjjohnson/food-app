@@ -78,6 +78,7 @@ describe('edit screens', () => {
     await settle();
     await fireEvent.press(await screen.findByTestId(`recipe-edit-${k.bom}`));
     await settle();
+    await fireEvent.press(await screen.findByTestId(`line-${k.l1}`));
     await fireEvent.changeText(await screen.findByTestId(`line-qty-${k.l1}`), '4');
     await fireEvent.changeText(screen.getByTestId('recipe-makes'), '60');
     await fireEvent.changeText(screen.getByTestId('recipe-code'), 'COOK-1');

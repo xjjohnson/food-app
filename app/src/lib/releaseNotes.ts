@@ -11,6 +11,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.96',
+    changes: ['The recipe page is much shorter. Product, Makes, Unit, Reference and Type sit in one card. Each ingredient is one line; tap it to change the amount or unit, move it up or down, or remove it. Discard and Save are side by side.'],
+    test: [
+      'Recipes, open a recipe: the top is one card and each ingredient is one line.',
+      'Tap an ingredient, change the amount, tap ▲ or ▼ to move it, then Save.',
+      'Tap Remove on an ingredient and check it goes. Add an ingredient and check its line opens.',
+    ],
+  },
+  {
     release: '0.1.95',
     changes: ['Faster loading. Home, the tab dots, What’s in stock and the Ingredient list now show what the phone saved last time right away, then update from Odoo behind it. Home counts are read all at once instead of one by one. Saved copies are wiped when you sign out or switch database.'],
     test: [

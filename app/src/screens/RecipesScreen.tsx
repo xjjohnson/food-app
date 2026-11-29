@@ -170,6 +170,7 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [versioning, setVersioning] = useState(false);
+  const [openLine, setOpenLine] = useState<string | null>(null);
   const [copying, setCopying] = useState<{ templateId: number; templateName: string; variantId: number; variantName: string; unitId: number; unit: string } | null>(null);
   const [copyMakes, setCopyMakes] = useState('');
   const [copyScale, setCopyScale] = useState('1');
@@ -262,6 +263,7 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
           const info = await productInfo(client, p.id);
           const line: RecipeLine = { key: newKey(), id: null, productId: p.id, name: p.name, qty: '', unitId: info.unit.id, unit: info.unit.name, ...(picking.section === 'byproducts' ? { costShare: '' } : {}) };
           setDraft((d) => ({ ...d, [picking.section]: [...d[picking.section], line] }));
+          setOpenLine(line.key);
           setPicking(null);
         }}
       />
@@ -304,38 +306,49 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
     );
 
   const lineCards = (section: Section) =>
-    draft[section].map((l, i) => (
-      <Card key={l.key} testID={`${section}-${i}`}>
-        <Body>{l.name}</Body>
-        <Field label="Amount" value={l.qty} onChangeText={(v) => setLine(section, l.key, { qty: v })} keyboardType="decimal-pad" testID={`line-qty-${l.id ?? l.key}`} />
-        <Row title="Unit" value={l.unit || 'Choose'} onPress={() => setPicking({ k: 'lineUnit', section, key: l.key })} testID={`line-unit-${l.id ?? l.key}`} />
-        {section === 'byproducts' ? <Field label="Share of the cost, percent" value={l.costShare ?? ''} onChangeText={(v) => setLine(section, l.key, { costShare: v })} keyboardType="decimal-pad" testID={`line-share-${l.id ?? l.key}`} /> : null}
-        {section === 'lines' ? (
-          <>
-            <Button label="Move up" kind="plain" disabled={i === 0} onPress={() => setDraft((d) => ({ ...d, lines: moveLine(d.lines, i, -1) }))} testID={`up-${l.id ?? l.key}`} />
-            <Button label="Move down" kind="plain" disabled={i === draft.lines.length - 1} onPress={() => setDraft((d) => ({ ...d, lines: moveLine(d.lines, i, 1) }))} testID={`down-${l.id ?? l.key}`} />
-          </>
-        ) : null}
-        <Button label="Remove" kind="danger" onPress={() => setDraft((d) => ({ ...d, [section]: d[section].filter((x) => x.key !== l.key) }))} testID={`remove-line-${l.id ?? l.key}`} />
-      </Card>
-    ));
+    draft[section].map((l, i) => {
+      const k = l.id ?? l.key;
+      const shown = `${l.qty || '?'} ${l.unit || ''}`.trim();
+      if (openLine !== l.key) return <Row key={l.key} title={l.name} value={shown} onPress={() => setOpenLine(l.key)} testID={`line-${k}`} />;
+      const small = (label: string, onPress: () => void, id: string, disabled?: boolean, kind?: 'plain' | 'danger') => (
+        <View style={{ flex: 1 }}>
+          <Button label={label} kind={kind ?? 'plain'} disabled={disabled} onPress={onPress} testID={id} />
+        </View>
+      );
+      return (
+        <Card key={l.key} testID={`${section}-${i}`}>
+          <Row title={l.name} value="Done" onPress={() => setOpenLine(null)} testID={`line-${k}`} />
+          <Field label="Amount" value={l.qty} onChangeText={(v) => setLine(section, l.key, { qty: v })} keyboardType="decimal-pad" testID={`line-qty-${k}`} />
+          <Row title="Unit" value={l.unit || 'Choose'} onPress={() => setPicking({ k: 'lineUnit', section, key: l.key })} testID={`line-unit-${k}`} />
+          {section === 'byproducts' ? <Field label="Share of the cost, percent" value={l.costShare ?? ''} onChangeText={(v) => setLine(section, l.key, { costShare: v })} keyboardType="decimal-pad" testID={`line-share-${k}`} /> : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {section === 'lines' ? small('▲', () => setDraft((d) => ({ ...d, lines: moveLine(d.lines, i, -1) })), `up-${k}`, i === 0) : null}
+            {section === 'lines' ? small('▼', () => setDraft((d) => ({ ...d, lines: moveLine(d.lines, i, 1) })), `down-${k}`, i === draft.lines.length - 1) : null}
+            {small('Remove', () => setDraft((d) => ({ ...d, [section]: d[section].filter((x) => x.key !== l.key) })), `remove-line-${k}`, false, 'danger')}
+          </View>
+        </Card>
+      );
+    });
 
   const canSave = !problems.length && !note && (id ? changes.length > 0 : true);
   return (
     <Screen title={draft.variantName || draft.templateName || 'New recipe'} testID="recipe-editor">
       {id && draft.templateId && onProduct ? <Row title="Product page" detail="Price, photos, stock and shop switches" onPress={() => onProduct(draft.templateId)} testID="recipe-product-page" /> : null}
-      {id && !kit && onCopy ? <Button label="Copy to a new size" kind="plain" onPress={() => setPicking({ k: 'copyProduct' })} testID="recipe-copy" /> : null}
-      {id && !kit ? <Button label="Cook a batch" onPress={() => router.push(`/area/production?go=start:${id}`)} testID="recipe-cook" /> : null}
-      <Row title="Product" value={draft.templateName || 'Choose'} onPress={id ? undefined : () => setPicking({ k: 'product' })} testID="recipe-product" />
-      {variants.length > 1 || draft.variantId ? <Row title="Product variant" value={draft.variantName || 'Any variant'} onPress={() => setPicking({ k: 'variant' })} testID="recipe-variant" /> : null}
-      <Field label="Makes" value={draft.makes} onChangeText={(v) => set({ makes: v })} keyboardType="decimal-pad" testID="recipe-makes" />
-      <Row title="Unit it makes" value={draft.unit || 'Choose'} onPress={() => setPicking({ k: 'unit' })} testID="recipe-unit" />
-      <Field label="Reference (optional)" value={draft.code} onChangeText={(v) => set({ code: v })} testID="recipe-code" />
-      <Body>Type of recipe</Body>
-      <Segments<BomType> options={[{ id: 'normal', label: 'Made here' }, { id: 'phantom', label: 'Kit' }]} value={draft.type} onChange={(t) => set({ type: t })} testID="recipe-type" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {id && !kit ? <View style={{ flex: 1 }}><Button label="Cook a batch" onPress={() => router.push(`/area/production?go=start:${id}`)} testID="recipe-cook" /></View> : null}
+        {id && !kit && onCopy ? <View style={{ flex: 1 }}><Button label="Copy to new size" kind="plain" onPress={() => setPicking({ k: 'copyProduct' })} testID="recipe-copy" /></View> : null}
+      </View>
+      <Card>
+        <Row title="Product" value={draft.templateName || 'Choose'} onPress={id ? undefined : () => setPicking({ k: 'product' })} testID="recipe-product" />
+        {variants.length > 1 || draft.variantId ? <Row title="Variant" value={draft.variantName || 'Any variant'} onPress={() => setPicking({ k: 'variant' })} testID="recipe-variant" /> : null}
+        <Field label="Makes" value={draft.makes} onChangeText={(v) => set({ makes: v })} keyboardType="decimal-pad" testID="recipe-makes" />
+        <Row title="Unit it makes" value={draft.unit || 'Choose'} onPress={() => setPicking({ k: 'unit' })} testID="recipe-unit" />
+        <Field label="Reference (optional)" value={draft.code} onChangeText={(v) => set({ code: v })} testID="recipe-code" />
+        <Segments<BomType> options={[{ id: 'normal', label: 'Made here' }, { id: 'phantom', label: 'Kit' }]} value={draft.type} onChange={(t) => set({ type: t })} testID="recipe-type" />
+      </Card>
       <Card title="Ingredients">
         {lineCards('lines')}
-        {!draft.lines.length ? <Body muted>No ingredients yet.</Body> : null}
+        {!draft.lines.length ? <Body muted>No ingredients yet.</Body> : <Body muted>Tap a line to change it, move it or remove it.</Body>}
         <Button label="Add an ingredient" kind="plain" onPress={() => setPicking({ k: 'add', section: 'lines' })} testID="pick-ingredient" />
       </Card>
       <Card title="By-products">
@@ -351,29 +364,32 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
       {error ? <ErrorText>{error}</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
       <Body muted>Batches already started keep the amounts they had.</Body>
-      <Button
-        label={id ? (changes.length ? `Save ${changes.length} change${changes.length > 1 ? 's' : ''}` : 'Nothing changed') : 'Save recipe'}
-        disabled={!canSave}
-        busy={busy}
-        testID="save-recipe"
-        onPress={async () => {
-          setBusy(true);
-          setError('');
-          try {
-            let queued = false;
-            for (const ch of before ? changes : [newRecipeChange(draft)]) if ((await save(ch)).status === 'queued') queued = true;
-            setNote(queued ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
-            setTimeout(onBack, 1000);
-          } catch (e) {
-            setError(`Odoo said no: ${why(e)}`);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      />
-      {before && changes.length ? <Button label="Discard my changes" kind="plain" onPress={() => setDraft(before)} testID="discard-recipe" /> : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {before && changes.length ? <View style={{ flex: 1 }}><Button label="Discard" kind="plain" onPress={() => setDraft(before)} testID="discard-recipe" /></View> : null}
+        <View style={{ flex: 2 }}>
+          <Button
+            label={id ? (changes.length ? `Save ${changes.length} change${changes.length > 1 ? 's' : ''}` : 'Nothing changed') : 'Save recipe'}
+            disabled={!canSave}
+            busy={busy}
+            testID="save-recipe"
+            onPress={async () => {
+              setBusy(true);
+              setError('');
+              try {
+                let queued = false;
+                for (const ch of before ? changes : [newRecipeChange(draft)]) if ((await save(ch)).status === 'queued') queued = true;
+                setNote(queued ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
+                setTimeout(onBack, 1000);
+              } catch (e) {
+                setError(`Odoo said no: ${why(e)}`);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        </View>
+      </View>
       {id && before && formRoles.owner && !kit ? <Button label="Save as new version" kind="plain" onPress={() => setVersioning(true)} testID="new-version" /> : null}
-      <Button label="Back to recipes" kind="plain" onPress={onBack} />
     </Screen>
   );
 }
