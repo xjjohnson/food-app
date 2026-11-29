@@ -61,7 +61,7 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   if (variant) {
     const vr = variants.find((v) => v.id === variant);
     return (
-      <LookScope look={recipe ? 'cookbook' : 'clean'}>
+      <LookScope look="clean">
       <GenericForm
         key="variant"
         model="product.product"
@@ -92,13 +92,13 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   if (packSection === undefined || ((productId || templateId) && tmplId === null)) return <Body muted>Opening the product…</Body>;
   if ((productId || templateId) && tmplId) {
     return (
-      <LookScope look={recipe ? 'cookbook' : 'clean'}>
+      <LookScope look="clean">
         <ProductHub templateId={tmplId} variants={variants} lots={lots} recipes={recipeList} packSection={packSection ?? null} onRecipe={onRecipe} onVariant={setVariant} />
       </LookScope>
     );
   }
   return (
-    <LookScope look={recipe ? 'cookbook' : 'clean'}>
+    <LookScope look="clean">
     <GenericForm
       key="product"
       model="product.template"

@@ -12,6 +12,11 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     release: '0.1.104',
+    changes: ['Product, variant, Batches and Changes pages now use the same white-card look as More and Management. The cream background and dashed borders (the recipe look) no longer show on a product that has a recipe; the recipe look stays on the recipe pages.'],
+    test: ['Open a product that has a recipe (for example Pepper Jelly): white cards, no dashed borders.', 'Open one of its sizes: the Variant, Batches and Changes tabs look the same.'],
+  },
+  {
+    release: '0.1.104',
     changes: [
       'Sell: the Done tab is now Not paid. It lists delivered and picked-up orders that are still unpaid, and an order leaves it once it is paid. A new Not paid button with a count sits with the other status buttons.',
       'Invoices: the filter buttons now read All, Paid, Owed, and All is what shows when you open the page.',
