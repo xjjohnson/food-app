@@ -456,3 +456,15 @@ test('use-by start: product shelf life, then the default, then six months', () =
   expect(useByStart(null, null, today)).toEqual({ date: '2027-05-26', source: 'fallback', days: null });
   expect(addMonths(new Date(2026, 7, 31), 6)).toBe('2027-02-28');
 });
+
+import { packNote } from '../lib/production';
+import { groupJars } from '../lib/stock';
+test('a batch in packs says how many single jars it adds', () => {
+  expect(packNote(600, 'Pack of 6', 'Units')).toBe('That is 600 packs of 6, 3600 single jars in stock.');
+  expect(packNote(20, 'Units', 'Units')).toBe('');
+  expect(packNote(20, 'Pack of 6', 'Pack of 6')).toBe('');
+});
+test('jars stay listed when they are also made here', () => {
+  const rows = [{ id: 1, name: 'Pepper Jelly (8 oz)', onHand: 10, free: 10, unit: 'Units' }];
+  expect(groupJars(rows, { ingredientIds: new Set<number>() }).map((g) => g.name)).toEqual(['Pepper Jelly']);
+});

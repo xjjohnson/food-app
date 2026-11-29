@@ -261,7 +261,7 @@ export async function loadInStock(c: Client, text: string, kind: StockKind): Pro
       domain.push(['categ_id', kind === 'raw' ? 'in' : 'not in', all]);
     }
   }
-  const rows = (await c.call('product.product', 'search_read', [domain], { fields: ['display_name', 'name', 'qty_available', 'free_qty', 'uom_id'], order: 'name asc, id asc', limit: 80 })) as Record<string, unknown>[];
+  const rows = (await c.call('product.product', 'search_read', [domain], { fields: ['display_name', 'name', 'qty_available', 'free_qty', 'uom_id'], order: 'name asc, id asc', limit: 1000 })) as Record<string, unknown>[];
   return rows.map((r) => ({ id: r.id as number, name: String(r.display_name || r.name), onHand: Number(r.qty_available ?? 0), free: Number(r.free_qty ?? 0), unit: Array.isArray(r.uom_id) ? String(r.uom_id[1]) : '' }));
 }
 

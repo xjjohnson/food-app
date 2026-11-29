@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.105',
+    changes: ['Jars in stock now shows every jar with stock, including jars that also go into a pack and products far down the A to Z list.', 'Start a batch counted in packs (like Pack of 6) now says how many single jars that adds to stock.'],
+    test: ['Make, Jars in stock: Pepper Jelly shows with its 8 oz count. Start a batch of Apricot Freezer Jam: a line under the amount says how many single jars it adds.'],
+  },
+  {
     release: '0.1.104',
     changes: [
       'Sell: the Done tab is now Not paid. It lists delivered and picked-up orders that are still unpaid, and an order leaves it once it is paid. A new Not paid button with a count sits with the other status buttons.',

@@ -41,6 +41,7 @@ import {
   batchStep,
   finishReasons,
   qtyWords,
+  packNote,
   suggestBatchNumber,
 } from '../lib/production';
 import { PlanScreen } from './PlanScreen';
@@ -205,7 +206,7 @@ function StartBatch({ recipes, recipeId, productId, wantQty, onBack, onSaved }: 
       try {
         const ids = r.lines.map((l) => l.productId);
         setFree(await loadFreeStock(client, ids));
-        setUnits(await loadStockUnits(client, ids).catch(() => ({})));
+        setUnits(await loadStockUnits(client, [...ids, r.productId]).catch(() => ({})));
       } catch {
         // Not knowing stock is not a reason to stop the batch.
       }
@@ -249,6 +250,7 @@ function StartBatch({ recipes, recipeId, productId, wantQty, onBack, onSaved }: 
     <Screen title={recipe.name} testID="start-screen">
       <Field label={`How many ${/^units?$/i.test(recipe.unit ?? '') ? 'units' : recipe.unit || 'to make'}`} value={qtyText} onChangeText={setQtyText} keyboardType="decimal-pad" testID="batch-qty" />
       <Body muted>{`The recipe makes ${qtyWords(recipe.makes, recipe.unit)}`}</Body>
+      {okQty && packNote(qty, recipe.unit, units[recipe.productId]) ? <Body>{packNote(qty, recipe.unit, units[recipe.productId])}</Body> : null}
       <Segments options={[{ id: 'now', label: 'Start now' }, { id: 'later', label: 'Plan for later' }]} value={later ? 'later' : 'now'} onChange={(v) => setLater(v === 'later')} testID="batch-when" />
       <Segments options={[{ id: 'half', label: 'Half' }, { id: 'one', label: 'Recipe' }, { id: 'double', label: 'Double' }]} value={qty === recipe.makes / 2 ? 'half' : qty === recipe.makes * 2 ? 'double' : qty === recipe.makes ? 'one' : ('' as never)} onChange={(v) => setQtyText(fmtQty(v === 'half' ? recipe.makes / 2 : v === 'double' ? recipe.makes * 2 : recipe.makes))} testID="batch-scale" />
       {priceCost ? <Body muted>{priceCost.cost > 0 ? `Odoo: price ${priceCost.price.toFixed(2)} · cost ${priceCost.cost.toFixed(2)} each` : `Odoo: price ${priceCost.price.toFixed(2)} · no cost set in Odoo yet`}</Body> : null}
