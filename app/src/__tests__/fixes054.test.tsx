@@ -55,14 +55,13 @@ describe('more page redesign', () => {
     const { odoo } = bakery();
     await open(odoo, '/management', 'owner');
     expect(screen.getByTestId('open-products')).toBeTruthy();
-    expect(screen.queryByTestId('alerts-card')).toBeNull();
     await fireEvent.press(screen.getByTestId('open-people'));
     await settle();
     expect(screen.getByTestId('reload-people')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('mgmt-back'));
-    await fireEvent.press(screen.getByTestId('open-alerts'));
+    await fireEvent.press(screen.getByTestId('open-setup'));
     await settle();
-    expect(screen.getByTestId('alerts-card')).toBeTruthy();
+    expect(screen.getByTestId('move-settings-card')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('mgmt-back'));
     await fireEvent.press(screen.getByTestId('open-brand'));
     expect(screen.getByTestId('brand-card')).toBeTruthy();

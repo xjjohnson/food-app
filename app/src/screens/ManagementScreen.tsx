@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { loadSettings, settingChange, shelfLifeDefault, useByDays } from '../lib/appSettings';
+import { movedFromContact, moveFromContact } from '../lib/appSettings';
 import { useQueue } from '../lib/useQueue';
 import { Image, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, SwitchRow } from '../components/ui';
@@ -13,7 +13,7 @@ import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 
-type Page = 'products' | 'units' | 'people' | 'brand' | 'alerts' | 'setup' | 'odoo';
+type Page = 'products' | 'units' | 'people' | 'brand' | 'setup' | 'odoo';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -91,70 +91,42 @@ function PersonRoles({ person, onSaved }: { person: Person; onSaved: (p: Person)
   );
 }
 
-/** How many days ahead a use-by alert shows. Saved in Odoo so every phone uses the same number. */
-function StockAlerts() {
+/** Owner tap: copies the old "Food app settings" contact's lines into Odoo's system settings, so the contact can be deleted. */
+function MoveSettingsCard() {
   const { client, offline } = useOdoo();
-  const { save } = useQueue();
-  const [days, setDays] = useState('');
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
   useEffect(() => {
-    if (!client || offline) return;
-    loadSettings(client).then((s) => setDays(String(useByDays(s))));
+    if (client && !offline) movedFromContact(client).then(setDone);
   }, [client, offline]);
-  const n = Number(days);
   return (
-    <Card title="Stock alerts" testID="alerts-card">
-      <Field label="Show use-by alerts this many days ahead" value={days} onChangeText={setDays} keyboardType="number-pad" testID="alert-days" />
+    <Card title="Move saved settings" testID="move-settings-card">
+      <Body muted>Older versions kept the app’s saved details (unit matches, market days, test batches, events, routes) in the notes of a contact called Food app settings. Tapping the button changes this in Odoo:</Body>
+      <Body>1. Adds one line for each of them in Settings, Technical, System Parameters, named food_app.something. Lines already there are left alone.</Body>
+      <Body>2. Leaves the contact as it is. When this says Done, you can delete the contact yourself.</Body>
+      <Body muted>Safe to tap again. You need to be an Odoo admin.</Body>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
+      {done ? <Body>Done. The contact is no longer used and can be deleted.</Body> : null}
       <Button
-        label="Save"
-        disabled={!(Number.isInteger(n) && n >= 1 && n <= 365)}
-        testID="alert-save"
+        label="Move settings to Odoo"
+        disabled={!client || offline}
+        busy={busy}
+        testID="move-settings"
         onPress={async () => {
+          if (!client) return;
+          setBusy(true);
           setError('');
           try {
-            const out = await save(settingChange('useByDays', String(n)));
-            setNote(out.status === 'queued' ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
+            const n = await moveFromContact(client);
+            setNote(`Moved ${n} line${n === 1 ? '' : 's'}.`);
+            setDone(true);
           } catch (e) {
-            setError(`Odoo would not take that. ${e instanceof Error ? e.message : String(e)}`);
-          }
-        }}
-      />
-    </Card>
-  );
-}
-
-/** The shelf life used to fill in a use-by date when a product has none in Odoo. */
-function ShelfLifeDefault() {
-  const { client, offline } = useOdoo();
-  const { save } = useQueue();
-  const [days, setDays] = useState('');
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!client || offline) return;
-    loadSettings(client).then((s) => setDays(String(shelfLifeDefault(s) ?? '')));
-  }, [client, offline]);
-  const n = Number(days);
-  return (
-    <Card title="Shelf life" testID="shelf-card">
-      <Body muted>When a batch is finished, the use-by date starts as today plus the product’s shelf life in Odoo. If a product has none, it uses this many days instead.</Body>
-      <Field label="Default shelf life in days" value={days} onChangeText={setDays} keyboardType="number-pad" testID="shelf-days" />
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      {note ? <Body>{note}</Body> : null}
-      <Button
-        label="Save"
-        disabled={!(Number.isInteger(n) && n >= 1 && n <= 3650)}
-        testID="shelf-save"
-        onPress={async () => {
-          setError('');
-          try {
-            const out = await save(settingChange('shelfLifeDays', String(n)));
-            setNote(out.status === 'queued' ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
-          } catch (e) {
-            setError(`Odoo would not take that. ${e instanceof Error ? e.message : String(e)}`);
+            setError(`Odoo would not do that. ${why(e)}`);
+          } finally {
+            setBusy(false);
           }
         }}
       />
@@ -246,19 +218,11 @@ export function ManagementScreen() {
       </Screen>
     );
 
-  if (page === 'alerts')
-    return (
-      <Screen title="Alerts and shelf life" subtitle="Use-by days" testID="mgmt-alerts">
-        <StockAlerts />
-        <ShelfLifeDefault />
-        {back}
-      </Screen>
-    );
-
   if (page === 'setup')
     return (
       <Screen title="Odoo setup" subtitle="Changes in Odoo, only when you tap" testID="mgmt-setup">
         <MarketStockCard />
+        <MoveSettingsCard />
         {back}
       </Screen>
     );
@@ -287,8 +251,7 @@ export function ManagementScreen() {
       <Row title="Events and booths" detail="Dates, place, bring-list and results" onPress={() => router.push('/events')} testID="open-events" />
       <Row title="Mileage" detail="Odometer readings with Odoo’s free Fleet app" onPress={() => router.push('/mileage')} testID="open-mileage" />
       <SectionLabel>Odoo</SectionLabel>
-      <Row title="Alerts and shelf life" detail="How many days ahead use-by alerts show" onPress={() => setPage('alerts')} testID="open-alerts" />
-      <Row title="Odoo setup" detail="Market stock" onPress={() => setPage('setup')} testID="open-setup" />
+      <Row title="Odoo setup" detail="Market stock and saved settings" onPress={() => setPage('setup')} testID="open-setup" />
       <Row title="Odoo connection" detail="Check and test database" onPress={() => setPage('odoo')} testID="open-odoo" />
     </Screen>
   );

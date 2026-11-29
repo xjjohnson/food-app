@@ -1,6 +1,5 @@
 import type { OdooClient as Client } from './odoo';
 import type { NewChange, SaveOutcome } from './queue';
-import { loadSettings, shelfLifeDefault } from './appSettings';
 import { finishBatchChanges, findLot, loadBatchDetail, shelfLifeDays, suggestBatchNumber, useByStart, Batch } from './production';
 
 /** The one step a batch can take next. */
@@ -49,7 +48,7 @@ type Save = (change: NewChange) => Promise<SaveOutcome>;
  */
 export async function runBulk(client: Client, save: Save, step: BulkStep, batches: Batch[], now = new Date()): Promise<BulkResult[]> {
   const out: BulkResult[] = [];
-  const defaultDays = step === 'finish' ? await loadSettings(client).then(shelfLifeDefault, () => null) : null;
+  const defaultDays: number | null = null;
   for (const b of batches) {
     try {
       let queued = false;

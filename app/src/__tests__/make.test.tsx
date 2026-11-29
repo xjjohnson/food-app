@@ -439,13 +439,6 @@ describe('the use-by date', () => {
     await fireEvent.press(screen.getByTestId('date-day-15'));
     expect(label()).toMatch(/-15$/);
   });
-
-  test('the owner’s default shelf life is used when the product has none', async () => {
-    const { odoo } = bakery();
-    odoo.create('res.partner', { name: 'Food app settings', comment: '<p>shelfLifeDays=90</p>' });
-    await batch(odoo);
-    expect(screen.getByText(/uses your default of 90 days/)).toBeTruthy();
-  });
 });
 
 import { addMonths, useByStart } from '../lib/production';

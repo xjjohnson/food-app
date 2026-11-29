@@ -4,10 +4,9 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
-import { loadSettings as loadSettingsOnce, useByDays } from './appSettings';
 import { loadRules } from './ingredients';
 import type { OdooClient } from './odoo';
-import { loadExpiring } from './stock';
+import { loadAlerting } from './stock';
 import type { RoleId, Roles } from './roles';
 import { loadOrderStatus } from './sellStatus';
 
@@ -45,8 +44,6 @@ export function loadTodayShared(c: Client, roles: Roles): Promise<TodayItem[]> {
 export async function loadToday(c: Client, roles: Roles): Promise<TodayItem[]> {
   // All the counts are asked at the same time (not one after another), and the settings are read once.
   const jobs: Promise<TodayItem | null>[] = [];
-  let settings: ReturnType<typeof loadSettingsOnce> | undefined;
-  const loadSettings = () => (settings ??= loadSettingsOnce(c));
   const add = async (item: Omit<TodayItem, 'count'>, get: () => Promise<number>) => {
     if (!(item.role === 'any' || roles.owner || roles[item.role])) return;
     jobs.push(
@@ -63,7 +60,7 @@ export async function loadToday(c: Client, roles: Roles): Promise<TodayItem[]> {
   await add({ id: 'batches', title: 'Batches to make or finish', area: 'production', role: 'production' }, () => count(c, 'mrp.production', [['state', 'in', ['confirmed', 'progress', 'to_close']]]));
   // The same count as the To pack button on Sell: every delivery not packed yet, due today or later.
   await add({ id: 'orders', title: 'Orders to pack', area: 'orders', go: 'board:pack', role: 'shipping' }, async () => (await loadOrderStatus(c)).toPack);
-  await add({ id: 'expiring', title: 'Batches close to their use-by date', area: 'stock', role: 'inventory' }, async () => (await loadExpiring(c, useByDays(await loadSettings()))).length);
+  await add({ id: 'expiring', title: 'Batches close to their use-by date', area: 'stock', role: 'inventory' }, async () => (await loadAlerting(c)).length);
   await add({ id: 'low', title: 'Ingredients running low', area: 'ingredients', role: 'inventory' }, async () => (await loadRules(c, true)).length);
   await add({ id: 'deliveries', title: 'Deliveries to check in', area: 'ingredients', role: 'inventory' }, () => count(c, 'stock.picking', [['picking_type_code', '=', 'incoming'], ['state', '=', 'assigned']]));
   await add({ id: 'web-new', title: 'New website orders (last 3 days)', area: 'orders', role: 'shipping' }, () => count(c, 'sale.order', [['website_id', '!=', false], ['state', '=', 'sale'], ['date_order', '>=', `${new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)} 00:00:00`]]));

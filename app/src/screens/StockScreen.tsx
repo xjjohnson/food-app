@@ -10,7 +10,6 @@ import { fmtQty, isDate } from '../lib/production';
 import type { LotStock } from '../lib/orders';
 import { stockByBatch } from '../lib/lookup';
 import { InStockRow, loadInStock, StockKind, BatchTrace, CountLine, countChange, ExpiringLot, findLots, loadCountLines, loadExpiring, ProductRow, searchProducts, throwOutChange, traceLot } from '../lib/stock';
-import { loadSettings, useByDays } from '../lib/appSettings';
 import { Recall, recallLot, recallText } from '../lib/recall';
 import { PhotosCard } from './PhotosCard';
 import { useCachedLoad } from '../lib/useCachedLoad';
@@ -206,13 +205,6 @@ function Expiring({ onBack }: { onBack: () => void }) {
   const { client, offline } = useOdoo();
   const { save } = useQueue();
   const [win, setWin] = useState<Window>('14');
-  useEffect(() => {
-    if (!client || offline) return;
-    loadSettings(client).then((st) => {
-      const d = String(useByDays(st));
-      if (d === '7' || d === '14' || d === '30') setWin(d);
-    });
-  }, [client, offline]);
   const [list, setList] = useState<ExpiringLot[] | null>(null);
   const [sure, setSure] = useState<number | null>(null);
   const [error, setError] = useState('');

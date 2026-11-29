@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.112',
+    changes: ['Saved details (unit matches, market days, test batches, events, routes) now go to Odoo’s own system settings instead of the Food app settings contact. Only Odoo admins can save these. Management, Odoo setup has a Move settings to Odoo button that copies the old lines across; after it says Done you can delete the contact. Use-by alerts now follow Odoo’s own Alert Date and expiration dates on each batch (set from the product’s Alert Time and Expiration Time in Odoo). The Alerts and shelf life page is gone.'],
+    test: ['Management, Odoo setup, Move settings to Odoo: tap it, then check Settings, Technical, System Parameters in Odoo for food_app. lines. Delete the Food app settings contact after.', 'Stock, Unit helper: your saved matches are still there. Save a new one and check it in System Parameters.', 'Home: batches close to use-by match the batches whose Alert Date has come in Odoo.'],
+  },
+  {
     release: '0.1.111',
     changes: ['Removed what you don’t use: Tasks (and birthdays, thank-you reminders), seasons, closed days, the month goal and budgets. Home no longer shows Tasks, birthdays or season counts. Prices and seasons is now just Prices. Changes history on record pages stays.'],
     test: ['Home: no Tasks tile and no plus-button Task. Management, Prices: only Customer groups. Money: no Month goal or Budget. Open a contact: no birthday box. A product page still shows its Changes.'],
