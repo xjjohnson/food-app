@@ -1,13 +1,29 @@
 import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments } from '../components/ui';
 import { useInnerBack } from '../lib/innerBack';
 import { fmtQty } from '../lib/production';
-import { categoryLabel, groupByCategory, loadProductList, PRODUCT_FILTERS, sellableCategoryNames, type ProductFilter, type ProductItem } from '../lib/productHub';
+import { categoryLabel, groupByCategory, loadProductList, PRODUCT_FILTERS, SELL_FILTERS, sellableCategoryNames, type ProductFilter, type ProductItem } from '../lib/productHub';
 import { loadCategories, newCategoryChange } from '../lib/ingredientList';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { useRoles } from '../lib/useRoles';
 import { ProductForm } from './ProductForm';
+
+/** Small tags for a product row: For sale or Not for sale, and POS. */
+function Tags({ p }: { p: ProductItem }) {
+  const pill = (label: string, bg: string, fg: string) => (
+    <View key={label} style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+      <Text style={{ color: fg, fontSize: 12, fontWeight: '700' }}>{label}</Text>
+    </View>
+  );
+  return (
+    <View style={{ alignItems: 'flex-end', gap: 3 }} testID={`tags-${p.id}`}>
+      {p.canSell ? pill('For sale', '#D7EFE0', '#1C6B3A') : pill('Not for sale', '#E7E5EB', '#6B6874')}
+      {p.inPos ? pill('POS', '#E6DBF3', '#4B2477') : null}
+    </View>
+  );
+}
 
 /** Every product in one list: search, filter, open one to see its hub, or add a new one. Owner only (it sits in Management). */
 export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellOnly?: boolean }) {
@@ -79,7 +95,7 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
     <Screen title={sellOnly ? 'Products to sell' : 'Products'} subtitle={sellOnly ? 'Finished products you sell: change them or add new ones' : 'Every product, with its recipes, stock and batches'} testID={sellOnly ? 'sell-products-screen' : 'products-screen'}>
       <Button label="Add product" onPress={() => setOpen('new')} testID="product-add" />
       <Field label="Search by name, reference or barcode" value={text} onChangeText={setText} testID="product-search" />
-      <Segments options={sellOnly ? PRODUCT_FILTERS.filter((f) => f.id === 'sold' || f.id === 'off' || f.id === 'archived') : PRODUCT_FILTERS} value={filter} onChange={setFilter} testID="product-filter" />
+      <Segments options={sellOnly ? SELL_FILTERS : PRODUCT_FILTERS} value={filter} onChange={setFilter} testID="product-filter" />
       {offline ? <Body muted>No signal. The list comes from Odoo.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {groups ? (
@@ -91,7 +107,7 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
                 <Row title={g.name} value={`${g.items.length}  ${isOpen ? '⌃' : '⌄'}`} onPress={() => toggle(g.name)} testID={`category-toggle-${g.name}`} />
                 {isOpen
                   ? g.items.map((p) => (
-                      <Row key={p.id} title={p.name} detail={p.tracked ? `${fmtQty(p.onHand)} ${p.unit} on hand` : undefined} value={`$${p.price.toFixed(2)}`} onPress={() => setOpen(p.id)} testID={`product-${p.id}`} />
+                      <Row key={p.id} title={p.name} detail={p.tracked ? `${fmtQty(p.onHand)} ${p.unit} on hand` : undefined} value={`$${p.price.toFixed(2)}`} right={<Tags p={p} />} onPress={() => setOpen(p.id)} testID={`product-${p.id}`} />
                     ))
                   : null}
                 {isOpen && !g.items.length ? <Body muted>Nothing here yet. Open a product and pick this category.</Body> : null}
@@ -117,6 +133,7 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
             title={p.name}
             detail={[p.category, p.tracked ? `${fmtQty(p.onHand)} ${p.unit} on hand` : ''].filter(Boolean).join(' · ') || undefined}
             value={`$${p.price.toFixed(2)}`}
+            right={<Tags p={p} />}
             onPress={() => setOpen(p.id)}
             testID={`product-${p.id}`}
           />

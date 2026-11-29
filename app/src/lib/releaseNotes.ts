@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.122',
+    changes: ['Sell, Products to sell: every row now has small tags (For sale or Not for sale, and POS). New tabs: All, For sale, POS, Turned off, Archived. On a product’s Edit tab, Can be sold and Sold in Point of Sale move it in and out, and the new In use switch archives it (nothing is deleted). Bring it back by switching In use on again from the Archived tab.'],
+    test: ['Products to sell: rows show For sale or Not for sale, and POS where it applies. Try each tab.', 'Open a product, Edit, switch In use off, save: it leaves the list and shows under Archived (and is archived in Odoo).', 'Open it from Archived, switch In use on, save: it is back.', 'Switch Sold in Point of Sale on for a product: it shows the POS tag and appears under POS.'],
+  },
+  {
     release: '0.1.121',
     changes: ['Sell, Products to sell: a new Turned off tab lists finished products that are not for sale (Can be sold is off), so you can find one and turn it back on. They no longer disappear between Sold and Archived.'],
     test: ['Open a product from Products to sell and turn Can be sold off. It leaves Sold and shows under Turned off.', 'Open it from Turned off, turn Can be sold back on: it is back under Sold, in its category.'],

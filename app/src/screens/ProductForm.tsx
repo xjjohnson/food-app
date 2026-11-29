@@ -94,7 +94,7 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
       noun="Product"
       sections={packSection ? [...PRODUCT_SECTIONS, packSection] : PRODUCT_SECTIONS}
       required={['name']}
-      defaults={{ sale_ok: true }}
+      defaults={{ sale_ok: true, active: true }}
       onBack={onBack}
       testID="product-form"
       extraTabs={[
