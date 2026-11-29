@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.119',
+    changes: ['Sell, Products to sell: products are grouped by category. Each category is a closed bar with a count; tap to open it. New Add category button makes a category in Odoo (it waits in the queue with no signal). Pick it on a product to move the product there.'],
+    test: ['Sell, Products to sell: categories show as bars with counts. Tap one to open and close it.', 'Add category, type a name, save: the new bar shows, and Odoo has the category under Inventory, Product Categories.', 'Open a product, change its Product category to the new one, save: it shows in that bar.'],
+  },
+  {
     release: '0.1.118',
     changes: ['Sell tab: new Products to sell row. It lists the finished products you sell (search, Sold or Archived), opens the full product page to change one, and Add product makes a new one that can be sold. Management, Products still shows everything, ingredients too.'],
     test: ['Sell tab, Products to sell: jams and cookies show, plain ingredients do not. Open one, change the price, save, and check it in Odoo.', 'Add product: the new product is marked Can be sold and shows in the list.', 'Management, Products, All: ingredients and finished products both show.'],

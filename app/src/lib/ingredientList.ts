@@ -134,6 +134,18 @@ export function newIngredientChange(v: IngredientValues, unitId: number | null):
   };
 }
 
+/** A new product category, under Odoo's "All" when it has one. Made in Odoo through the queue. */
+export function newCategoryChange(name: string, parentId: number | null): NewChange {
+  const n = name.trim();
+  return {
+    label: `New category: ${n}`,
+    model: 'product.category',
+    method: 'create',
+    args: [{ name: n, ...(parentId ? { parent_id: parentId } : {}) }],
+    already: { model: 'product.category', domain: [['name', '=', n]] },
+  };
+}
+
 export interface VendorValues {
   partnerId: number;
   vendor: string;
