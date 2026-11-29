@@ -109,11 +109,11 @@ function AddSheet({ section, onPick, onNew, onClose }: { section: Section; onPic
 }
 
 /** The recipe box, in the same card style as the rest of the app. `openId` opens one recipe straight away. */
-export function RecipesScreen({ onBack, openId }: { onBack: () => void; openId?: number }) {
-  return <RecipesInner onBack={onBack} openId={openId} />;
+export function RecipesScreen({ onBack, openId, newFor }: { onBack: () => void; openId?: number; newFor?: { variantId: number; from: number } }) {
+  return <RecipesInner onBack={onBack} openId={openId} newFor={newFor} />;
 }
 
-function RecipesInner({ onBack, openId }: { onBack: () => void; openId?: number }) {
+function RecipesInner({ onBack, openId, newFor }: { onBack: () => void; openId?: number; newFor?: { variantId: number; from: number } }) {
   const { client, offline } = useOdoo();
   const [list, setList] = useState<RecipeRow[] | null>(null);
   const [open, setOpen] = useState<number | 'new' | 'newkit' | null>(openId ?? null);
@@ -137,7 +137,18 @@ function RecipesInner({ onBack, openId }: { onBack: () => void; openId?: number 
   useEffect(() => {
     load();
   }, [load]);
-  useLeaveAtBase(openId !== undefined, open === null && product === null && !tests);
+  // "Add recipe" from the product page: a new recipe for one size, starting from another size's recipe when there is one.
+  useEffect(() => {
+    if (!newFor || !client || offline) return;
+    (async () => {
+      const info = await productInfo(client, newFor.variantId);
+      const target = { templateId: info.templateId, templateName: info.templateName, variantId: newFor.variantId, variantName: info.name, unitId: info.unit.id, unit: info.unit.name };
+      const src = newFor.from ? await loadRecipe(client, newFor.from) : null;
+      setCopied(src ? copyRecipe(src, target, src.makes, 1) : { ...blankRecipe(), ...target });
+    })().catch((e) => setError(`Couldn’t start the recipe. ${why(e)}`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, offline]);
+  useLeaveAtBase(openId !== undefined || !!newFor, open === null && product === null && !tests && !copied);
   useInnerBack(product !== null ? () => setProduct(null) : tests ? () => setTests(false) : open !== null ? () => { setOpen(null); load(); } : null);
 
   if (product !== null) return <ProductForm templateId={product} onBack={() => setProduct(null)} onRecipe={() => setProduct(null)} />;

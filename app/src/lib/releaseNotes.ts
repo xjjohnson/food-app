@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.100',
+    changes: ['Product page: the Edit button at the top now switches to the full form (and back with Done); the extra Edit tab is gone. The Recipes tab lists every size that has no recipe, with Add recipe: it opens a copy of the first recipe for that size so only the amounts and jar change.'],
+    test: ['Open a product with several sizes, tap Recipes: sizes with no recipe show Add recipe for ...', 'Tap one, change the amounts and jar, Save, and check the recipe is in Odoo.', 'Tap Edit at the top: the form shows and Done goes back.'],
+  },
+  {
     release: '0.1.99',
     changes: ['Management is rebuilt as a page of card rows: Products, People, Brand, Prices and seasons, Events and booths, Mileage, Alerts and shelf life, Odoo setup, Odoo connection. New Products list (search, All / Sold / Ingredients / Archived, Add product). Opening a product shows one page with tabs: Overview, Recipes, Stock, Batches and Edit (every field of the Odoo product form, with Discard and Save side by side). Cost shows to the owner only.'],
     test: ['More, Management: a page of rows. Tap each one and check Back returns to the list.', 'Management, Products: search a name, tap a filter, tap a product.', 'On the product page tap Overview, Recipes, Stock, Batches, Edit. Change a price on Edit, tap Save, and check it in Odoo.', 'Sign in as a helper and check Management and cost do not show.'],
