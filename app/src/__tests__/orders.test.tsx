@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { setDbKind } from '../lib/dbSwitch';
 import { ODOO_STORAGE_KEY, OdooClient } from '../lib/odoo';
-import { handOverChanges, loadLotStock, loadOrders, loadPackLines, oldestFirst } from '../lib/orders';
+import { handOverChanges, loadLotStock, loadOrders, loadPackLines, oldestFirst, picksFromAmounts } from '../lib/orders';
 import { loadQueue, saveOrQueue, sendQueue } from '../lib/queue';
 import { deviceSecrets } from '../lib/secrets';
 import { bakery, FakeOdoo, URL } from '../testing/fakeOdoo';
@@ -129,5 +129,33 @@ describe('website orders screen', () => {
     await settle();
     expect(pick.state).toBe('done');
     expect(odoo.tables['mail.message']![0]!.body).toMatch(/Packed/);
+  });
+});
+
+describe('changing the batch to take', () => {
+  const stock = [
+    { lotId: 1, lot: 'A', useBy: '2026-12-01', qty: 4 },
+    { lotId: 2, lot: 'B', useBy: '2027-03-01', qty: 8 },
+  ];
+  test('amounts per batch become picks, held to the shelf and the order', () => {
+    expect(picksFromAmounts(stock, { 2: 6 }, 6)).toEqual({ picks: [{ lotId: 2, lot: 'B', useBy: '2027-03-01', qty: 6 }], short: 0 });
+    const split = picksFromAmounts(stock, { 1: 2, 2: 4 }, 6);
+    expect(split.picks.map((p) => p.qty)).toEqual([2, 4]);
+    expect(picksFromAmounts(stock, { 1: 9, 2: 9 }, 6).picks.map((p) => p.qty)).toEqual([4, 2]);
+    expect(picksFromAmounts(stock, { 1: 2 }, 6).short).toBe(4);
+  });
+
+  test('a split is written to the delivery lines before it is validated', async () => {
+    const fake = bakery();
+    const odoo = fake.odoo;
+    const s = shop(odoo);
+    const c = await client(odoo);
+    const lines = await loadPackLines(c, s.pick);
+    const picks = picksFromAmounts(await loadLotStock(c, s.jelly), { [s.older]: 2, [s.newer]: 4 }, 6).picks;
+    const changes = handOverChanges({ id: s.pick, name: 'WH/OUT/00001', origin: 'S00001', customer: '', state: 'assigned', date: '' }, [{ line: lines[0]!, picks }]);
+    expect(changes[0]!.method).toBe('write');
+    expect(changes[changes.length - 1]!.method).toBe('button_validate');
+    const written = (changes[0]!.args[1] as { move_line_ids: unknown[][] }).move_line_ids;
+    expect(written.filter((x) => x[0] === 0)).toHaveLength(2);
   });
 });

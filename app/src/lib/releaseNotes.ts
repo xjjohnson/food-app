@@ -11,13 +11,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    release: '0.1.103',
+    release: '0.1.104',
     changes: [
       'Sell: the Done tab is now Not paid. It lists delivered and picked-up orders that are still unpaid, and an order leaves it once it is paid. A new Not paid button with a count sits with the other status buttons.',
       'Invoices: the filter buttons now read All, Paid, Owed, and All is what shows when you open the page.',
     ],
     test: [
       'Sell > Sold: deliver an order, open Not paid, tap Record payment and pick Cash. The order should drop off and the count go down.',
+    ],
+  },
+  {
+    release: '0.1.103',
+    changes: [
+      'Website orders, Pack: tap a line to take it from a different batch, or split it across batches. The suggested batch (oldest use-by first) stays the starting point. What you choose is written to the delivery in Odoo before it is packed.',
+    ],
+    test: [
+      'Open a ready order with a batch-numbered product. Tap its line, move one jar to another batch with + and −, tap Use this. Check the line now lists both batches.',
+      'Tap Pack. In Odoo, open the delivery and check the batches used match.',
+      'Tap the line again and choose Back to the suggestion.',
     ],
   },
   {

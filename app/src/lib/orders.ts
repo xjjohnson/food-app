@@ -125,6 +125,23 @@ export function oldestFirst(stock: LotStock[], qty: number, today = new Date().t
   return { picks, short: Math.max(0, Math.round(left * 1000) / 1000) };
 }
 
+/**
+ * Turns the amounts chosen per batch into picks (batches left at zero are
+ * dropped). Each batch is held to what is on the shelf, and the total is held
+ * to what the order needs, so nothing over-takes.
+ */
+export function picksFromAmounts(stock: LotStock[], amounts: Record<number, number>, need: number, today = new Date().toISOString().slice(0, 10)): { picks: LotPick[]; short: number } {
+  const picks: LotPick[] = [];
+  let left = need;
+  for (const s of stock) {
+    const want = Math.max(0, Math.min(Number(amounts[s.lotId] ?? 0), s.qty, left));
+    if (want <= 0) continue;
+    picks.push({ lotId: s.lotId, lot: s.lot, useBy: s.useBy, qty: want, ...(s.useBy && s.useBy < today ? { expired: true } : {}) });
+    left -= want;
+  }
+  return { picks, short: Math.max(0, Math.round(left * 1000) / 1000) };
+}
+
 /** True when what Odoo set aside is already the same batches. */
 export const samePicks = (current: PackLine['current'], picks: LotPick[]) =>
   current.length === picks.length && picks.every((p) => current.some((c) => c.lotId === p.lotId && Math.abs(c.qty - p.qty) < 0.0001));
