@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.115',
+    changes: ['Market day pages (Check out, Check out and check in, Day totals) now start with an event check. If an Odoo event covers the day, its name shows and your lists save on it. If not, a card offers Make event and continue, with the name Market day and the date filled in. The event is made in Odoo and covers the whole day; rename it later in Make, Events.'],
+    test: ['Market, Day totals with no event for today: the No event card shows. Tap Make event and continue: the green event name shows, and Odoo has the new event.', 'Open Check out the same day: it shows the same event. Save a sheet, then check the event’s notes in Odoo.', 'With no signal and no saved event: the page says entries will wait.'],
+  },
+  {
     release: '0.1.114',
     changes: ['Recipe tests are now kept in Odoo Surveys, in a survey called Test batches (made the first time you save a test; needs the Surveys app). Unit helper matches are saved as a note on the ingredient. The delivery board no longer has a saved stop order (no up/down, no Sort by zip): stops show in zip order, with Open in Maps. Management, Odoo setup, Move settings to Odoo now copies each old line straight to its new home: unit matches to the ingredient, tests to Surveys, market day and event lists to the event. A market day with no event stays behind until you make the event. Nothing saves to system settings any more.'],
     test: ['Management, Odoo setup, Move settings to Odoo: tap it and read the message. Then in Odoo: Surveys has Test batches with an answer per test, and an ingredient’s chatter has a food-app-note:unit note.', 'Make, Recipe tests: add a test, Save, change its scores and Save again: the list shows one test with the newest scores.', 'Stock, Unit helper: save a match and see it on the ingredient’s row.', 'Delivery board: the stops are in zip order and there are no up/down arrows.', 'When it says Done, delete the Food app settings contact.'],
