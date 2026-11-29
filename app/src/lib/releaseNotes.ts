@@ -11,6 +11,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.102',
+    changes: [
+      'Batches: tap Select (or press and hold a batch) to pick several. Select all picks every batch on that tab. The bar at the bottom names the next step: Confirm, Start cooking or Finish. If Odoo refuses one (for example, not enough stock), it is named in a Result card and stays selected.',
+      'Finishing several at once gives each batch today’s date and its batch name as the batch number, and a use-by from the product’s shelf life. It asks once more before it does.',
+      'The red count on Make and Batches now refreshes a moment after you save, so it no longer shows batches you just finished.',
+    ],
+    test: [
+      'Make > Batches > Planned: tap Select, Select all, then Confirm. Check the batches are Confirmed in Odoo.',
+      'Press and hold one Cooking batch, add another, tap Finish, tap again. Check both are Finished with a batch number.',
+      'Finish the last open batch and look at the red count on Make: it should clear within a few seconds.',
+    ],
+  },
+  {
     release: '0.1.101',
     changes: [
       'Website orders, What to make: batches already planned in Odoo now count. Once planned, the item stops offering "Add to planned batches".',

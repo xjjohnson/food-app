@@ -155,6 +155,55 @@ describe('boards with stages', () => {
   });
 });
 
+describe('moving several batches at once', () => {
+  test('Select all on Planned, confirm them together, and name the one Odoo refuses', async () => {
+    const { odoo } = bakery();
+    const jam = odoo.create('product.product', { name: 'Jam', free_qty: 0 });
+    const a = odoo.create('mrp.production', { name: 'MO/1', state: 'draft', product_id: [jam, 'Jam'], product_qty: 12 });
+    const b = odoo.create('mrp.production', { name: 'MO/2', state: 'draft', product_id: [jam, 'Jam'], product_qty: 6 });
+    await open(odoo, '/', 'Production');
+    await fireEvent.press(screen.getByTestId('tab-make'));
+    await settle();
+    await fireEvent.press(screen.getByTestId('make-open-batches'));
+    await settle();
+    expect(screen.queryByTestId('batch-bar')).toBeNull();
+    await fireEvent.press(screen.getByTestId('bulk-select'));
+    await fireEvent.press(screen.getByTestId('bulk-all'));
+    expect(screen.getByTestId('batch-bar')).toHaveTextContent(/2 selected/);
+    expect(screen.getByTestId('bulk-confirm')).toHaveTextContent(/Confirm 2 batches/);
+    // Someone confirms one in Odoo first, so Odoo refuses it here.
+    odoo.tables['mrp.production']!.find((r) => r.id === b)!.state = 'confirmed';
+    await fireEvent.press(screen.getByTestId('bulk-confirm'));
+    await settle();
+    expect(odoo.tables['mrp.production']!.find((r) => r.id === a)!.state).toBe('confirmed');
+    expect(screen.getByTestId('bulk-results')).toHaveTextContent(/1 moved forward/);
+    expect(screen.getByTestId('bulk-results')).toHaveTextContent(/MO\/2/);
+    // The refused batch stays selected.
+    expect(screen.getByTestId('batch-bar')).toHaveTextContent(/1 selected/);
+  });
+
+  test('finishing asks once more, then finishes with a suggested batch number', async () => {
+    const { odoo } = bakery();
+    const jam = odoo.create('product.product', { name: 'Jam', free_qty: 0 });
+    const a = odoo.create('mrp.production', { name: 'MO/7', state: 'progress', product_id: [jam, 'Jam'], product_qty: 12 });
+    await open(odoo, '/', 'Production');
+    await fireEvent.press(screen.getByTestId('tab-make'));
+    await settle();
+    await fireEvent.press(screen.getByTestId('make-open-batches'));
+    await settle();
+    await fireEvent.press(screen.getByTestId('make-stages-cooking'));
+    await fireEvent.press(screen.getByTestId('bulk-select'));
+    await fireEvent.press(screen.getByTestId('bulk-all'));
+    await fireEvent.press(screen.getByTestId('bulk-finish'));
+    await settle();
+    expect(odoo.tables['mrp.production']!.find((r) => r.id === a)!.state).toBe('progress');
+    expect(screen.getByTestId('bulk-finish')).toHaveTextContent(/Tap again to finish/);
+    await fireEvent.press(screen.getByTestId('bulk-finish'));
+    await settle();
+    expect(odoo.tables['mrp.production']!.find((r) => r.id === a)!.state).toBe('done');
+  });
+});
+
 describe('no doubles', () => {
   test('one place for each thing: no Everything-in rows, no Search or Contacts in More', async () => {
     const { odoo } = bakery();
