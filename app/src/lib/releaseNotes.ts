@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.116',
+    changes: ['Management, Units: Add standard units. It first lists the common kitchen units Odoo is missing (mg, tsp, tbsp, fl oz, cup, pt, qt, Dozen and so on, each with its amount), then adds them when you tap. Units Odoo already has are not touched, and the amounts chain exactly (1 gal = 4 qt, 1 qt = 2 pt, 1 cup = 8 fl oz).'],
+    test: ['Management, Units, Add standard units: check the list, then tap Add. Check Units in Odoo: tsp, tbsp, cup and the rest are there and lb, oz, g are unchanged.', 'Open the screen again: it says Nothing missing.'],
+  },
+  {
     release: '0.1.115',
     changes: ['Market day pages (Check out, Check out and check in, Day totals) now start with an event check. If an Odoo event covers the day, its name shows and your lists save on it. If not, a card offers Make event and continue, with the name Market day and the date filled in. The event is made in Odoo and covers the whole day; rename it later in Make, Events.'],
     test: ['Market, Day totals with no event for today: the No event card shows. Tap Make event and continue: the green event name shows, and Odoo has the new event.', 'Open Check out the same day: it shows the same event. Save a sheet, then check the event’s notes in Odoo.', 'With no signal and no saved event: the page says entries will wait.'],
