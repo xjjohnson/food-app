@@ -1,7 +1,11 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
-import { Body, Button, Card, Row, Screen, SectionLabel, Segments } from '../components/ui';
+import { Image, Text, View } from 'react-native';
+import { Body, Button, Card, ErrorText, Row, Screen, SectionLabel, Segments } from '../components/ui';
+import { keepPhoto } from '../lib/photoFiles';
+import { loadProductImage, productImageChange } from '../lib/photos';
+import { useQueue } from '../lib/useQueue';
+import { CameraSheet } from './PhotosCard';
 import { fmtQty, qtyWords, type Recipe } from '../lib/production';
 import { loadMadeBatches, loadStockInfo, loadSummary, STATE_WORDS, type HubSummary, type MadeBatch, type StockInfo } from '../lib/productHub';
 import { PRODUCT_SECTIONS, withoutCosts, type LotRow, type VariantRow } from '../lib/productForm';
@@ -69,11 +73,42 @@ export function ProductHub({
     loadMadeBatches(client, v).then(setMade).catch(() => undefined);
   }, [client, offline, ids]);
 
+  // The product's own picture: shown small here; a new one waits on the phone and goes to Odoo through the queue.
+  const { save, items } = useQueue();
+  const [image, setImage] = useState('');
+  const [camera, setCamera] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const photoWaiting = items.some((i) => i.step?.kind === 'productimage' && (i.step as { templateId: number }).templateId === templateId);
+  useEffect(() => {
+    if (!client || offline) return;
+    loadProductImage(client, templateId).then(setImage).catch(() => undefined);
+  }, [client, offline, templateId, photoWaiting]);
+  const newPhoto = async (uri: string) => {
+    setCamera(false);
+    setPhotoError('');
+    try {
+      await save(productImageChange(templateId, await keepPhoto(uri), sum?.name ?? 'product'));
+    } catch (e) {
+      setPhotoError(`Couldn’t keep the photo. ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
   const recipe = recipes[0];
   return (
     <Screen title={sum?.name ?? 'Product'} subtitle="Product" testID="product-hub">
       <Card testID="hub-header">
-        <Body>{sum ? `${money(sum.price)} · ${fmtQty(sum.onHand)} ${sum.unit} on hand` : offline ? 'No signal. Details come from Odoo.' : 'Reading from Odoo…'}</Body>
+        <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+          <View style={{ width: 96, height: 96, borderRadius: 16, overflow: 'hidden', backgroundColor: '#e3e0e8', alignItems: 'center', justifyContent: 'center' }} testID="hub-photo">
+            {image ? <Image source={{ uri: `data:image/png;base64,${image}` }} style={{ width: 96, height: 96 }} resizeMode="cover" /> : <Text style={{ color: '#6b6874', fontSize: 13 }}>No photo</Text>}
+          </View>
+          <View style={{ flex: 1, gap: 8 }}>
+            <Body>{sum ? `${money(sum.price)} · ${fmtQty(sum.onHand)} ${sum.unit} on hand` : offline ? 'No signal. Details come from Odoo.' : 'Reading from Odoo…'}</Body>
+            {photoWaiting ? <Body muted>Photo saved on the phone, waiting for signal.</Body> : null}
+            {photoError ? <ErrorText>{photoError}</ErrorText> : null}
+            <Button label={image ? 'Change photo' : 'Add photo'} kind="plain" onPress={() => setCamera(true)} testID="hub-photo-change" />
+          </View>
+        </View>
+        {camera ? <CameraSheet onTaken={newPhoto} onClose={() => setCamera(false)} /> : null}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}>
             <Button label={tab === 'edit' ? 'Done' : 'Edit'} testID="hub-edit" onPress={() => setTab(tab === 'edit' ? 'overview' : 'edit')} />
