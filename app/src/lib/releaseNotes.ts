@@ -12,8 +12,8 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     release: '0.1.106',
-    changes: ['Product, variant, Batches and Changes pages now use the same white-card look as More and Management. The cream background and dashed borders (the recipe look) no longer show on a product that has a recipe; the recipe look stays on the recipe pages.'],
-    test: ['Open a product that has a recipe (for example Pepper Jelly): white cards, no dashed borders.', 'Open one of its sizes: the Variant, Batches and Changes tabs look the same.'],
+    changes: ['Product, variant, Batches and Changes pages now use the same white-card look as More and Management. The cream paper look and dashed borders are gone everywhere (recipe look removed), and the page background is a cooler neutral.'],
+    test: ['Open a product that has a recipe (for example Pepper Jelly) and a recipe page: white cards, no cream, no dashed borders.', 'Open one of its sizes: the Variant, Batches and Changes tabs look the same.'],
   },
   {
     release: '0.1.105',

@@ -16,19 +16,8 @@ import { useBadges } from '../lib/useBadges';
 
 export const TOUCH = 52;
 
-/** The page look: clean everywhere, "cookbook" (paper, dashed cards, serif titles) on recipe pages. */
-export type Look = 'clean' | 'cookbook';
-const LookContext = createContext<Look>('clean');
 /** True inside a Card: rows there stay flat. A tappable row on the bare page becomes its own card with a small tile. */
 const InCard = createContext(false);
-export const useLook = () => useContext(LookContext);
-/** Wrap recipe pages in this to give them the cookbook look. */
-export function LookScope({ look, children }: { look: Look; children: ReactNode }) {
-  return <LookContext.Provider value={look}>{children}</LookContext.Provider>;
-}
-const SERIF = Platform.select({ ios: 'Georgia', default: 'serif' });
-/** Warm paper tones for the cookbook look in light mode; dark mode keeps the brand dark colors. */
-export const PAPER = { page: '#FFFBEF', card: '#FFFDF6', edge: '#C9A66B' };
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
@@ -81,15 +70,13 @@ export function useUi() {
 export function Screen({ title, subtitle, back = true, children, right, testID, onRefresh, footer }: { footer?: ReactNode; title: string; subtitle?: string; back?: boolean; children: ReactNode; right?: ReactNode; testID?: string; onRefresh?: () => Promise<unknown> | void }) {
   const s = useUi();
   const { brand, dark } = useBrand();
-  const look = useLook();
-  const paper = look === 'cookbook' && !dark;
   const [refreshing, setRefreshing] = useState(false);
   // A trail of screens in the log: the id of the screen, not what is on it.
   useEffect(() => {
     log.info('screen', testID ?? title);
   }, [testID, title]);
   return (
-    <SafeAreaView style={[s.page, paper && { backgroundColor: PAPER.page }]} edges={['top', 'left', 'right']} testID={testID}>
+    <SafeAreaView style={s.page} edges={['top', 'left', 'right']} testID={testID}>
       <View style={s.head}>
         <View pointerEvents="none" style={{ position: 'absolute', right: -50, top: -70, width: 190, height: 190, borderRadius: 95, backgroundColor: '#FFFFFF', opacity: 0.1 }} />
         {back ? (
@@ -103,7 +90,7 @@ export function Screen({ title, subtitle, back = true, children, right, testID, 
         ) : null}
         {subtitle ? (
           <View style={{ flex: 1 }}>
-            <Text style={[s.headTitle, { flex: 0 }, look === 'cookbook' && { fontFamily: SERIF }]} accessibilityRole="header" numberOfLines={1}>
+            <Text style={[s.headTitle, { flex: 0 }]} accessibilityRole="header" numberOfLines={1}>
               {title}
             </Text>
             <Text style={{ color: s.headTitle.color, opacity: 0.85, fontSize: 14 }} numberOfLines={1}>
@@ -111,7 +98,7 @@ export function Screen({ title, subtitle, back = true, children, right, testID, 
             </Text>
           </View>
         ) : (
-          <Text style={[s.headTitle, look === 'cookbook' && { fontFamily: SERIF }]} accessibilityRole="header" numberOfLines={1}>
+          <Text style={s.headTitle} accessibilityRole="header" numberOfLines={1}>
             {title}
           </Text>
         )}
@@ -135,20 +122,17 @@ export function Screen({ title, subtitle, back = true, children, right, testID, 
       >
         {children}
       </ScrollView>
-      {footer ? <View style={[s.footer, paper && { backgroundColor: PAPER.page }]}>{footer}</View> : null}
+      {footer ? <View style={s.footer}>{footer}</View> : null}
     </SafeAreaView>
   );
 }
 
 export function Card({ title, children, testID }: { title?: string; children: ReactNode; testID?: string }) {
   const s = useUi();
-  const look = useLook();
-  const { dark } = useBrand();
-  const book = look === 'cookbook';
   return (
-    <View style={[s.card, book && { borderStyle: 'dashed', borderWidth: 2, borderRadius: 6 }, book && !dark && { backgroundColor: PAPER.card, borderColor: PAPER.edge }]} testID={testID}>
+    <View style={s.card} testID={testID}>
       {title ? (
-        <Text style={[s.cardTitle, book && { fontFamily: SERIF }]} accessibilityRole="header">
+        <Text style={s.cardTitle} accessibilityRole="header">
           {title}
         </Text>
       ) : null}

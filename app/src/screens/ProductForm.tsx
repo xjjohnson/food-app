@@ -1,7 +1,7 @@
 import { useInnerBack } from '../lib/innerBack';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { Body, Button, Card, LookScope, Row } from '../components/ui';
+import { Body, Button, Card, Row } from '../components/ui';
 import { m2oId } from '../lib/odoo';
 import { fmtQty, loadRecipes, qtyWords, type Recipe } from '../lib/production';
 import { findPackagingField, loadLots, loadVariants, PRODUCT_SECTIONS, VARIANT_SECTIONS, type LotRow, type VariantRow } from '../lib/productForm';
@@ -67,7 +67,6 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   if (variant) {
     const vr = variants.find((v) => v.id === variant);
     return (
-      <LookScope look="clean">
       <GenericForm
         key="variant"
         model="product.product"
@@ -101,19 +100,15 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
           ) },
         ]}
       />
-      </LookScope>
     );
   }
   if (packSection === undefined || ((productId || templateId) && tmplId === null)) return <Body muted>Opening the product…</Body>;
   if ((productId || templateId) && tmplId) {
     return (
-      <LookScope look="clean">
         <ProductHub templateId={tmplId} variants={variants} lots={lots} recipes={recipeList} packSection={packSection ?? null} onRecipe={onRecipe} onVariant={setVariant} />
-      </LookScope>
     );
   }
   return (
-    <LookScope look="clean">
     <GenericForm
       key="product"
       model="product.template"
@@ -173,6 +168,5 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
         },
       ]}
     />
-    </LookScope>
   );
 }
