@@ -26,6 +26,7 @@ export const PRODUCT_SECTIONS: Section[] = [
       { name: 'categ_id', label: 'Product category', kind: 'one', relation: 'product.category' },
       { name: 'default_code', label: 'Internal reference', kind: 'text' },
       { name: 'barcode', label: 'Barcode', kind: 'text' },
+      { name: 'active', label: 'In use', kind: 'bool', hint: 'Switch off to archive. Nothing is deleted. Bring it back from the Archived tab.' },
     ],
   },
   {
@@ -113,7 +114,7 @@ export interface LotRow {
 }
 
 export async function loadVariants(c: Client, templateId: number): Promise<VariantRow[]> {
-  const rows = (await c.call('product.product', 'search_read', [[['product_tmpl_id', '=', templateId]]], { fields: ['display_name', 'name', 'qty_available'], limit: 100 })) as Record<string, unknown>[];
+  const rows = (await c.call('product.product', 'search_read', [[['product_tmpl_id', '=', templateId]]], { fields: ['display_name', 'name', 'qty_available'], limit: 100, context: { active_test: false } })) as Record<string, unknown>[];
   return rows.map((r) => ({ id: r.id as number, name: String(r.display_name || r.name), onHand: Number(r.qty_available ?? 0) }));
 }
 

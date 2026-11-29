@@ -13,7 +13,16 @@ const num = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0);
 const name2 = (v: unknown) => (Array.isArray(v) ? String(v[1] ?? '') : '');
 const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) : '');
 
-export type ProductFilter = 'all' | 'sold' | 'off' | 'ingredients' | 'archived';
+export type ProductFilter = 'all' | 'sellall' | 'sold' | 'pos' | 'off' | 'ingredients' | 'archived';
+
+/** The tabs on Sell, Products to sell. "All" there leaves out plain ingredients. */
+export const SELL_FILTERS: { id: ProductFilter; label: string }[] = [
+  { id: 'sellall', label: 'All' },
+  { id: 'sold', label: 'For sale' },
+  { id: 'pos', label: 'POS' },
+  { id: 'off', label: 'Turned off' },
+  { id: 'archived', label: 'Archived' },
+];
 
 export const PRODUCT_FILTERS: { id: ProductFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -31,13 +40,17 @@ export interface ProductItem {
   onHand: number;
   unit: string;
   tracked: boolean;
+  canSell: boolean;
+  inPos: boolean;
 }
 
 /** The Odoo search for the list: what the filter and the typed text ask for. */
 export function productDomain(filter: ProductFilter, text: string): unknown[] {
   const d: unknown[] = [];
   if (filter === 'archived') d.push(['active', '=', false]);
+  if (filter === 'sellall') d.push('|', ['sale_ok', '=', true], ['purchase_ok', '=', false]);
   if (filter === 'sold') d.push(['sale_ok', '=', true]);
+  if (filter === 'pos') d.push(['available_in_pos', '=', true]);
   // Not for sale and not bought either: a finished product that was turned off (ingredients are bought).
   if (filter === 'off') d.push(['sale_ok', '=', false], ['purchase_ok', '=', false]);
   if (filter === 'ingredients') d.push(['purchase_ok', '=', true], ['sale_ok', '=', false]);
@@ -47,8 +60,11 @@ export function productDomain(filter: ProductFilter, text: string): unknown[] {
 }
 
 export async function loadProductList(c: Client, filter: ProductFilter, text: string): Promise<ProductItem[]> {
-  const rows = (await c.call('product.template', 'search_read', [productDomain(filter, text)], {
-    fields: ['name', 'categ_id', 'list_price', 'qty_available', 'uom_id', 'is_storable'],
+  // Point of Sale may not be installed, so its field is asked for only when Odoo has it.
+  const have = (await c.call('product.template', 'fields_get', [], { attributes: ['string'] })) as Record<string, unknown>;
+  const hasPos = 'available_in_pos' in have;
+  const rows = (await c.call('product.template', 'search_read', [hasPos || filter !== 'pos' ? productDomain(filter, text) : [['id', '=', 0]]], {
+    fields: ['name', 'categ_id', 'list_price', 'qty_available', 'uom_id', 'is_storable', 'sale_ok', ...(hasPos ? ['available_in_pos'] : [])],
     order: 'name asc',
     limit: 100,
     context: { active_test: filter !== 'archived' },
@@ -61,6 +77,8 @@ export async function loadProductList(c: Client, filter: ProductFilter, text: st
     onHand: num(r.qty_available),
     unit: name2(r.uom_id),
     tracked: r.is_storable === true,
+    canSell: r.sale_ok === true,
+    inPos: r.available_in_pos === true,
   }));
 }
 
