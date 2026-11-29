@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Badges, buildBadges } from './badges';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readCache, writeCache } from './dataCache';
@@ -24,6 +24,16 @@ export function BadgeProvider({ children }: { children: ReactNode }) {
   const stuck = queued.filter((x) => x.state === 'stuck').length;
 
   useAppForeground(useCallback(() => setTick((t) => t + 1), []));
+  // After any save (the queue list is made again each time), read the counts again soon, so a finished batch stops counting at once.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const t = setTimeout(() => setTick((x) => x + 1), 1500);
+    return () => clearTimeout(t);
+  }, [queued]);
   useEffect(() => {
     const t = setInterval(() => setTick((x) => x + 1), BADGE_MS);
     return () => clearInterval(t);
