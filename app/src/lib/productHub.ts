@@ -148,3 +148,88 @@ export async function variantIdsOf(c: Client, templateId: number): Promise<numbe
   const rows = (await c.call('product.product', 'search_read', [[['product_tmpl_id', '=', templateId]]], { fields: ['id'], limit: 100 })) as Record<string, unknown>[];
   return rows.map((r) => r.id as number);
 }
+
+export interface UsedIn {
+  id: number;
+  recipe: string;
+  qty: number;
+  unit: string;
+}
+
+/** The recipes (bills of materials) that use these products as an ingredient, with the amount in each. */
+export async function loadUsedIn(c: Client, variantIds: number[]): Promise<UsedIn[]> {
+  if (!variantIds.length) return [];
+  const rows = (await c.call('mrp.bom.line', 'search_read', [[['product_id', 'in', variantIds]]], { fields: ['bom_id', 'product_qty', 'product_uom_id'], limit: 100 }).catch(() => [])) as Record<string, unknown>[];
+  return rows.map((r) => ({ id: Array.isArray(r.bom_id) ? Number(r.bom_id[0]) : 0, recipe: name2(r.bom_id), qty: num(r.product_qty), unit: name2(r.product_uom_id) })).filter((r) => r.id);
+}
+
+export interface Bought {
+  id: number;
+  order: string;
+  vendor: string;
+  date: string;
+  qty: number;
+  received: number;
+  price: number;
+  state: string;
+}
+
+/** Past and open purchase order lines for these products, newest first. Price is read only for the owner. */
+export async function loadPurchaseHistory(c: Client, variantIds: number[], owner: boolean): Promise<Bought[]> {
+  if (!variantIds.length) return [];
+  const rows = (await c.call('purchase.order.line', 'search_read', [[['product_id', 'in', variantIds]]], {
+    fields: ['order_id', 'partner_id', 'product_qty', 'qty_received', 'date_order', 'state', ...(owner ? ['price_unit'] : [])],
+    order: 'id desc',
+    limit: 20,
+  }).catch(() => [])) as Record<string, unknown>[];
+  return rows.map((r) => ({ id: r.id as number, order: name2(r.order_id), vendor: name2(r.partner_id), date: day(r.date_order), qty: num(r.product_qty), received: num(r.qty_received), price: num(r.price_unit), state: String(r.state ?? '') }));
+}
+
+export const PO_WORDS: Record<string, string> = { draft: 'Draft', sent: 'Sent', 'to approve': 'To approve', purchase: 'Ordered', done: 'Done', cancel: 'Cancelled' };
+
+/** The attribute values of a size, like "8 oz" and "Quilted". Read only; changing them adds or removes sizes in Odoo. */
+export async function loadSizeValues(c: Client, variantId: number): Promise<string[]> {
+  try {
+    const [p] = (await c.call('product.product', 'read', [[variantId]], { fields: ['product_template_variant_value_ids'] })) as Record<string, unknown>[];
+    const ids = (p?.product_template_variant_value_ids as number[]) ?? [];
+    if (!ids.length) return [];
+    const vals = (await c.call('product.template.attribute.value', 'read', [ids], { fields: ['display_name', 'name'] })) as Record<string, unknown>[];
+    return vals.map((v) => String(v.name ?? v.display_name ?? ''));
+  } catch {
+    return [];
+  }
+}
+
+export interface SizeSummary {
+  name: string;
+  price: number;
+  extra: number;
+  onHand: number;
+  forecast: number;
+  reference: string;
+  barcode: string;
+  weight: number;
+  volume: number;
+  active: boolean;
+  cost: number | null;
+}
+
+export async function loadSizeSummary(c: Client, variantId: number, owner: boolean): Promise<SizeSummary | null> {
+  const f = (await c.call('product.product', 'fields_get', [], { attributes: ['string'] })) as Record<string, unknown>;
+  const want = ['display_name', 'lst_price', 'price_extra', 'qty_available', 'virtual_available', 'default_code', 'barcode', 'weight', 'volume', 'active', ...(owner ? ['standard_price'] : [])].filter((n) => n in f);
+  const [r] = (await c.call('product.product', 'read', [[variantId]], { fields: want, context: { active_test: false } })) as Record<string, unknown>[];
+  if (!r) return null;
+  return {
+    name: String(r.display_name ?? ''),
+    price: num(r.lst_price),
+    extra: num(r.price_extra),
+    onHand: num(r.qty_available),
+    forecast: num(r.virtual_available),
+    reference: typeof r.default_code === 'string' ? r.default_code : '',
+    barcode: typeof r.barcode === 'string' ? r.barcode : '',
+    weight: num(r.weight),
+    volume: num(r.volume),
+    active: r.active !== false,
+    cost: owner && 'standard_price' in r ? num(r.standard_price) : null,
+  };
+}

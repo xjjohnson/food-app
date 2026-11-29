@@ -64,6 +64,11 @@ export interface VendorLine {
   price: number;
   minQty: number;
   days: number;
+  /** The vendor's own name and code for the item, and the dates the price holds. */
+  productName: string;
+  productCode: string;
+  dateStart: string;
+  dateEnd: string;
 }
 
 export interface Ingredient extends IngredientRow {
@@ -80,7 +85,7 @@ export async function loadIngredient(c: Client, id: number): Promise<Ingredient 
   const [r] = (await c.call('product.template', 'read', [[id]], { fields: ['name', 'categ_id', 'uom_id', 'qty_available', 'standard_price', 'product_variant_count', 'supplier_taxes_id', 'default_code', 'barcode', 'is_storable', 'seller_ids'] })) as Record<string, unknown>[];
   if (!r) return null;
   const sellerIds = (r.seller_ids as number[]) ?? [];
-  const sellers = sellerIds.length ? ((await c.call('product.supplierinfo', 'read', [sellerIds], { fields: ['partner_id', 'price', 'min_qty', 'delay'] })) as Record<string, unknown>[]) : [];
+  const sellers = sellerIds.length ? ((await c.call('product.supplierinfo', 'read', [sellerIds], { fields: ['partner_id', 'price', 'min_qty', 'delay', 'product_name', 'product_code', 'date_start', 'date_end'] })) as Record<string, unknown>[]) : [];
   return {
     id,
     name: String(r.name),
@@ -94,7 +99,7 @@ export async function loadIngredient(c: Client, id: number): Promise<Ingredient 
     reference: str(r.default_code),
     barcode: str(r.barcode),
     tracked: r.is_storable === true,
-    vendors: sellers.map((s) => ({ id: s.id as number, partnerId: m2oId(s.partner_id), vendor: nameOf(s.partner_id), price: num(s.price), minQty: num(s.min_qty), days: num(s.delay) })),
+    vendors: sellers.map((s) => ({ id: s.id as number, partnerId: m2oId(s.partner_id), vendor: nameOf(s.partner_id), price: num(s.price), minQty: num(s.min_qty), days: num(s.delay), productName: str(s.product_name), productCode: str(s.product_code), dateStart: str(s.date_start), dateEnd: str(s.date_end) })),
   };
 }
 
@@ -135,13 +140,24 @@ export interface VendorValues {
   price: number;
   minQty: number;
   days: number;
+  productName?: string;
+  productCode?: string;
+  dateStart?: string;
+  dateEnd?: string;
 }
+
+export const vendorExtras = (v: Pick<VendorValues, 'productName' | 'productCode' | 'dateStart' | 'dateEnd'>) => ({
+  product_name: (v.productName ?? '').trim() || false,
+  product_code: (v.productCode ?? '').trim() || false,
+  date_start: (v.dateStart ?? '').trim() || false,
+  date_end: (v.dateEnd ?? '').trim() || false,
+});
 
 export const addVendorChange = (tmplId: number, name: string, v: VendorValues): NewChange => ({
   label: `${name}: add vendor ${v.vendor}`,
   model: 'product.supplierinfo',
   method: 'create',
-  args: [{ product_tmpl_id: tmplId, partner_id: v.partnerId, price: v.price, min_qty: v.minQty, delay: v.days }],
+  args: [{ product_tmpl_id: tmplId, partner_id: v.partnerId, price: v.price, min_qty: v.minQty, delay: v.days, ...vendorExtras(v) }],
   already: { model: 'product.supplierinfo', domain: [['product_tmpl_id', '=', tmplId], ['partner_id', '=', v.partnerId], ['price', '=', v.price]] },
 });
 
@@ -149,7 +165,7 @@ export const editVendorChange = (line: VendorLine, name: string, v: Omit<VendorV
   label: `${name}: ${line.vendor} price`,
   model: 'product.supplierinfo',
   method: 'write',
-  args: [[line.id], { price: v.price, min_qty: v.minQty, delay: v.days }],
+  args: [[line.id], { price: v.price, min_qty: v.minQty, delay: v.days, ...vendorExtras(v) }],
 });
 
 export const removeVendorChange = (line: VendorLine, name: string): NewChange => ({ label: `${name}: remove vendor ${line.vendor}`, model: 'product.supplierinfo', method: 'unlink', args: [[line.id]] });

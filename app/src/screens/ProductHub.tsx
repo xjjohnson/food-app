@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { Body, Button, Card, Row, Screen, SectionLabel, Segments } from '../components/ui';
 import { fmtQty, qtyWords, type Recipe } from '../lib/production';
 import { loadMadeBatches, loadStockInfo, loadSummary, STATE_WORDS, type HubSummary, type MadeBatch, type StockInfo } from '../lib/productHub';
-import { PRODUCT_SECTIONS, type LotRow, type VariantRow } from '../lib/productForm';
+import { PRODUCT_SECTIONS, withoutCosts, type LotRow, type VariantRow } from '../lib/productForm';
 import type { Section } from '../lib/odooForm';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
@@ -165,7 +165,7 @@ export function ProductHub({
           recordId={templateId}
           title="Product"
           noun="Product"
-          sections={packSection ? [...PRODUCT_SECTIONS, packSection] : PRODUCT_SECTIONS}
+          sections={owner ? (packSection ? [...PRODUCT_SECTIONS, packSection] : PRODUCT_SECTIONS) : withoutCosts(packSection ? [...PRODUCT_SECTIONS, packSection] : PRODUCT_SECTIONS)}
           required={['name']}
           onBack={() => {
             load();
