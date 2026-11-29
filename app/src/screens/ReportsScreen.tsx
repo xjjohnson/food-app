@@ -7,7 +7,7 @@ import { useInnerBack } from '../lib/innerBack';
 import { BreakEvenProduct, bestFirst, breakEvenUnits, findForBreakEven, loadSold, loadStockValue, loadYears, Range, RANGES, rangeDays, slowest, SoldRow, StockValue } from '../lib/reports';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
-import { BillsPage, BudgetPage, CashPage, ExpensePage, GoalPage, PacketPage, ShareCsv, TaxPage } from './MoneyPages';
+import { BillsPage, CashPage, ExpensePage, PacketPage, ShareCsv, TaxPage } from './MoneyPages';
 import { soldCells } from '../lib/packet';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -16,7 +16,7 @@ const fmtQty = (n: number) => String(Math.round(n * 100) / 100);
 const qty = (n: number) => String(Math.round(n * 100) / 100);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-type Tab = 'menu' | 'sales' | 'profit' | 'stock' | 'years' | 'even' | 'tax' | 'cash' | 'bills' | 'goal' | 'budget' | 'expense' | 'packet';
+type Tab = 'menu' | 'sales' | 'profit' | 'stock' | 'years' | 'even' | 'tax' | 'cash' | 'bills' | 'expense' | 'packet';
 
 /** Owner reports. Odoo's own numbers, side by side; nothing is worked out here beyond adding up. */
 export function ReportsScreen() {
@@ -63,8 +63,6 @@ export function ReportsScreen() {
     tax: <TaxPage onBack={back} />,
     cash: <CashPage onBack={back} />,
     bills: <BillsPage onBack={back} />,
-    goal: <GoalPage onBack={back} />,
-    budget: <BudgetPage onBack={back} />,
     expense: <ExpensePage onBack={back} />,
     packet: <PacketPage onBack={back} />,
   };
@@ -79,12 +77,10 @@ export function ReportsScreen() {
           <Row title="Stock value" detail="What is on the shelves" onPress={() => setTab('stock')} testID="rep-stock" />
           <Row title="Year against last year" onPress={() => setTab('years')} testID="rep-years" />
           <Row title="Break-even" detail="Units to cover a cost" onPress={() => setTab('even')} testID="rep-even" />
-          <Row title="Month goal" detail="Your goal and how far along" onPress={() => setTab('goal')} testID="rep-goal" />
         <SectionLabel>Money</SectionLabel>
           <Row title="Bills due" detail="Unpaid bills, late ones marked" onPress={() => setTab('bills')} testID="rep-bills" />
           <Row title="Cash in and out" onPress={() => setTab('cash')} testID="rep-cash" />
           <Row title="Sales tax" detail="As Odoo booked it" onPress={() => setTab('tax')} testID="rep-tax" />
-          <Row title="Budget" detail="Spent against what you set, by category" onPress={() => setTab('budget')} testID="rep-budget" />
           <Row title="Add an expense" detail="With a receipt photo" onPress={() => setTab('expense')} testID="rep-expense" />
           <Row title="Accountant packet" detail="One file for the month" onPress={() => setTab('packet')} testID="rep-packet" />
       </Screen>

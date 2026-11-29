@@ -5,7 +5,7 @@ import { loadSettings, settingChange } from '../lib/appSettings';
 import { toCsv } from '../lib/csv';
 import { ExpenseInput, expenseChange, expenseProblems, loadExpenseAccounts } from '../lib/expense';
 import { loadJournals } from '../lib/ingredients';
-import { BudgetRow, budgetKey, budgetRows, CashRow, DueBill, GOAL_KEY, goalPercent, loadBillsDue, loadCash, loadCategories, loadSpent, loadTax, TaxRow } from '../lib/moneyReports';
+import { CashRow, DueBill, loadBillsDue, loadCash, loadTax, TaxRow } from '../lib/moneyReports';
 import { buildPacket, cashCells, moneyCells, taxCells } from '../lib/packet';
 import { keepPhoto } from '../lib/photoFiles';
 import { loadSold, Range, RANGES, rangeDays } from '../lib/reports';
@@ -111,106 +111,6 @@ export function BillsPage({ onBack }: { onBack: () => void }) {
         <Row key={r.id} title={`${r.who || r.name}`} detail={r.due ? (r.late !== null && r.late > 0 ? `LATE: due ${r.due} (${r.late} days ago)` : `Due ${r.due}`) : 'No due date'} value={money(r.left)} testID={`bill-${r.id}`} />
       ))}
       {rows?.length ? <ShareCsv name="bills-due" cells={moneyCells(rows)} /> : null}
-    </Page>
-  );
-}
-
-export function GoalPage({ onBack }: { onBack: () => void }) {
-  const { client, offline } = useOdoo();
-  const { save } = useQueue();
-  const [goal, setGoal] = useState('');
-  const [sold, setSold] = useState<number | null>(null);
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!client || offline) return;
-    loadSettings(client).then((s) => setGoal(s[GOAL_KEY] ?? ''));
-    const { from, to } = rangeDays('month');
-    loadSold(client, from, to).then((r) => setSold(r.reduce((n, x) => n + x.sales, 0))).catch((e) => setError(`Couldn’t read sales. ${why(e)}`));
-  }, [client, offline]);
-  const g = Number(goal.replace(',', '.')) || 0;
-  const pct = sold === null ? 0 : goalPercent(g, sold);
-  return (
-    <Page title="Month goal" onBack={onBack} testID="goal-page">
-      <Field label="Sales goal for each month" value={goal} onChangeText={setGoal} keyboardType="decimal-pad" testID="goal-input" />
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      {sold !== null && g > 0 ? (
-        <Card title={`${pct}% of the goal`} testID="goal-progress">
-          <View style={{ height: 14, borderRadius: 7, backgroundColor: '#ddd', overflow: 'hidden' }}>
-            <View style={{ width: `${Math.min(100, pct)}%`, height: 14, backgroundColor: '#3a8f4a' }} />
-          </View>
-          <Body>{`Sold ${money(sold)} of ${money(g)} so far this month (Odoo’s totals, before tax).`}</Body>
-        </Card>
-      ) : null}
-      {note ? <Body>{note}</Body> : null}
-      <Button
-        label="Save goal"
-        testID="goal-save"
-        onPress={async () => {
-          try {
-            const r = await save(settingChange(GOAL_KEY, String(g)));
-            setNote(SAVED(r.status === 'queued'));
-          } catch (e) {
-            setError(`Odoo would not take that. ${why(e)}`);
-          }
-        }}
-      />
-    </Page>
-  );
-}
-
-export function BudgetPage({ onBack }: { onBack: () => void }) {
-  const { client, offline } = useOdoo();
-  const { save } = useQueue();
-  const [rows, setRows] = useState<BudgetRow[] | null>(null);
-  const [cats, setCats] = useState<{ id: number; name: string }[]>([]);
-  const [edit, setEdit] = useState<{ id: number; name: string; text: string } | null>(null);
-  const [error, setError] = useState('');
-  const load = async () => {
-    if (!client || offline) return;
-    try {
-      const [c, spent, s] = await Promise.all([loadCategories(client), loadSpent(client), loadSettings(client)]);
-      setCats(c);
-      setRows(budgetRows(c, spent, s));
-    } catch (e) {
-      setError(`Couldn’t read the budget. ${why(e)}`);
-    }
-  };
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, offline]);
-  if (edit)
-    return (
-      <Page title={edit.name} onBack={() => setEdit(null)} testID="budget-edit">
-        <Field label="Budget for each month" value={edit.text} onChangeText={(t) => setEdit({ ...edit, text: t })} keyboardType="decimal-pad" testID="budget-input" />
-        <Button
-          label="Save budget"
-          testID="budget-save"
-          onPress={async () => {
-            try {
-              await save(settingChange(budgetKey(edit.id), String(Number(edit.text.replace(',', '.')) || 0)));
-              setEdit(null);
-              await load();
-            } catch (e) {
-              setError(`Odoo would not take that. ${why(e)}`);
-            }
-          }}
-        />
-      </Page>
-    );
-  return (
-    <Page title="Budget this month" onBack={onBack} testID="budget-page">
-      <Body muted>Spent is from bills posted this month, by product category (Odoo’s totals). Budgets are typed here.</Body>
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      {rows?.map((r) => (
-        <Row key={r.categoryId} title={r.name} detail={r.budget > 0 ? `Budget ${money(r.budget)} · ${r.actual > r.budget ? 'OVER' : 'left ' + money(r.budget - r.actual)}` : 'No budget'} value={money(r.actual)} onPress={() => setEdit({ id: r.categoryId, name: r.name, text: r.budget ? String(r.budget) : '' })} testID={`budget-${r.categoryId}`} />
-      ))}
-      <Card title="Add a budget">
-        {cats.filter((c) => !rows?.some((r) => r.categoryId === c.id)).map((c) => (
-          <Row key={c.id} title={c.name} onPress={() => setEdit({ id: c.id, name: c.name, text: '' })} testID={`budget-new-${c.id}`} />
-        ))}
-      </Card>
     </Page>
   );
 }

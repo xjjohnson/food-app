@@ -157,17 +157,6 @@ export async function loadCarriers(c: Client): Promise<Carrier[]> {
   return rows.map((r) => ({ id: r.id as number, name: String(r.name), kind: String(r.delivery_type ?? ''), price: Number(r.fixed_price ?? 0), zips: [r.zip_from, r.zip_to].filter(Boolean).join(' to '), onSite: r.delivery_type === 'onsite' }));
 }
 
-/** Days the shop is closed: warning only, nothing stops an order. Kept in the Food app settings. */
-export const closedKey = (date: string) => `closed.${date}`;
-
-export async function loadClosedDays(c: Client, from: string): Promise<string[]> {
-  const s = await loadSettings(c);
-  return Object.keys(s).filter((k) => k.startsWith('closed.') && s[k] === '1' && k.slice(7) >= from).map((k) => k.slice(7)).sort();
-}
-
-export const closeDayChange = (date: string, closed: boolean) => settingChange(closedKey(date), closed ? '1' : '0');
-export const isClosed = (s: Record<string, string>, date: string) => s[closedKey(date)] === '1';
-
 /** How an order went: stars and a comment, as one note on the order (once). */
 export function feedbackChange(orderId: number, orderName: string, stars: number, comment: string): NewChange {
   const tag = `food-app-feedback-${orderId}`;

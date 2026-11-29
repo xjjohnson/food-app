@@ -6,12 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Screen, Row, SectionLabel, Segments } from '../components/ui';
 import { useBrand } from '../lib/useBrand';
-import { thankYouChange } from '../lib/activities';
 import { BoardOrder, deliveredChange, loadBoard, mapLink, STEP_WORDS, Step } from '../lib/deliveryBoard';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { PhotosCard } from './PhotosCard';
-import { isClosed } from '../lib/shop';
 import { loadSettings } from '../lib/appSettings';
 import { payMethods, salePayChange } from '../lib/deliveryPay';
 import { Journal, loadJournals } from '../lib/ingredients';
@@ -28,7 +26,6 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
   const [fromPhone, setFromPhone] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [closedToday, setClosedToday] = useState(false);
   const [stage, setStage] = useState<Step | null>(null);
   const [lateOnly, setLateOnly] = useState(start === 'late');
   const [focus, setFocus] = useState<number | null>(null);
@@ -76,7 +73,6 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
     }, [inline, load]),
   );
   useEffect(() => {
-    if (client && !offline) loadSettings(client).then((s) => setClosedToday(isClosed(s, new Date().toISOString().slice(0, 10)))).catch(() => undefined);
   }, [client, offline]);
 
   const route = useTyped(routeKey(new Date().toISOString().slice(0, 10)));
@@ -112,7 +108,6 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
       await save(deliveredChange(o));
       // The invoice is made now; the payment is chosen on the card that opens.
       await save(salePayChange(o.saleId, o.origin || o.name, null, '', new Date().toISOString().slice(0, 10)));
-      if (o.partnerId && client) await save(thankYouChange({ partnerId: o.partnerId, customer: o.customer, saleName: o.origin || o.name }, client.session.uid)).catch(() => undefined);
       setStage('delivered');
       await load();
     } catch (e) {
@@ -201,7 +196,6 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
 
   const content = (
     <>
-      {closedToday ? <Body>Today is marked as a closed day. This is only a warning.</Body> : null}
       {fromPhone ? <Body muted>No signal. Showing what the phone saw last.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {!list ? <Body muted>{busy ? 'Loading…' : 'Nothing to show yet. Connect to Odoo to load the board.'}</Body> : null}
