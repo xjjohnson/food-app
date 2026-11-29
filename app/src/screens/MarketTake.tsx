@@ -5,7 +5,7 @@ import { marketKey, takeFromLine, takeToLine, TakeRow } from '../lib/marketDay';
 import type { Place, PlaceStock } from '../lib/places';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
-import { NO_EVENT, TakePage, useEventOnDay, useTyped } from './MarketDay';
+import { EventCheck, NO_EVENT, TakePage, useEventOnDay, useTyped } from './MarketDay';
 import { useProductSearch } from './StockExtras';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -39,7 +39,8 @@ export function CheckOutPage({ onBack }: { onBack: () => void }) {
   const { client, offline } = useOdoo();
   const { save } = useQueue();
   const date = today();
-  const ev = useEventOnDay(date);
+  const [ver, setVer] = useState(0);
+  const ev = useEventOnDay(date, ver);
   const sheet = useTyped(marketKey(date), ev ? { model: 'event.event', id: ev.id } : null);
   const search = useProductSearch(true);
   const [rows, setRows] = useState<TakeRow[]>([]);
@@ -73,6 +74,7 @@ export function CheckOutPage({ onBack }: { onBack: () => void }) {
   };
   return (
     <Screen title="Check out" testID="take-page">
+      <EventCheck day={date} ev={ev} onMade={() => setVer((v) => v + 1)} />
       <Body muted>Type what you are taking to the market. Saving moves it from the pantry to the Market place in Odoo, batch by batch.</Body>
       {rows.map((r, i) => (
         <Card key={r.productId} title={r.name}>

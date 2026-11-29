@@ -63,3 +63,15 @@ export async function eventOnDay(c: Client, day: string): Promise<{ id: number; 
   const [e] = (await c.call('event.event', 'search_read', [[['date_begin', '<=', `${day} 23:59:59`], ['date_end', '>=', `${day} 00:00:00`]]], { fields: ['name'], limit: 1 })) as { id: number; name?: string }[];
   return e ? { id: e.id, name: String(e.name ?? '') } : null;
 }
+
+/** Makes the Odoo event for a market day, once even if sent twice. It covers the whole day. */
+export function eventChange(name: string, day: string): NewChange {
+  const begin = `${day} 06:00:00`;
+  return {
+    label: `New event: ${name}`,
+    model: 'event.event',
+    method: 'create',
+    args: [{ name, date_begin: begin, date_end: `${day} 23:00:00` }],
+    already: { model: 'event.event', domain: [['name', '=', name], ['date_begin', '=', begin]] },
+  };
+}

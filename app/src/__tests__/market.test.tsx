@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { Linking } from 'react-native';
 import { setDbKind } from '../lib/dbSwitch';
@@ -47,5 +47,31 @@ describe('market', () => {
     expect(screen.queryByTestId('market-part')).toBeNull();
     expect(screen.queryByTestId('market-drawer')).toBeNull();
     expect(screen.queryByTestId('market-price')).toBeNull();
+  });
+
+  test('market day pages say which event the lists go on, or make one in a tap', async () => {
+    await AsyncStorage.clear();
+    const { odoo } = bakery();
+    odoo.create('pos.config', { name: 'Farmers market' });
+    odoo.addEmployee('Sam Seller', odoo.addUser({ login: 'sell@example.com' }).id, ['Sales']);
+    globalThis.fetch = ((u: string, i: never) => odoo.fetch(u, i)) as never;
+    const login = { url: URL, db: 'food-test', login: 'sell@example.com' };
+    await AsyncStorage.setItem(ODOO_STORAGE_KEY, JSON.stringify(login));
+    await deviceSecrets().set('odoo.secret', 'key');
+    await setDbKind(AsyncStorage, login, 'test');
+    const settle = async () => {
+      for (let i = 0; i < 30; i++) await act(async () => undefined);
+    };
+    await renderRouter('src/app', { initialUrl: '/area/market' });
+    await settle();
+    await fireEvent.press(screen.getByTestId('market-totals'));
+    await settle();
+    await waitFor(() => expect(screen.getByTestId('event-missing')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('event-make'));
+    await settle();
+    await waitFor(() => expect(screen.getByTestId('event-found')).toBeTruthy());
+    const made = odoo.tables['event.event']!;
+    expect(made).toHaveLength(1);
+    expect(String(made[0]!.name)).toMatch(/^Market day, \d{4}-\d{2}-\d{2}$/);
   });
 });
