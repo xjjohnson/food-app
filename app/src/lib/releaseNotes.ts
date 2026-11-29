@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.120',
+    changes: ['Product page: a small photo sits beside the price and stock, with an Add photo or Change photo button. It takes a picture with the camera and saves it as the product’s own picture in Odoo, so it also shows in the shop and Point of Sale. With no signal the photo waits on the phone.'],
+    test: ['Open a product from Sell, Products to sell. Tap Add photo, take a picture: the thumbnail shows it.', 'Check the product in Odoo: its picture is the new photo, and the website shop shows it.', 'With no signal: take a photo. It says it is waiting, and it appears in Odoo once the phone is back online.'],
+  },
+  {
     release: '0.1.119',
     changes: ['Sell, Products to sell: products are grouped by category. Each category is a closed bar with a count; tap to open it. New Add category button makes a category in Odoo (it waits in the queue with no signal). Pick it on a product to move the product there.'],
     test: ['Sell, Products to sell: categories show as bars with counts. Tap one to open and close it.', 'Add category, type a name, save: the new bar shows, and Odoo has the category under Inventory, Product Categories.', 'Open a product, change its Product category to the new one, save: it shows in that bar.'],

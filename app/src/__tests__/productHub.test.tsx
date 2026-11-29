@@ -4,6 +4,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { addExistingValue, addLine, addNewValue, loadAttributeLines, removeLine, removeValue, setExtraPrice } from '../lib/attributes';
 import { groupByCategory, loadProductList, loadPurchaseHistory, loadSummary, loadUsedIn, productDomain, sellableCategoryNames } from '../lib/productHub';
 import { newCategoryChange } from '../lib/ingredientList';
+import { loadProductImage, productImageChange, runProductImage } from '../lib/photos';
 import { setDbKind } from '../lib/dbSwitch';
 import { ODOO_STORAGE_KEY, OdooClient } from '../lib/odoo';
 import { deviceSecrets } from '../lib/secrets';
@@ -156,5 +157,21 @@ describe('sell products by category', () => {
     const c = newCategoryChange(' Cookies ', 1);
     expect(c.model).toBe('product.category');
     expect(c.args).toEqual([{ name: 'Cookies', parent_id: 1 }]);
+  });
+});
+
+describe('product photo', () => {
+  test('a new product photo is a queued step, and running it writes the product picture', async () => {
+    const { odoo } = bakery();
+    const id = odoo.create('product.template', { name: 'Grape jelly', list_price: 8, sale_ok: true });
+    const c = await client(odoo, 'justin@example.com');
+    const ch = productImageChange(id, 'file:///photo.jpg', 'Grape jelly');
+    expect(ch.step).toEqual({ kind: 'productimage', templateId: id, uri: 'file:///photo.jpg' });
+    expect(JSON.stringify(ch)).not.toContain('base64');
+    expect(await loadProductImage(c, id)).toBe('');
+    const { keepPhoto } = require('../lib/photoFiles');
+    const kept = await keepPhoto('camera.jpg');
+    await runProductImage(c, { templateId: id, uri: kept });
+    expect(odoo.calls.some((x) => x.method === 'write' && JSON.stringify(x.args).includes('image_1920'))).toBe(true);
   });
 });

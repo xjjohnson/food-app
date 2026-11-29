@@ -49,7 +49,32 @@ export async function runPhoto(c: Client, s: { model: string; resId: number; nam
   await dropPhoto(s.uri);
 }
 
-const aboutOf = (name: string) => PHOTO_KINDS.find((k) => name.startsWith(k)) ?? 'Photo';
+/** A new picture for a product. The file waits on the phone; only its path goes in the queue. */
+export function productImageChange(templateId: number, uri: string, productName: string): NewChange {
+  return {
+    label: `Photo of ${productName}`,
+    model: 'product.template',
+    method: 'write',
+    args: [],
+    step: { kind: 'productimage', templateId, uri },
+  };
+}
+
+/** Sets the product's own picture in Odoo. Writing the same picture twice changes nothing. */
+export async function runProductImage(c: Client, s: { templateId: number; uri: string }): Promise<void> {
+  const data = await readPhoto(s.uri);
+  if (!data) throw new Error('The photo file is no longer on this phone, so it could not be sent. Take it again.');
+  await c.call('product.template', 'write', [[s.templateId], { image_1920: data }], {});
+  await dropPhoto(s.uri);
+}
+
+/** The product's picture, small, as base64 text; '' when it has none. */
+export async function loadProductImage(c: Client, templateId: number): Promise<string> {
+  const [r] = (await c.call('product.template', 'read', [[templateId]], { fields: ['image_256'] })) as Record<string, unknown>[];
+  return typeof r?.image_256 === 'string' ? r.image_256 : '';
+}
+
+const aboutOf =(name: string) => PHOTO_KINDS.find((k) => name.startsWith(k)) ?? 'Photo';
 
 /** The record's photos, newest first (at most 12, to keep it light). */
 export async function loadPhotos(c: Client, model: string, resId: number): Promise<Photo[]> {
