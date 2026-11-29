@@ -13,11 +13,12 @@ const num = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0);
 const name2 = (v: unknown) => (Array.isArray(v) ? String(v[1] ?? '') : '');
 const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) : '');
 
-export type ProductFilter = 'all' | 'sold' | 'ingredients' | 'archived';
+export type ProductFilter = 'all' | 'sold' | 'off' | 'ingredients' | 'archived';
 
 export const PRODUCT_FILTERS: { id: ProductFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'sold', label: 'Sold' },
+  { id: 'off', label: 'Turned off' },
   { id: 'ingredients', label: 'Ingredients' },
   { id: 'archived', label: 'Archived' },
 ];
@@ -37,6 +38,8 @@ export function productDomain(filter: ProductFilter, text: string): unknown[] {
   const d: unknown[] = [];
   if (filter === 'archived') d.push(['active', '=', false]);
   if (filter === 'sold') d.push(['sale_ok', '=', true]);
+  // Not for sale and not bought either: a finished product that was turned off (ingredients are bought).
+  if (filter === 'off') d.push(['sale_ok', '=', false], ['purchase_ok', '=', false]);
   if (filter === 'ingredients') d.push(['purchase_ok', '=', true], ['sale_ok', '=', false]);
   const q = text.trim();
   if (q) d.push('|', '|', ['name', 'ilike', q], ['default_code', 'ilike', q], ['barcode', 'ilike', q]);
