@@ -8,6 +8,7 @@ import { findPackagingField, loadLots, loadVariants, PRODUCT_SECTIONS, VARIANT_S
 import type { Section } from '../lib/odooForm';
 import { useOdoo } from '../lib/useOdoo';
 import { GenericForm } from './GenericForm';
+import { ProductHub } from './ProductHub';
 
 /**
  * Add a product, or change one, with the fields of Odoo's product form in
@@ -23,6 +24,7 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   const [variant, setVariant] = useState<number | null>(null);
   // A product that has a recipe is one page with the recipe: it gets a Recipe tab and the cookbook look.
   const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [recipeList, setRecipeList] = useState<Recipe[]>([]);
   // Packagings in Odoo 19 are units picked on the product; the field is found by its label.
   const [packSection, setPackSection] = useState<Section | null | undefined>(undefined);
   useInnerBack(variant ? () => setVariant(null) : null);
@@ -50,7 +52,9 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
       setVariants(vs);
       setLots(await loadLots(client, vs.map((v) => v.id)));
       const rs = await loadRecipes(client).catch(() => [] as Recipe[]);
-      setRecipe(rs.find((r) => vs.some((v) => v.id === r.productId)) ?? null);
+      const mine = rs.filter((r) => vs.some((v) => v.id === r.productId));
+      setRecipeList(mine);
+      setRecipe(mine[0] ?? null);
     })().catch(() => setTmplId(0));
   }, [client, offline, productId, templateId]);
 
@@ -86,6 +90,13 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
     );
   }
   if (packSection === undefined || ((productId || templateId) && tmplId === null)) return <Body muted>Opening the product…</Body>;
+  if ((productId || templateId) && tmplId) {
+    return (
+      <LookScope look={recipe ? 'cookbook' : 'clean'}>
+        <ProductHub templateId={tmplId} variants={variants} lots={lots} recipes={recipeList} packSection={packSection ?? null} onRecipe={onRecipe} onVariant={setVariant} />
+      </LookScope>
+    );
+  }
   return (
     <LookScope look={recipe ? 'cookbook' : 'clean'}>
     <GenericForm

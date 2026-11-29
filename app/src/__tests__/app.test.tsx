@@ -96,6 +96,8 @@ describe('the whole app', () => {
     await renderRouter('src/app', { initialUrl: '/management' });
     await settle();
     const sam = odoo.tables['hr.employee']!.find((e) => e.name === 'Sam Seller')!;
+    await fireEvent.press(screen.getByTestId('open-people'));
+    await settle();
     await fireEvent.press(screen.getByTestId(`open-person-${sam.id}`));
     await fireEvent(screen.getByTestId(`role-${sam.id}-sales`), 'valueChange', true);
     await fireEvent.press(screen.getByTestId(`save-roles-${sam.id}`));
