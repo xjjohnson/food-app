@@ -296,6 +296,28 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
+/** A short row: the label on the left, a small box to type in on the right. */
+export function InlineField({ label, width = 150, ...props }: TextInputProps & { label: string; width?: number }) {
+  const s = useUi();
+  const { colors } = useBrand();
+  return (
+    <View style={s.row}>
+      <Text style={[s.rowTitle, { flex: 1 }]}>{label}</Text>
+      <TextInput style={[s.input, { width, minHeight: 44, textAlign: 'right' }]} placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel={label} {...props} />
+    </View>
+  );
+}
+
+/** A small round-ended button for one line: a unit, an arrow, a bin. */
+export function MiniButton({ label, onPress, disabled, danger, testID, accessibilityLabel }: { label: string; onPress: () => void; disabled?: boolean; danger?: boolean; testID?: string; accessibilityLabel?: string }) {
+  const s = useUi();
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} testID={testID} style={({ pressed }) => [{ minWidth: 44, minHeight: 44, borderRadius: 22, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }, danger ? s.danger : s.chip, { alignSelf: 'auto' }, disabled && s.disabled, pressed && s.pressed]}>
+      <Text style={[s.buttonText, { fontSize: 16 }, danger ? s.dangerText : s.plainText]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function Chip({ label, testID }: { label: string; testID?: string }) {
   const s = useUi();
   return (
