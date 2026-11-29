@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, SwitchRow } from '../components/ui';
-import { loadSettings, settingChange } from '../lib/appSettings';
+import { loadSettings } from '../lib/appSettings';
+import { loadNote, loadNotes, noteChange } from '../lib/recordNotes';
 import { useInnerBack } from '../lib/innerBack';
 import { fmtQty } from '../lib/production';
 import { loadPlaces, loadPlaceStock, moveChange, Place, PlaceStock, placesOn } from '../lib/places';
@@ -46,10 +47,17 @@ export function WastePage({ onBack }: { onBack: () => void }) {
     const t = setTimeout(() => searchProducts(client, text, false, true).then(setFound).catch(() => undefined), 250);
     return () => clearTimeout(t);
   }, [client, offline, product, text]);
+  // Matches are notes on each ingredient; ones saved before that are read from the settings.
   useEffect(() => {
     if (!client || offline || product) return;
-    loadSettings(client).then(setSaved).catch(() => undefined);
-  }, [client, offline, product, note]);
+    (async () => {
+      const old = await loadSettings(client).catch(() => ({}) as Record<string, string>);
+      const mine = await loadNotes(client, 'product.product', found.map((f) => f.id), 'unit').catch(() => ({}) as Record<number, string>);
+      const out: Record<string, string> = { ...old };
+      for (const [id, v] of Object.entries(mine)) out[`unit.${id}`] = v;
+      setSaved(out);
+    })();
+  }, [client, offline, product, note, found]);
 
   const open = async (p: ProductRow) => {
     if (!client) return;
@@ -228,16 +236,23 @@ export function UnitHelperPage({ onBack }: { onBack: () => void }) {
     const t = setTimeout(() => searchProducts(client, text, false, true).then(setFound).catch(() => undefined), 250);
     return () => clearTimeout(t);
   }, [client, offline, product, text]);
+  // Matches are notes on each ingredient; ones saved before that are read from the settings.
   useEffect(() => {
     if (!client || offline || product) return;
-    loadSettings(client).then(setSaved).catch(() => undefined);
-  }, [client, offline, product, note]);
+    (async () => {
+      const old = await loadSettings(client).catch(() => ({}) as Record<string, string>);
+      const mine = await loadNotes(client, 'product.product', found.map((f) => f.id), 'unit').catch(() => ({}) as Record<number, string>);
+      const out: Record<string, string> = { ...old };
+      for (const [id, v] of Object.entries(mine)) out[`unit.${id}`] = v;
+      setSaved(out);
+    })();
+  }, [client, offline, product, note, found]);
 
   const open = async (p: ProductRow) => {
     setProduct(p);
     setNote('');
     if (!client) return;
-    const s = (await loadSettings(client))[`unit.${p.id}`];
+    const s = (await loadNote(client, 'product.product', p.id, 'unit').catch(() => undefined)) ?? (await loadSettings(client).catch(() => ({}) as Record<string, string>))[`unit.${p.id}`];
     const [f, a, t] = (s ?? '').split('|');
     if (f && a && t) {
       setFrom(f);
@@ -278,7 +293,7 @@ export function UnitHelperPage({ onBack }: { onBack: () => void }) {
         testID="units-save"
         onPress={async () => {
           try {
-            const out = await save(settingChange(`unit.${product.id}`, `${from.trim()}|${amount.trim()}|${to.trim()}`));
+            const out = await save(noteChange('product.product', product.id, 'unit', `${from.trim()}|${amount.trim()}|${to.trim()}`));
             setNote(out.status === 'queued' ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
           } catch (e) {
             setError(`Odoo would not take that. ${why(e)}`);

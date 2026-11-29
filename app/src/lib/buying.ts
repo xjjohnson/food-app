@@ -91,23 +91,6 @@ export interface Stop {
 
 export const sortByZip = <T extends Stop>(stops: T[]): T[] => [...stops].sort((a, z) => Number(!a.zip) - Number(!z.zip) || a.zip.localeCompare(z.zip) || a.id - z.id);
 
-export const routeKey = (date: string) => `route.${date}`;
-
-/** Puts stops in the saved order; stops not in the saved line go last in their old order. */
-export function applyRoute<T extends { id: number }>(stops: T[], line: string | undefined): T[] {
-  const ids = (line ?? '').split(',').map(Number).filter(Boolean);
-  const rank = (s: T) => (ids.includes(s.id) ? ids.indexOf(s.id) : ids.length);
-  return [...stops].sort((a, z) => rank(a) - rank(z));
-}
-
-export const moveStop = <T,>(list: T[], i: number, by: -1 | 1): T[] => {
-  const j = i + by;
-  if (j < 0 || j >= list.length) return list;
-  const out = [...list];
-  [out[i], out[j]] = [out[j]!, out[i]!];
-  return out;
-};
-
 /** One maps link for the whole route, in order. The app doesn't plan the route. */
 export function routeLink(stops: { address: string }[]): string {
   const a = stops.map((s) => s.address).filter(Boolean);

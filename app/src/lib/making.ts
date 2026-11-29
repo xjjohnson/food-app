@@ -147,8 +147,6 @@ export const loadTests = (s: Settings): TestBatch[] =>
     })
     .sort((a, z) => z.key.localeCompare(a.key));
 
-export const saveTestChange = (t: TestBatch) => settingChange(t.key, testToLine(t));
-
 /** A small draft batch for the test. Not confirmed, so no ingredients are set aside. */
 export function testBatchChange(r: { id: number; productId: number; name: string }, qty: number, stamp: string): NewChange {
   const token = `food-app-test-${stamp}`;

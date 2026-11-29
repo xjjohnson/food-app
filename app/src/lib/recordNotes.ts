@@ -31,10 +31,26 @@ export async function loadNote(c: Client, model: string, id: number, key: string
   return unesc(end >= 0 ? rest.slice(0, end) : rest).trim();
 }
 
+/** The newest saved value for this key on each of the records, by record id. Records with none are left out. */
+export async function loadNotes(c: Client, model: string, ids: number[], key: string): Promise<Record<number, string>> {
+  if (!ids.length) return {};
+  const rows = (await c.call('mail.message', 'search_read', [[['model', '=', model], ['res_id', 'in', ids], ['body', 'ilike', prefix(key)]]], { fields: ['body', 'res_id'], order: 'id desc', limit: 500 })) as { res_id: number; body?: unknown }[];
+  const out: Record<number, string> = {};
+  for (const r of rows) {
+    if (r.res_id in out || typeof r.body !== 'string') continue;
+    const at = r.body.indexOf(prefix(key));
+    if (at < 0) continue;
+    const rest = r.body.slice(at + prefix(key).length);
+    const end = rest.indexOf('<small>');
+    out[r.res_id] = unesc(end >= 0 ? rest.slice(0, end) : rest).trim();
+  }
+  return out;
+}
+
 /** Saves a value as a new note on the record. Posted once even if sent twice. */
 export function noteChange(model: string, id: number, key: string, value: string, now = Date.now()): NewChange {
   return {
-    label: `Save ${key.split('.')[0]} on the event`,
+    label: `Save ${key.split('.')[0]} note`,
     model,
     method: 'message_post',
     args: [],

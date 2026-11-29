@@ -75,6 +75,7 @@ export async function loadSettings(c: Client): Promise<Settings> {
 }
 
 /** Saves one setting in Odoo's system settings. An empty value removes it. Goes through the queue. */
+/** Kept so a save queued by an earlier version still goes through. Nothing new uses it. */
 export function settingChange(key: string, value: string): NewChange {
   return {
     label: `Setting ${key} = ${value}`,
@@ -97,23 +98,8 @@ export async function runSetting(c: Client, key: string, value: string): Promise
   else await c.call('ir.config_parameter', 'create', [{ key: full, value }], {});
 }
 
-/**
- * Owner tap: copies every line of the old contact into system settings
- * (never over one already there), then marks the move done so the contact is
- * no longer read. Safe to run twice. Returns how many lines were copied.
- */
-export async function moveFromContact(c: Client): Promise<number> {
-  const old = await loadLegacy(c);
-  const have = new Set((await loadParams(c)).map((p) => p.key));
-  let n = 0;
-  for (const [k, v] of Object.entries(old)) {
-    if (!v || have.has(`${PARAM_PREFIX}${k}`)) continue;
-    await runSetting(c, k, v);
-    n++;
-  }
-  await runSetting(c, 'moved_from_contact', '1');
-  return n;
-}
+/** Marks the old contact as fully moved, so it is no longer read and can be deleted. */
+export const markMoved = (c: Client) => runSetting(c, 'moved_from_contact', '1');
 
 /** True when the move was done, so the old contact can be deleted. */
 export async function movedFromContact(c: Client): Promise<boolean> {

@@ -1,6 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { loadSettings, moveFromContact, movedFromContact, parseSettings, runSetting, settingChange, writeSettings } from '../lib/appSettings';
+import { loadSettings, movedFromContact, parseSettings, runSetting, settingChange, writeSettings } from '../lib/appSettings';
+import { moveSettings } from '../lib/moveSettings';
 import { OdooClient } from '../lib/odoo';
+import { loadNote } from '../lib/recordNotes';
+import { loadSurveyTests } from '../lib/testSurvey';
 import { moveChange, placesOn, runMove } from '../lib/places';
 import { loadQueue, saveOrQueue, sendQueue } from '../lib/queue';
 import { countChange, loadCountLines, loadWasteReasons, wasteChange } from '../lib/stock';
@@ -39,19 +42,29 @@ describe('settings kept in Odoo', () => {
     expect(await loadSettings(c)).toEqual({ 'unit.5': 'cup|120|g' });
   });
 
-  test('until moved, the old contact is read; the move copies it once and leaves existing lines alone', async () => {
+  test('until moved, the old contact is read; the move puts each line in its new home and leaves removed features behind', async () => {
     const { odoo } = bakery();
-    odoo.create('res.partner', { name: 'Food app settings', comment: '<p>unit.5=cup|120|g</p><p>unit.6=cup|200|g</p>' });
+    const ev = odoo.create('event.event', { name: 'Market', date_begin: '2026-12-05 08:00:00', date_end: '2026-12-05 14:00:00' });
+    const flour = odoo.create('product.product', { name: 'Flour' });
+    odoo.create('res.partner', {
+      name: 'Food app settings',
+      comment: `<p>unit.${flour}=cup|120|g</p><p>test.abc=3|Grape jelly|Less sugar|2|4|3|5|Good|keep</p><p>event.${ev}.bring=jam</p><p>market.2026-12-05=1|2</p><p>market.2026-12-12=1|2</p><p>season.1=09-15|11-30</p>`,
+    });
     const c = await client(odoo);
-    expect(await loadSettings(c)).toEqual({ 'unit.5': 'cup|120|g', 'unit.6': 'cup|200|g' });
+    expect(Object.keys(await loadSettings(c))).toHaveLength(6);
     expect(await movedFromContact(c)).toBe(false);
-    await runSetting(c, 'unit.6', 'cup|210|g');
-    expect(await moveFromContact(c)).toBe(1);
-    expect(await moveFromContact(c)).toBe(0);
+    const first = await moveSettings(c);
+    expect(first).toEqual({ moved: 4, left: ['market.2026-12-12'], dropped: 1 });
+    expect(await loadNote(c, 'product.product', flour, 'unit')).toBe('cup|120|g');
+    expect(await loadNote(c, 'event.event', ev, `event.${ev}.bring`)).toBe('jam');
+    expect(await loadNote(c, 'event.event', ev, 'market.2026-12-05')).toBe('1|2');
+    expect((await loadSurveyTests(c)).tests.map((t) => [t.key, t.taste, t.verdict])).toEqual([['test.abc', 4, 'keep']]);
+    expect(await movedFromContact(c)).toBe(false);
+    // Making the event and tapping again finishes it, and nothing is copied twice.
+    odoo.create('event.event', { name: 'Next', date_begin: '2026-12-12 08:00:00', date_end: '2026-12-12 14:00:00' });
+    expect(await moveSettings(c)).toEqual({ moved: 1, left: [], dropped: 1 });
+    expect((await loadSurveyTests(c)).tests).toHaveLength(1);
     expect(await movedFromContact(c)).toBe(true);
-    // The contact is no longer read, so deleting it loses nothing.
-    odoo.tables['res.partner'] = odoo.tables['res.partner']!.filter((p) => p.name !== 'Food app settings');
-    expect(await loadSettings(c)).toEqual({ 'unit.5': 'cup|120|g', 'unit.6': 'cup|210|g' });
   });
 
   test('Today flags batches by Odoo’s own alert date or an expiration that has passed', async () => {

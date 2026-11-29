@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.114',
+    changes: ['Recipe tests are now kept in Odoo Surveys, in a survey called Test batches (made the first time you save a test; needs the Surveys app). Unit helper matches are saved as a note on the ingredient. The delivery board no longer has a saved stop order (no up/down, no Sort by zip): stops show in zip order, with Open in Maps. Management, Odoo setup, Move settings to Odoo now copies each old line straight to its new home: unit matches to the ingredient, tests to Surveys, market day and event lists to the event. A market day with no event stays behind until you make the event. Nothing saves to system settings any more.'],
+    test: ['Management, Odoo setup, Move settings to Odoo: tap it and read the message. Then in Odoo: Surveys has Test batches with an answer per test, and an ingredient’s chatter has a food-app-note:unit note.', 'Make, Recipe tests: add a test, Save, change its scores and Save again: the list shows one test with the newest scores.', 'Stock, Unit helper: save a match and see it on the ingredient’s row.', 'Delivery board: the stops are in zip order and there are no up/down arrows.', 'When it says Done, delete the Food app settings contact.'],
+  },
+  {
     release: '0.1.113',
     changes: ['Market day lines (what you take, drawer and day totals) and event bring lists and results are now saved as notes on the Odoo event, so any staff who can open the event can save them. Make an event for the market day first; the app says so if there is none. Lines saved before are still read.'],
     test: ['Make, Events: make an event for today, then in Market day save a Check out. Open the event in Odoo: its chatter has a note food-app-note:market.', 'Open the event in the app, Bring list and results, Save, then reopen: the text is still there.', 'With no event for the day, Save says to make one first.'],

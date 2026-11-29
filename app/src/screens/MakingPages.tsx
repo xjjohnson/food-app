@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments } from '../components/ui';
 import { loadSettings } from '../lib/appSettings';
 import { useInnerBack } from '../lib/innerBack';
-import { bringKey, EVENT_SECTIONS, EventRow, loadEvents, loadTests, loadOtherPlanned, loadWeek, moveBatchChange, resultsKey, saveTestChange, testBatchChange, testKey, TestBatch, versionChanges, weekDays, WeekBatch } from '../lib/making';
+import { ensureSurvey, loadSurveyTests, saveSurveyTest, type TestSurvey } from '../lib/testSurvey';
+import { bringKey, EVENT_SECTIONS, EventRow, loadEvents, loadTests, loadOtherPlanned, loadWeek, moveBatchChange, resultsKey, testBatchChange, testKey, TestBatch, versionChanges, weekDays, WeekBatch } from '../lib/making';
 import { fmtQty, loadRecipes, Recipe as RecipeRow } from '../lib/production';
 import { fromLine, toLine } from '../lib/records';
 import { loadRecipe } from '../lib/recipe';
@@ -98,12 +99,17 @@ export function TestsPage({ onBack }: { onBack: () => void }) {
   const [tests, setTests] = useState<TestBatch[]>([]);
   const [recipes, setRecipes] = useState<RecipeRow[]>([]);
   const [open, setOpen] = useState<TestBatch | 'new' | null>(null);
+  const [survey, setSurvey] = useState<TestSurvey | null>(null);
   const [error, setError] = useState('');
   useInnerBack(open ? () => setOpen(null) : null);
   const load = useCallback(async () => {
     if (!client || offline) return;
     try {
-      setTests(loadTests(await loadSettings(client)));
+      // Tests live in the Test batches survey; ones saved earlier in settings show until they are saved again.
+      const [{ survey: sv, tests: fromSurvey }, old] = await Promise.all([loadSurveyTests(client), loadSettings(client).catch(() => ({}) as Record<string, string>)]);
+      setSurvey(sv);
+      const keys = new Set(fromSurvey.map((t) => t.key));
+      setTests([...fromSurvey, ...loadTests(old).filter((t) => !keys.has(t.key))]);
       setRecipes(await loadRecipes(client));
     } catch (e) {
       setError(`Couldn’t read the tests. ${why(e)}`);
@@ -118,7 +124,7 @@ export function TestsPage({ onBack }: { onBack: () => void }) {
         <Body>Only the owner can open this.</Body>
       </Screen>
     );
-  if (open) return <TestForm start={open === 'new' ? null : open} recipes={recipes} onBack={() => { setOpen(null); load(); }} />;
+  if (open) return <TestForm start={open === 'new' ? null : open} recipes={recipes} survey={survey} onBack={() => { setOpen(null); load(); }} />;
   return (
     <Screen title="Recipe tests" testID="tests-screen">
       <Button label="New test batch" onPress={() => setOpen('new')} disabled={offline} testID="new-test" />
@@ -139,7 +145,8 @@ const Stars = ({ label, value, onChange, id }: { label: string; value: number; o
   </>
 );
 
-function TestForm({ start, recipes, onBack }: { start: TestBatch | null; recipes: RecipeRow[]; onBack: () => void }) {
+function TestForm({ start, recipes, survey, onBack }: { start: TestBatch | null; recipes: RecipeRow[]; survey: TestSurvey | null; onBack: () => void }) {
+  const { client, offline } = useOdoo();
   const { save } = useQueue();
   const [t, setT] = useState<TestBatch>(start ?? { key: testKey(Date.now().toString(36)), recipeId: 0, recipe: '', change: '', qty: 1, taste: 0, texture: 0, set: 0, notes: '', verdict: '' });
   const [qtyText, setQtyText] = useState(String(t.qty));
@@ -155,12 +162,14 @@ function TestForm({ start, recipes, onBack }: { start: TestBatch | null; recipes
     if (!next.recipeId) return setError('Pick a recipe.');
     if (next.qty <= 0) return setError('Type how many to make.');
     try {
+      if (!client || offline) return setError('Saving a test needs signal, because it goes into Odoo Surveys.');
       let queued = false;
       if (!start) {
         const r = recipes.find((x) => x.id === next.recipeId)!;
         if ((await save(testBatchChange({ id: r.id, productId: r.productId, name: r.name }, next.qty, next.key.slice(5)))).status === 'queued') queued = true;
       }
-      if ((await save(saveTestChange(next))).status === 'queued') queued = true;
+      const sv = survey ?? (await ensureSurvey(client));
+      if ((await save(saveSurveyTest(sv, next))).status === 'queued') queued = true;
       setT(next);
       setMsg(SAVED(queued));
       return next;

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OdooClient } from '../lib/odoo';
 import { saveOrQueue } from '../lib/queue';
-import { eventOnDay, loadNote, noteChange } from '../lib/recordNotes';
+import { eventOnDay, loadNote, loadNotes, noteChange } from '../lib/recordNotes';
 import { bakery, FakeOdoo, URL } from '../testing/fakeOdoo';
 
 const DB = 'https://test.food.example.com|food-test';
@@ -30,5 +30,18 @@ describe('notes on an event', () => {
     const c = await client(odoo);
     expect(await eventOnDay(c, '2026-12-05')).toEqual({ id: ev, name: 'Market' });
     expect(await eventOnDay(c, '2026-12-06')).toBeNull();
+  });
+});
+
+describe('notes on several records', () => {
+  test('the newest value for each record', async () => {
+    await AsyncStorage.clear();
+    const { odoo } = bakery();
+    const c = await client(odoo);
+    await saveOrQueue(c, AsyncStorage, DB, 1, noteChange('product.product', 5, 'unit', 'cup|100|g', 1));
+    await saveOrQueue(c, AsyncStorage, DB, 1, noteChange('product.product', 5, 'unit', 'cup|120|g', 2));
+    await saveOrQueue(c, AsyncStorage, DB, 1, noteChange('product.product', 6, 'unit', 'cup|200|g', 3));
+    expect(await loadNotes(c, 'product.product', [5, 6, 7], 'unit')).toEqual({ 5: 'cup|120|g', 6: 'cup|200|g' });
+    expect(await loadNotes(c, 'product.product', [], 'unit')).toEqual({});
   });
 });
