@@ -11,14 +11,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.106',
+    changes: ['Product, variant, Batches and Changes pages now use the same white-card look as More and Management. The cream background and dashed borders (the recipe look) no longer show on a product that has a recipe; the recipe look stays on the recipe pages.'],
+    test: ['Open a product that has a recipe (for example Pepper Jelly): white cards, no dashed borders.', 'Open one of its sizes: the Variant, Batches and Changes tabs look the same.'],
+  },
+  {
     release: '0.1.105',
     changes: ['Jars in stock now shows every jar with stock, including jars that also go into a pack and products far down the A to Z list.', 'Start a batch counted in packs (like Pack of 6) now says how many single jars that adds to stock.', 'Each size (variant) has a Stock history tab: batches finished, sales, counts and adjustments, with date and amount.'],
     test: ['Make, Jars in stock: Pepper Jelly shows with its 8 oz count. Start a batch of Apricot Freezer Jam: a line under the amount says how many single jars it adds.'],
-  },
-  {
-    release: '0.1.104',
-    changes: ['Product, variant, Batches and Changes pages now use the same white-card look as More and Management. The cream background and dashed borders (the recipe look) no longer show on a product that has a recipe; the recipe look stays on the recipe pages.'],
-    test: ['Open a product that has a recipe (for example Pepper Jelly): white cards, no dashed borders.', 'Open one of its sizes: the Variant, Batches and Changes tabs look the same.'],
   },
   {
     release: '0.1.104',
