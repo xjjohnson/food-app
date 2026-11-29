@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { applyRoute, moveStop, routeKey, routeLink, sortByZip } from '../lib/buying';
-import { useTyped } from './MarketDay';
+import { routeLink } from '../lib/buying';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -18,6 +17,9 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const copyKey = (db: string) => `board/v1/${db}`;
 
 /** Today's deliveries and pickups: where each goes, its step, and a Delivered tick. */
+/** Stops in zip order (no zip last), so the drive and the Maps link follow a sensible route. */
+const byZip = <T extends { id: number; zip?: string | null }>(l: T[]): T[] => [...l].sort((a, z) => Number(!a.zip) - Number(!z.zip) || String(a.zip ?? '').localeCompare(String(z.zip ?? '')) || a.id - z.id);
+
 export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start, inline }: { onBack: () => void; onPack: (o: BoardOrder) => void; onWaiting?: () => void; start?: string; inline?: boolean }) {
   const { colors } = useBrand();
   const { client, db, offline } = useOdoo();
@@ -75,9 +77,8 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
   useEffect(() => {
   }, [client, offline]);
 
-  const route = useTyped(routeKey(new Date().toISOString().slice(0, 10)));
   // Deliveries have a route and stops; pickups have none. Both are on the board.
-  const deliveries = list ? applyRoute(list.filter((o) => !o.pickup), route.value) : [];
+  const deliveries = list ? byZip(list.filter((o) => !o.pickup)) : [];
   const pickups = list ? list.filter((o) => o.pickup) : [];
   const today = new Date().toISOString().slice(0, 10);
   const waiting = new Set(items.filter((i) => i.step?.kind === 'note').map((i) => (i.step as { resId: number }).resId));
@@ -167,26 +168,6 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
                   <Text style={{ fontSize: 14, color: colors.muted }}>{sub(o)}</Text>
                 </View>
               </Pressable>
-              {n >= 0 && stops.length > 1 ? (
-                <View style={{ gap: 4 }}>
-                  {[-1, 1].map((d) => {
-                    const off = d === -1 ? n === 0 : n === stops.length - 1;
-                    return (
-                      <Pressable
-                        key={d}
-                        disabled={off}
-                        onPress={() => route.put(moveStop(stops, n, d as 1 | -1).map((x) => x.id).join(','))}
-                        accessibilityRole="button"
-                        accessibilityLabel={d === -1 ? 'Move up' : 'Move down'}
-                        testID={d === -1 ? `stop-up-${o.id}` : `stop-down-${o.id}`}
-                        style={{ width: 40, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tint, opacity: off ? 0.35 : 1 }}
-                      >
-                        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>{d === -1 ? '▲' : '▼'}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
             </View>
           );
         })}
@@ -216,9 +197,6 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
       {list && list.length && !ordered.length ? <Body muted>{mode === 'pack' ? 'Nothing to pack.' : mode === 'packed' ? 'Nothing packed and waiting to go.' : 'Nothing unpaid. Every delivered order is paid.'}</Body> : null}
       {mode === 'packed' && stops.length > 1 ? (
         <View style={{ flexDirection: 'row', gap: 10 }} testID="route-card">
-          <View style={{ flex: 1 }}>
-            <Button label="Sort by zip" kind="plain" onPress={() => route.put(sortByZip(stops.map((o) => ({ id: o.id, address: o.address, zip: o.zip ?? '' }))).map((x) => x.id).join(','))} testID="route-sort" />
-          </View>
           {routeUrl ? (
             <View style={{ flex: 1 }}>
               <Button label="Open in Maps" onPress={() => Linking.openURL(routeUrl)} testID="route-open" />

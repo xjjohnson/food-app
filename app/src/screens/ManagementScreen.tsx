@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { movedFromContact, moveFromContact } from '../lib/appSettings';
+import { movedFromContact } from '../lib/appSettings';
+import { moveSettings } from '../lib/moveSettings';
 import { useQueue } from '../lib/useQueue';
 import { Image, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, SwitchRow } from '../components/ui';
@@ -91,7 +92,7 @@ function PersonRoles({ person, onSaved }: { person: Person; onSaved: (p: Person)
   );
 }
 
-/** Owner tap: copies the old "Food app settings" contact's lines into Odoo's system settings, so the contact can be deleted. */
+/** Owner tap: moves what the app used to keep on the old "Food app settings" contact to its new homes, so the contact can be deleted. */
 function MoveSettingsCard() {
   const { client, offline } = useOdoo();
   const [busy, setBusy] = useState(false);
@@ -103,9 +104,9 @@ function MoveSettingsCard() {
   }, [client, offline]);
   return (
     <Card title="Move saved settings" testID="move-settings-card">
-      <Body muted>Older versions kept the app’s saved details (unit matches, market days, test batches, events, routes) in the notes of a contact called Food app settings. Tapping the button changes this in Odoo:</Body>
-      <Body>1. Adds one line for each of them in Settings, Technical, System Parameters, named food_app.something. Lines already there are left alone.</Body>
-      <Body>2. Leaves the contact as it is. When this says Done, you can delete the contact yourself.</Body>
+      <Body muted>Older versions kept the app’s saved details in the notes of a contact called Food app settings. Tapping the button changes this in Odoo:</Body>
+      <Body>1. Puts each unit match on its ingredient, each recipe test in the Test batches survey (made if missing), and each market day and event list on its event, as notes. Anything already saved there is left alone.</Body>
+      <Body>2. Leaves the contact as it is. When this says Done, you can delete the contact yourself. A market day with no event stays behind until you make the event.</Body>
       <Body muted>Safe to tap again. You need to be an Odoo admin.</Body>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
@@ -120,9 +121,9 @@ function MoveSettingsCard() {
           setBusy(true);
           setError('');
           try {
-            const n = await moveFromContact(client);
-            setNote(`Moved ${n} line${n === 1 ? '' : 's'}.`);
-            setDone(true);
+            const r = await moveSettings(client);
+            setNote(`Moved ${r.moved} line${r.moved === 1 ? '' : 's'}.${r.left.length ? ` ${r.left.length} market day line${r.left.length === 1 ? ' has' : 's have'} no event yet and stayed behind: make the event, then tap again.` : ''}`);
+            setDone(!r.left.length);
           } catch (e) {
             setError(`Odoo would not do that. ${why(e)}`);
           } finally {

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { applyRoute, draftOrderChanges, findByCode, labelText, loadReadings, loadScorecard, loadVehicles, moveStop, readingChange, readingProblems, routeLink, sortByZip } from '../lib/buying';
+import { draftOrderChanges, findByCode, labelText, loadReadings, loadScorecard, loadVehicles, readingChange, readingProblems, routeLink, sortByZip } from '../lib/buying';
 import { OdooClient } from '../lib/odoo';
 import { enqueue, sendQueue } from '../lib/queue';
 import { bakery, FakeOdoo, URL } from '../testing/fakeOdoo';
@@ -34,11 +34,8 @@ describe('route', () => {
     { id: 2, address: '2 B St', zip: '10' },
     { id: 3, address: '3 C St', zip: '' },
   ];
-  test('sort by zip, saved order, move, maps link', () => {
+  test('sort by zip and maps link', () => {
     expect(sortByZip(stops).map((s) => s.id)).toEqual([2, 1, 3]);
-    expect(applyRoute(stops, '3,1').map((s) => s.id)).toEqual([3, 1, 2]);
-    expect(moveStop([1, 2, 3], 0, 1)).toEqual([2, 1, 3]);
-    expect(moveStop([1, 2, 3], 0, -1)).toEqual([1, 2, 3]);
     const url = routeLink(stops);
     expect(url).toContain('destination=3%20C%20St');
     expect(url).toContain('waypoints=1%20A%20St%7C2%20B%20St');

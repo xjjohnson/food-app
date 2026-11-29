@@ -212,6 +212,17 @@ export class FakeOdoo {
       case 'create': {
         const vals = { ...(args[0] as Record<string, unknown>) };
         if (model === 'mrp.production') return this.createBatch(vals);
+        if (model === 'survey.user_input' || model === 'survey.survey') {
+          // One2many commands [0, 0, vals] make their own rows, like Odoo.
+          const lines = ((vals.input_line_ids ?? vals.question_ids) as [number, number, Record<string, unknown>][] | undefined) ?? [];
+          const childModel = model === 'survey.user_input' ? 'survey.user_input.line' : 'survey.question';
+          const parentField = model === 'survey.user_input' ? 'user_input_id' : 'survey_id';
+          delete vals.input_line_ids;
+          delete vals.question_ids;
+          const id = this.create(model, vals);
+          for (const l of lines) this.create(childModel, { ...l[2], [parentField]: id });
+          return id;
+        }
         if (model === 'product.supplierinfo') {
           const id = this.create(model, { ...vals, partner_id: [vals.partner_id, String(this.tables['res.partner']!.find((x) => x.id === vals.partner_id)?.name ?? '')] });
           const t = this.tables['product.template']!.find((x) => x.id === vals.product_tmpl_id);

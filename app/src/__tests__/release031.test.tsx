@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { loadSettings } from '../lib/appSettings';
-import { bringKey, loadEvents, loadTests, loadVersions, loadWeek, moveBatchChange, nextVersionCode, saveTestChange, testFromLine, testToLine, versionChanges, weekDays } from '../lib/making';
+import { loadSettings, settingChange } from '../lib/appSettings';
+import { ensureSurvey, loadSurveyTests, saveSurveyTest } from '../lib/testSurvey';
+import { bringKey, loadEvents, loadTests, loadVersions, loadWeek, moveBatchChange, nextVersionCode, testFromLine, testToLine, versionChanges, weekDays } from '../lib/making';
 import { OdooClient } from '../lib/odoo';
 import { enqueue, sendQueue } from '../lib/queue';
 import { bakery, FakeOdoo, URL } from '../testing/fakeOdoo';
@@ -60,10 +61,31 @@ describe('recipe tests', () => {
     expect(testFromLine(t.key, testToLine(t))).toEqual({ ...t, recipe: 'Grape ¦ jelly' });
     const { odoo } = bakery();
     const c = await client(odoo);
-    await run(c, saveTestChange({ ...t, recipe: 'Grape jelly' }));
+    // Older tests in settings still read.
+    await run(c, settingChange(t.key, testToLine({ ...t, recipe: 'Grape jelly' })));
     const found = loadTests(await loadSettings(c));
     expect(found).toHaveLength(1);
     expect(found[0]!.taste).toBe(4);
+  });
+
+  test('tests are saved in the Test batches survey; the newest answer for a key wins; sent twice saves once', async () => {
+    await AsyncStorage.clear();
+    const { odoo } = bakery();
+    const c = await client(odoo);
+    expect((await loadSurveyTests(c)).tests).toEqual([]);
+    const sv = await ensureSurvey(c);
+    expect((await ensureSurvey(c)).surveyId).toBe(sv.surveyId);
+    expect(Object.keys(sv.q)).toContain('Verdict');
+    const t = { key: 'test.abc', recipeId: 3, recipe: 'Grape jelly', change: 'Less sugar', qty: 2, taste: 3, texture: 3, set: 3, notes: 'ok', verdict: '' as const };
+    const first = saveSurveyTest(sv, t, 1);
+    await run(c, first);
+    await run(c, first);
+    expect(odoo.tables['survey.user_input']).toHaveLength(1);
+    await run(c, saveSurveyTest(sv, { ...t, taste: 5, verdict: 'keep' }, 2));
+    await run(c, saveSurveyTest(sv, { ...t, key: 'test.def', change: 'More pectin' }, 3));
+    const { tests } = await loadSurveyTests(c);
+    expect(tests.map((x) => [x.key, x.taste, x.verdict])).toEqual([['test.def', 3, ''], ['test.abc', 5, 'keep']]);
+    expect(tests[1]).toMatchObject({ recipeId: 3, recipe: 'Grape jelly', change: 'Less sugar', qty: 2, notes: 'ok' });
   });
 });
 
