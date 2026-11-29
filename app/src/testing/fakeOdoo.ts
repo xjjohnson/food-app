@@ -144,6 +144,7 @@ export class FakeOdoo {
         return op === '<=' ? a <= b : op === '<' ? a < b : op === '>' ? a > b : a >= b;
       }
       if (op === '=like') return typeof val === 'string' && val.startsWith(String(v).replace(/%$/, ''));
+      if (op === '=ilike') return typeof val === 'string' && val.toLowerCase() === String(v).toLowerCase();
       if (op === 'ilike') return typeof val === 'string' && val.toLowerCase().includes(String(v).toLowerCase());
       return true;
     });
@@ -212,6 +213,10 @@ export class FakeOdoo {
       case 'create': {
         const vals = { ...(args[0] as Record<string, unknown>) };
         if (model === 'mrp.production') return this.createBatch(vals);
+        if (model === 'uom.uom' && typeof vals.relative_uom_id === 'number') {
+          const ref = (this.tables['uom.uom'] ?? []).find((x) => x.id === vals.relative_uom_id);
+          vals.relative_uom_id = [vals.relative_uom_id, String(ref?.name ?? '')];
+        }
         if (model === 'survey.user_input' || model === 'survey.survey') {
           // One2many commands [0, 0, vals] make their own rows, like Odoo.
           const lines = ((vals.input_line_ids ?? vals.question_ids) as [number, number, Record<string, unknown>][] | undefined) ?? [];
