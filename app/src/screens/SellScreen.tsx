@@ -6,20 +6,22 @@ import { confirmChange, emailQuote, invoiceChange, loadQuotes, quoteText, quoteW
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { GenericForm } from './GenericForm';
+import { ProductsScreen } from './ProductsScreen';
 import { LinesScreen, unitAfterProduct } from './SubRecordsEditor';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const money = (n: number) => n.toFixed(2);
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-type Page = { p: 'menu' } | { p: 'list' } | { p: 'quote'; id?: number; lines?: boolean };
+type Page = { p: 'menu' } | { p: 'list' } | { p: 'products' } | { p: 'quote'; id?: number; lines?: boolean };
 
 /** Quotes and orders for customers: new quote and the list of quotes. */
 export function SellScreen({ go }: { go?: string } = {}) {
-  const [page, setPage] = useState<Page>(go === 'quote' ? { p: 'quote' } : go === 'list' ? { p: 'list' } : { p: 'menu' });
+  const [page, setPage] = useState<Page>(go === 'quote' ? { p: 'quote' } : go === 'list' ? { p: 'list' } : go === 'products' ? { p: 'products' } : { p: 'menu' });
   const menu = () => setPage({ p: 'menu' });
   useLeaveAtBase(!!go, page.p === 'menu');
   useInnerBack(page.p === 'menu' ? null : page.p === 'quote' && page.lines ? () => setPage({ p: 'quote', id: page.id }) : page.p === 'quote' ? () => setPage({ p: 'list' }) : menu);
+  if (page.p === 'products') return <ProductsScreen sellOnly onBack={menu} />;
   if (page.p === 'list') return <QuoteList onBack={menu} onOpen={(id) => setPage({ p: 'quote', id })} onNew={() => setPage({ p: 'quote' })} />;
   if (page.p === 'quote') {
     if (page.lines && page.id) return <QuoteLines id={page.id} onBack={() => setPage({ p: 'quote', id: page.id })} />;
