@@ -17,6 +17,7 @@ import { ROLES } from '../lib/roles';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
+import { ApkUpdateBar } from './ApkUpdateBar';
 import { UpdateReadyBar } from './UpdateReadyBar';
 
 const kindListeners = new Set<() => void>();
@@ -87,6 +88,7 @@ export function Bands() {
         </Pressable>
       ) : null}
       <UpdateReadyBar />
+      <ApkUpdateBar />
     </SafeAreaView>
   );
 }

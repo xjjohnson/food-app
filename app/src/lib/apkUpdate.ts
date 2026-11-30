@@ -8,6 +8,9 @@
  * the APK, and offers the download when that version is newer than its own.
  */
 
+/** Where the build publishes version.json (the Latest APK release of this repo). */
+export const APK_MANIFEST_URL = 'https://github.com/xjjohnson/food-app/releases/download/latest-apk/version.json';
+
 export interface ApkManifest {
   version: string;
   apkUrl: string;
