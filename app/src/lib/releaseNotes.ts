@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.123',
+    changes: ['Sizes and types on a product is now chips: each option (Can Size, Jar type, any other) is a card of values with the price on the chip. Tap a value to use the default price or set this product’s own. + Add opens a list where you tick several values at once or make new ones; Add an option picks the kind, then ticks values and shows how many sizes Odoo will make. New in Management: Options, a page for every option in Odoo with its display type, when sizes are made, shop filter, and each value’s free-text switch, default extra price and order. Changing a default can move the products that still follow it, only when you tap the button.'],
+    test: ['Open a product, Sizes and types: values show as chips, with +$ on the ones with a price. Tap one, switch to This product only, save a price: the chip shows an outline and a pencil.', 'Tap + Add on an option, tick two values, Add: both appear.', 'Add an option: pick a kind, tick values, check the size count, add it.', 'Management, Options: open Can Size, change a default price, Save in Odoo. Tap Update to move the products that follow it.', 'As a non-owner, check Options is not in Management.'],
+  },
+  {
     release: '0.1.122',
     changes: ['Sell, Products to sell: every row now has small tags (For sale or Not for sale, and POS). New tabs: All, For sale, POS, Turned off, Archived. On a product’s Edit tab, Can be sold and Sold in Point of Sale move it in and out, and the new In use switch archives it (nothing is deleted). Bring it back by switching In use on again from the Archived tab.'],
     test: ['Products to sell: rows show For sale or Not for sale, and POS where it applies. Try each tab.', 'Open a product, Edit, switch In use off, save: it leaves the list and shows under Archived (and is archived in Odoo).', 'Open it from Archived, switch In use on, save: it is back.', 'Switch Sold in Point of Sale on for a product: it shows the POS tag and appears under POS.'],

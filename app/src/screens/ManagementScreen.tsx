@@ -8,13 +8,14 @@ import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, Switch
 import { useInnerBack } from '../lib/innerBack';
 import { ProductsScreen } from './ProductsScreen';
 import { UnitsScreen } from './UnitsScreen';
+import { OptionsScreen } from './OptionsScreen';
 import { listPeople, Person, roleNames, ROLES, Roles, saveRoles } from '../lib/roles';
 import { setUpMarketStock } from '../lib/marketStock';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 
-type Page = 'products' | 'units' | 'people' | 'brand' | 'setup' | 'odoo';
+type Page = 'products' | 'options' | 'units' | 'people' | 'brand' | 'setup' | 'odoo';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -173,6 +174,7 @@ export function ManagementScreen() {
 
   if (page === 'products') return <ProductsScreen onBack={() => setPage(null)} />;
   if (page === 'units') return <UnitsScreen onBack={() => setPage(null)} />;
+  if (page === 'options') return <OptionsScreen onBack={() => setPage(null)} />;
 
   const back = <Button label="Back" kind="plain" onPress={() => setPage(null)} testID="mgmt-back" />;
 
@@ -243,6 +245,7 @@ export function ManagementScreen() {
     <Screen title="Management" subtitle="Owner only" testID="management-screen">
       <SectionLabel>Products</SectionLabel>
       <Row title="Products" detail="Every product with its recipes, stock and batches" onPress={() => setPage('products')} testID="open-products" />
+      <Row title="Options" detail="Sizes and types, like Can Size and Jar type, with default prices" onPress={() => setPage('options')} testID="open-options" />
       <SectionLabel>People and look</SectionLabel>
       <Row title="Units" detail="Odoo’s units and packagings, like lb, oz and case" onPress={() => setPage('units')} testID="open-units" />
       <Row title="People" detail="Roles for each person" onPress={() => setPage('people')} testID="open-people" />
