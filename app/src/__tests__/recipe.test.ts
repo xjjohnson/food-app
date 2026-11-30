@@ -1,4 +1,4 @@
-import { realSizes } from '../screens/CopyToSizes';
+import { matchJar, realSizes } from '../screens/CopyToSizes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OdooClient } from '../lib/odoo';
 import { loadQueue, saveOrQueue, sendQueue } from '../lib/queue';
@@ -129,5 +129,14 @@ describe('sizes list', () => {
     const v = (id: number, name: string) => ({ id, name, onHand: 0 });
     expect(realSizes([v(1, 'Pear Butter'), v(2, 'Pear Butter (4 oz, Ball)')]).map((x) => x.id)).toEqual([2]);
     expect(realSizes([v(1, 'Pear Butter')]).map((x) => x.id)).toEqual([1]);
+  });
+});
+
+describe('jar match', () => {
+  test('a size picks the jar with the same size words in any order', () => {
+    const jars = [{ id: 1, name: 'Mason Jar (Quilted, 4 oz)' }, { id: 2, name: 'Mason Jar (Ball, 4 oz)' }, { id: 3, name: 'Sugar' }];
+    expect(matchJar('4 oz, Ball', jars)?.id).toBe(2);
+    expect(matchJar('4 oz, Quilted', jars)?.id).toBe(1);
+    expect(matchJar('8 oz, Ball', jars)).toBeUndefined();
   });
 });
