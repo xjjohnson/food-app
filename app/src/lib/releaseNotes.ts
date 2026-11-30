@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.130',
+    changes: ['Management, Website: every product you sell, by category, each with a switch for the online shop. Search, and show only On or Off the website. Each tap saves to Odoo.'],
+    test: ['Management, Website: flip a product off, then check it is gone from the shop in Odoo. Flip it back on. Try Search and the On / Off filter. With no signal, a flip waits and goes to Odoo later.'],
+  },
+  {
     release: '0.1.129',
     changes: ['Copy to sizes: the automatic jar only picks real jars (bought, not for sale, not made by a recipe), so a product like Bruschetta in a Jar is never picked by mistake.'],
     test: ['Copy main recipe to sizes: 4 oz, Quilted shows Mason Jar (Quilted, 4 oz), not a product you make.'],
