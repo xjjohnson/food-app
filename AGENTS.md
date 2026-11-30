@@ -1,6 +1,6 @@
 # Food app: short guide for AI agents
 
-Phone and tablet app that runs the food business (jellies, cookies, baked goods) on top of Odoo 19. Expo / React Native, in `app/`. The plan is `plans/app-plan.md`; build one step of it per pull request. Expo-specific rules (fetch current docs, `npx expo install`, EAS) are in `app/AGENTS.md`.
+Phone and tablet app that runs the food business (jellies, cookies, baked goods) on top of Odoo 19. Expo / React Native, in `app/`. Plans and roadmap live in the project files, not in this repo; build one step per pull request. Expo-specific rules (fetch current docs, `npx expo install`, EAS) are in `app/AGENTS.md`.
 
 ## Commands (run from `app/`)
 - Install: `npm ci`

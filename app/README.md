@@ -4,7 +4,7 @@ The phone and tablet app for the food business, on top of Odoo 19. Odoo is
 the single source of truth: everything saved in the app goes into Odoo, and
 the phone keeps a copy only so work can carry on without signal.
 
-The plan is `plans/app-plan.md` at the top of the repo.
+Plans live in the project files, not in this repo.
 
 ## Screens and routes
 
