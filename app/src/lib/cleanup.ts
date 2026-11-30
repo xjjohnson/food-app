@@ -1,6 +1,6 @@
 /**
  * Clean up test data (Developer screen, owner only). Odoo itself does the
- * deleting, through the small "food_test_reset" addon on the server: Odoo
+ * deleting, through the small "food_test_reset" addon on the server (kept on the test server, not in this repo): Odoo
  * refuses to delete posted invoices, done batches and lots with stock, so the
  * addon does it. The phone only asks, shows counts first and, afterwards,
  * forgets its own saved copies and waiting changes for this database so
@@ -32,14 +32,11 @@ interface Caller {
   call(model: string, method: string, args?: unknown[], kwargs?: Record<string, unknown>): Promise<unknown>;
 }
 
-/** The plain-words steps shown when the addon is not on the server yet. */
+/** Shown when the addon is not on this Odoo. The addon is not in the repo; it is kept on the test server only. */
 export const INSTALL_STEPS = [
-  'Back up the database first, and try this on a copy before the real one.',
-  'Copy the folder odoo-addon/food_test_reset from the food-app code into your Odoo addons folder.',
-  'Restart Odoo.',
-  'In Odoo: Apps, then Update Apps List.',
-  'Search “Food app: clean up test data” and press Install.',
-  'Come back here and press Check again.',
+  'The cleanup addon (“Food app: clean up test data”) is kept on the test server only. It is not in the app’s code.',
+  'To use it on another Odoo, install it there first (Apps, Update Apps List, Install), after a backup.',
+  'Then come back here and press Check again.',
 ];
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);

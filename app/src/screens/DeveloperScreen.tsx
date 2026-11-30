@@ -353,7 +353,7 @@ function CleanupCard() {
       {!info && !missing ? <Button label="Check Odoo" kind="plain" busy={busy} onPress={load} testID="cleanup-check" /> : null}
       {missing ? (
         <>
-          <Body>The cleanup addon is not installed on this Odoo. To install it:</Body>
+          <Body>The cleanup addon is not installed on this Odoo.</Body>
           {INSTALL_STEPS.map((t, i) => (
             <Body key={t} muted>{`${i + 1}. ${t}`}</Body>
           ))}
