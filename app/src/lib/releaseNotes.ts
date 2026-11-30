@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.136',
+    changes: ['Every photo button now asks: Choose from gallery or Take photo. Needs the new app file (APK), not just an update.'],
+    test: ['Product, Add photo: pick a picture from the gallery, and try Take photo. Also try the receipt photo and a batch photo.'],
+  },
+  {
     release: '0.1.135',
     changes: ['Clean up test data (Developer, owner only) stays, but the Odoo addon it uses is no longer in the app’s code: it is kept on the test server only. Without the addon, the box says it is not installed.'],
     test: ['On the test server (addon installed): Developer, Clean up test data, Check Odoo: counts show. On an Odoo without the addon: it says the addon is not installed.'],

@@ -9,10 +9,43 @@ import { useQueue } from '../lib/useQueue';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
+ * Where a photo comes from: the phone's gallery or the camera. Every photo button opens this.
+ * Both pickers are loaded only when used.
+ */
+export function CameraSheet({ onTaken, onClose }: { onTaken: (uri: string) => void; onClose: () => void }) {
+  const [mode, setMode] = useState<'ask' | 'camera'>('ask');
+  const [error, setError] = useState('');
+  if (mode === 'camera') return <TakeSheet onTaken={onTaken} onClose={onClose} />;
+  const gallery = async () => {
+    try {
+      const ip = require('expo-image-picker') as typeof import('expo-image-picker');
+      const r = await ip.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.5 });
+      if (r.canceled) return;
+      const uri = r.assets?.[0]?.uri;
+      if (uri) onTaken(uri);
+    } catch (e) {
+      setError(`The gallery would not open. ${why(e)}`);
+    }
+  };
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', padding: 12 }}>
+        <Card>
+          <Button label="Choose from gallery" onPress={gallery} testID="photo-gallery" />
+          <Button label="Take photo" kind="plain" onPress={() => setMode('camera')} testID="photo-camera" />
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <Button label="Cancel" kind="plain" onPress={onClose} testID="photo-cancel" />
+        </Card>
+      </View>
+    </Modal>
+  );
+}
+
+/**
  * The camera, full screen. expo-camera is already in the app; it is loaded only when this
  * opens, so screens that never take a photo don't need it.
  */
-export function CameraSheet({ onTaken, onClose }: { onTaken: (uri: string) => void; onClose: () => void }) {
+function TakeSheet({ onTaken, onClose }: { onTaken: (uri: string) => void; onClose: () => void }) {
   const cam = require('expo-camera') as typeof import('expo-camera');
   const [perm, ask] = cam.useCameraPermissions();
   const [ref, setRef] = useState<InstanceType<typeof cam.CameraView> | null>(null);
