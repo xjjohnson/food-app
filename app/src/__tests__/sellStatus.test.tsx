@@ -13,10 +13,11 @@ const settle = async () => {
 };
 const client = (odoo: FakeOdoo) => OdooClient.signIn(odoo.fetch, { url: URL, db: 'food-test', login: 'baker@example.com' }, 'key');
 
-function seed(odoo: FakeOdoo) {
+/** `doneOn` is when a done delivery finished; the board only keeps ones from the last 2 days, so tests on the real clock pass today's date. */
+function seed(odoo: FakeOdoo, doneOn = '2026-11-27') {
   const mk = (name: string, state: string, when: string) => {
     const sale = odoo.create('sale.order', { name, state: 'sale' });
-    return odoo.create('stock.picking', { name: `WH/${name}`, origin: name, partner_id: [7, 'Pat'], state, picking_type_code: 'outgoing', sale_id: [sale, name], scheduled_date: `${when} 08:00:00`, date_done: `${when} 09:00:00` });
+    return odoo.create('stock.picking', { name: `WH/${name}`, origin: name, partner_id: [7, 'Pat'], state, picking_type_code: 'outgoing', sale_id: [sale, name], scheduled_date: `${when} 08:00:00`, date_done: `${state === 'done' ? doneOn : when} 09:00:00` });
   };
   mk('S1', 'assigned', '2026-11-27');
   mk('S2', 'assigned', '2026-11-26');
@@ -66,7 +67,7 @@ describe('Sell status buttons', () => {
 
   test('Packed opens the board on Ready and To pack on To pack', async () => {
     const { odoo } = bakery();
-    seed(odoo);
+    seed(odoo, new Date().toISOString().slice(0, 10));
     odoo.addEmployee('Tester', odoo.addUser({ login: 'role@example.com' }).id, ['owner']);
     globalThis.fetch = ((u: string, i: never) => odoo.fetch(u, i)) as never;
     const login = { url: URL, db: 'food-test', login: 'role@example.com' };

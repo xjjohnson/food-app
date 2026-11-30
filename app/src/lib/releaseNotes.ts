@@ -11,9 +11,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    release: '0.1.123',
+    release: '0.1.125',
     changes: ['Product, Recipes tab: one Main recipe card and a Sizes list (Uses main recipe, Own recipe, No recipe yet) instead of an Add recipe row per size. New button Copy main recipe to sizes: tick sizes, set how many it makes and the scale, and it creates a recipe per size in Odoo. Everything else is copied as is. Tap a size that uses the main recipe to copy for just that size.'],
     test: ['Open a product with sizes, Recipes tab: see Main recipe and Sizes.', 'Tap Copy main recipe to sizes, tick two sizes, set Scale to 2 on one, tap Create: each size now shows Own recipe, and the amounts are doubled on the scaled one.', 'On a product with no main recipe, Add main recipe starts one.'],
+  },
+  {
+    release: '0.1.124',
+    changes: ['Management, Options: each option now has a Shop category (the group its filters sit under in the shop), picked from the categories Odoo already has, or make a new one. It only shows when Odoo has the shop app.'],
+    test: ['Management, Options, open Can Size: pick a Shop category and Save in Odoo. Check it in Odoo on the attribute.', 'Make a new category from the same page and see it in the list.'],
+  },
+  {
+    release: '0.1.123',
+    changes: ['Sizes and types on a product is now chips: each option (Can Size, Jar type, any other) is a card of values with the price on the chip. Tap a value to use the default price or set this product’s own. + Add opens a list where you tick several values at once or make new ones; Add an option picks the kind, then ticks values and shows how many sizes Odoo will make. New in Management: Options, a page for every option in Odoo with its display type, when sizes are made, shop filter, and each value’s free-text switch, default extra price and order. Changing a default can move the products that still follow it, only when you tap the button.'],
+    test: ['Open a product, Sizes and types: values show as chips, with +$ on the ones with a price. Tap one, switch to This product only, save a price: the chip shows an outline and a pencil.', 'Tap + Add on an option, tick two values, Add: both appear.', 'Add an option: pick a kind, tick values, check the size count, add it.', 'Management, Options: open Can Size, change a default price, Save in Odoo. Tap Update to move the products that follow it.', 'As a non-owner, check Options is not in Management.'],
   },
   {
     release: '0.1.122',
