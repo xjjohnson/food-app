@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.125',
+    changes: ['Product, Recipes tab: one Main recipe card and a Sizes list (Uses main recipe, Own recipe, No recipe yet) instead of an Add recipe row per size. New button Copy main recipe to sizes: tick sizes, set how many it makes and the scale, and it creates a recipe per size in Odoo. Everything else is copied as is. Tap a size that uses the main recipe to copy for just that size.'],
+    test: ['Open a product with sizes, Recipes tab: see Main recipe and Sizes.', 'Tap Copy main recipe to sizes, tick two sizes, set Scale to 2 on one, tap Create: each size now shows Own recipe, and the amounts are doubled on the scaled one.', 'On a product with no main recipe, Add main recipe starts one.'],
+  },
+  {
     release: '0.1.124',
     changes: ['Management, Options: each option now has a Shop category (the group its filters sit under in the shop), picked from the categories Odoo already has, or make a new one. It only shows when Odoo has the shop app.'],
     test: ['Management, Options, open Can Size: pick a Shop category and Save in Odoo. Check it in Odoo on the attribute.', 'Make a new category from the same page and see it in the list.'],

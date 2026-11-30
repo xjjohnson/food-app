@@ -109,11 +109,11 @@ function AddSheet({ section, onPick, onNew, onClose }: { section: Section; onPic
 }
 
 /** The recipe box, in the same card style as the rest of the app. `openId` opens one recipe straight away. */
-export function RecipesScreen({ onBack, openId, newFor }: { onBack: () => void; openId?: number; newFor?: { variantId: number; from: number } }) {
+export function RecipesScreen({ onBack, openId, newFor }: { onBack: () => void; openId?: number; newFor?: { variantId: number; from: number; templateId?: number } }) {
   return <RecipesInner onBack={onBack} openId={openId} newFor={newFor} />;
 }
 
-function RecipesInner({ onBack, openId, newFor }: { onBack: () => void; openId?: number; newFor?: { variantId: number; from: number } }) {
+function RecipesInner({ onBack, openId, newFor }: { onBack: () => void; openId?: number; newFor?: { variantId: number; from: number; templateId?: number } }) {
   const { client, offline } = useOdoo();
   const [list, setList] = useState<RecipeRow[] | null>(null);
   const [open, setOpen] = useState<number | 'new' | 'newkit' | null>(openId ?? null);
@@ -141,8 +141,10 @@ function RecipesInner({ onBack, openId, newFor }: { onBack: () => void; openId?:
   useEffect(() => {
     if (!newFor || !client || offline) return;
     (async () => {
-      const info = await productInfo(client, newFor.variantId);
-      const target = { templateId: info.templateId, templateName: info.templateName, variantId: newFor.variantId, variantName: info.name, unitId: info.unit.id, unit: info.unit.name };
+      // A main recipe has no size of its own: look the product up through its first size.
+      const first = newFor.variantId ? newFor.variantId : (await loadVariants(client, newFor.templateId ?? 0))[0]?.id ?? 0;
+      const info = await productInfo(client, first);
+      const target = { templateId: info.templateId, templateName: info.templateName, variantId: newFor.variantId, variantName: newFor.variantId ? info.name : '', unitId: info.unit.id, unit: info.unit.name };
       const src = newFor.from ? await loadRecipe(client, newFor.from) : null;
       setCopied(src ? copyRecipe(src, target, src.makes, 1) : { ...blankRecipe(), ...target });
     })().catch((e) => setError(`Couldn’t start the recipe. ${why(e)}`));

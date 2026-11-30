@@ -163,13 +163,13 @@ describe('pickers search Odoo by name', () => {
   });
 });
 
-describe('add a recipe for a size that has none', () => {
-  test('the Recipes tab offers it and opens a copy of the first recipe for that size', async () => {
+describe('main recipe copied to sizes', () => {
+  test('the Recipes tab shows the main recipe, the sizes, and copies it to a size with an amount scaled', async () => {
     await AsyncStorage.clear();
     const { odoo } = bakery();
     const k = jam(odoo);
     const sugar = odoo.create('product.product', { name: 'Sugar', display_name: 'Sugar', uom_id: [1, 'Units'], product_tmpl_id: [99, 'Sugar'] });
-    const bom = odoo.create('mrp.bom', { product_tmpl_id: [30, 'Apricot Freezer Jam'], product_id: [k.a, 'x'], product_qty: 12, product_uom_id: [1, 'Units'], type: 'normal', bom_line_ids: [] });
+    const bom = odoo.create('mrp.bom', { product_tmpl_id: [30, 'Apricot Freezer Jam'], product_id: false, product_qty: 12, product_uom_id: [1, 'Units'], type: 'normal', bom_line_ids: [] });
     const l = odoo.create('mrp.bom.line', { bom_id: bom, product_id: [sugar, 'Sugar'], product_qty: 2, product_uom_id: [1, 'Units'] });
     odoo.tables['mrp.bom']!.find((b) => b.id === bom)!.bom_line_ids = [l];
     globalThis.fetch = ((u: string, i: never) => odoo.fetch(u, i)) as never;
@@ -187,10 +187,16 @@ describe('add a recipe for a size that has none', () => {
     await fireEvent.press(await screen.findByTestId('edit-product-30'));
     await settle();
     await fireEvent.press(await screen.findByTestId('hub-tabs-recipes'));
-    expect(screen.queryByTestId(`hub-add-recipe-${k.a}`)).toBeNull();
-    await fireEvent.press(await screen.findByTestId(`hub-add-recipe-${k.b}`));
+    expect(screen.queryByText(/Add recipe for/)).toBeNull();
+    await fireEvent.press(await screen.findByTestId('hub-copy-sizes'));
     await settle();
-    expect(await screen.findByTestId('recipe-editor')).toBeTruthy();
-    expect(screen.getByText(/Sugar/)).toBeTruthy();
+    await fireEvent.changeText(await screen.findByTestId(`copy-scale-${k.a}`), '2');
+    await fireEvent.press(screen.getByTestId('copy-create'));
+    await settle();
+    const made = odoo.tables['mrp.bom']!.filter((b) => b.id !== bom);
+    expect(made.length).toBe(2);
+    const forA = made.find((b) => (b.product_id as number) === k.a)!;
+    const line = odoo.tables['mrp.bom.line']!.find((x) => (forA.bom_line_ids as number[]).includes(x.id as number))!;
+    expect(line.product_qty).toBe(4);
   });
 });

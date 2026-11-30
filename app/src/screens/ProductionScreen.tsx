@@ -65,7 +65,7 @@ interface Copy {
 
 const copyKey = (db: string) => `production/v1/${db}`;
 
-type View_ = { page: 'list' } | { page: 'plan'; tab: 'plan' | 'shop' } | { page: 'recipes'; open?: number; newFor?: { variantId: number; from: number } } | { page: 'week' } | { page: 'start'; recipeId?: number; productId?: number; wantQty?: number } | { page: 'batch'; id: number; started?: boolean };
+type View_ = { page: 'list' } | { page: 'plan'; tab: 'plan' | 'shop' } | { page: 'recipes'; open?: number; newFor?: { variantId: number; from: number; templateId?: number } } | { page: 'week' } | { page: 'start'; recipeId?: number; productId?: number; wantQty?: number } | { page: 'batch'; id: number; started?: boolean };
 
 /** Where Production opens: `start`, `recipes`, `recipe:<id>` or `batch:<id>`, from the Make tab and the plus button. */
 function initialView(go?: string): View_ {
@@ -78,6 +78,8 @@ function initialView(go?: string): View_ {
   if (go === 'week') return { page: 'week' };
   const nr = /^newrecipe:(\d+):(\d+)$/.exec(go ?? '');
   if (nr) return { page: 'recipes', newFor: { variantId: Number(nr[1]), from: Number(nr[2]) } };
+  const nm = /^newmain:(\d+):(\d+)$/.exec(go ?? '');
+  if (nm) return { page: 'recipes', newFor: { variantId: 0, templateId: Number(nm[1]), from: Number(nm[2]) } };
   const [kind, id] = (go ?? '').split(':');
   const n = Number(id);
   if (kind === 'recipe' && n > 0) return { page: 'recipes', open: n };
