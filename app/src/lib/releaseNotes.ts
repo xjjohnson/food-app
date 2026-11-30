@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.129',
+    changes: ['Copy to sizes: the automatic jar only picks real jars (bought, not for sale, not made by a recipe), so a product like Bruschetta in a Jar is never picked by mistake.'],
+    test: ['Copy main recipe to sizes: 4 oz, Quilted shows Mason Jar (Quilted, 4 oz), not a product you make.'],
+  },
+  {
     release: '0.1.128',
     changes: ['Copy to sizes: each size now picks the jar that matches it (for example 4 oz, Quilted gets Mason Jar (Quilted, 4 oz)) and shows it on the size card. Tap the Jar row to change it or pick No jar. If the main recipe has no jar line, the copy adds one, one per jar made.'],
     test: ['Copy main recipe to sizes: each ticked size shows a Jar row with the matching Mason Jar. Change one, tap Create, and open the new recipe: it has that jar, one per jar made.'],

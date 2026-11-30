@@ -6,6 +6,7 @@ import { useInnerBack } from '../lib/innerBack';
 import type { Recipe as RecipeRow } from '../lib/production';
 import type { VariantRow } from '../lib/productForm';
 import { copyRecipe, isJarPart, isPositive, loadRecipe, newKey, newRecipeChange, productInfo, productUnit, type Recipe } from '../lib/recipe';
+import { m2oId, type OdooClient } from '../lib/odoo';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 
@@ -15,6 +16,21 @@ const sizeWords = (t: string) => t.split(',').map((x) => x.trim().toLowerCase())
 
 /** The jar product made for a size: its name ends with the same size words, in any order. */
 export const matchJar = (label: string, jars: ProductRow[]): ProductRow | undefined => jars.find((j) => /\bjar\b/i.test(j.name) && sizeWords(sizeLabel(j.name)) === sizeWords(label));
+
+/**
+ * The jars Odoo has to put in a recipe: things the kitchen buys (not for sale) whose name says jar, and
+ * nothing a recipe makes. So "Bruschetta in a Jar" is never taken for a jar.
+ */
+export async function loadJars(c: { call: OdooClient['call'] }): Promise<ProductRow[]> {
+  const fields = (await c.call('product.product', 'fields_get', [], { attributes: ['string'] })) as Record<string, unknown>;
+  const domain: unknown[] = [['name', 'ilike', 'jar']];
+  if ('purchase_ok' in fields) domain.push(['purchase_ok', '=', true]);
+  if ('sale_ok' in fields) domain.push(['sale_ok', '=', false]);
+  const rows = (await c.call('product.product', 'search_read', [domain], { fields: ['display_name', 'name', 'product_tmpl_id'], order: 'name asc, id asc', limit: 100 })) as Record<string, unknown>[];
+  const made = (await c.call('mrp.bom', 'search_read', [[]], { fields: ['product_tmpl_id'] })) as Record<string, unknown>[];
+  const madeIds = new Set(made.map((b) => m2oId(b.product_tmpl_id)));
+  return rows.filter((r) => !madeIds.has(m2oId(r.product_tmpl_id))).map((r) => ({ id: r.id as number, name: String(r.display_name || r.name) }));
+}
 
 /** Key for the jar when the main recipe has no jar line to swap: the copy adds one. */
 export const JAR_KEY = '__jar';
@@ -69,7 +85,7 @@ export function CopyToSizes({ main, variants: all, recipes, only, onBack, onDone
         const jarLine = r?.lines.find((l) => /\bjar\b/i.test(l.name));
         setPicks(start);
         // Each size picks the jar that matches it (same size and shape); the person can change it.
-        searchProducts(client, 'jar')
+        loadJars(client)
           .then((jars) => {
             for (const v of variants) {
               const j = matchJar(sizeLabel(v.name), jars);

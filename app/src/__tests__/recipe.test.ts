@@ -1,4 +1,4 @@
-import { matchJar, realSizes } from '../screens/CopyToSizes';
+import { loadJars, matchJar, realSizes } from '../screens/CopyToSizes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OdooClient } from '../lib/odoo';
 import { loadQueue, saveOrQueue, sendQueue } from '../lib/queue';
@@ -138,5 +138,16 @@ describe('jar match', () => {
     expect(matchJar('4 oz, Ball', jars)?.id).toBe(2);
     expect(matchJar('4 oz, Quilted', jars)?.id).toBe(1);
     expect(matchJar('8 oz, Ball', jars)).toBeUndefined();
+  });
+});
+
+describe('loadJars', () => {
+  test('takes bought jars, never a product a recipe makes', async () => {
+    const { odoo } = bakery();
+    const jar = odoo.create('product.product', { name: 'Mason Jar (Quilted, 4 oz)', display_name: 'Mason Jar (Quilted, 4 oz)', purchase_ok: true, sale_ok: false, product_tmpl_id: [71, 'Mason Jar'] });
+    odoo.create('product.product', { name: 'Bruschetta in a Jar (4 oz, Quilted)', display_name: 'Bruschetta in a Jar (4 oz, Quilted)', purchase_ok: false, sale_ok: true, product_tmpl_id: [72, 'Bruschetta in a Jar'] });
+    odoo.create('mrp.bom', { product_tmpl_id: [72, 'Bruschetta in a Jar'], product_qty: 1, product_uom_id: [1, 'Units'], type: 'normal', bom_line_ids: [] });
+    const jars = await loadJars(await client(odoo));
+    expect(jars.map((j) => j.id)).toEqual([jar]);
   });
 });
