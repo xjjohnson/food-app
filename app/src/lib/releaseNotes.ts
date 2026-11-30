@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.127',
+    changes: ['Product, Recipes tab: the Sizes list no longer shows a row for the plain product name. That is the Main recipe. Only the real sizes are listed, here and on the Copy to sizes page.'],
+    test: ['Open a product with sizes, Recipes tab: Sizes lists only the sizes, with no row named after the product.'],
+  },
+  {
     release: '0.1.126',
     changes: ['Copy main recipe to sizes: jar and lid lines are no longer scaled like ingredients. They become one per jar made, and each size can pick its own jar or lid (tap the jar or lid row under the size).'],
     test: ['Copy to sizes on a product whose recipe has a Jar and a Lid: under each ticked size tap the Jar row and pick that size’s jar. Create: the new recipe has that jar, one per jar made, and the other ingredients scaled.'],
