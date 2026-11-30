@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { Body, Button, Card, ErrorText, Field, Screen, SwitchRow } from '../components/ui';
+import { Body, Button, Card, ErrorText, Field, Row, Screen, SwitchRow } from '../components/ui';
+import { searchProducts, type ProductRow } from '../lib/stock';
 import { useInnerBack } from '../lib/innerBack';
 import type { Recipe as RecipeRow } from '../lib/production';
 import type { VariantRow } from '../lib/productForm';
-import { copyRecipe, isPositive, loadRecipe, newRecipeChange, productInfo, type Recipe } from '../lib/recipe';
+import { copyRecipe, isJarPart, isPositive, loadRecipe, newRecipeChange, productInfo, productUnit, type Recipe } from '../lib/recipe';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 
@@ -15,6 +16,8 @@ interface Pick {
   on: boolean;
   makes: string;
   scale: string;
+  /** Jar or lid lines (by line key) swapped for another part on this size. */
+  swaps: Record<string, ProductRow>;
 }
 
 /**
@@ -30,7 +33,14 @@ export function CopyToSizes({ main, variants, recipes, only, onBack, onDone }: {
   const [picks, setPicks] = useState<Record<number, Pick>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useInnerBack(onBack);
+  const [swapping, setSwapping] = useState<null | { size: number; key: string }>(null);
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<ProductRow[]>([]);
+  useInnerBack(swapping ? () => setSwapping(null) : onBack);
+  useEffect(() => {
+    if (!swapping || !client || offline) return;
+    searchProducts(client, text).then(setFound).catch(() => setFound([]));
+  }, [swapping, text, client, offline]);
   const hasOwn = (id: number) => recipes.some((r) => !r.main && r.productId === id);
 
   useEffect(() => {
@@ -39,7 +49,7 @@ export function CopyToSizes({ main, variants, recipes, only, onBack, onDone }: {
       .then((r) => {
         setSrc(r);
         const start: Record<number, Pick> = {};
-        for (const v of variants) start[v.id] = { on: only ? v.id === only : !hasOwn(v.id), makes: r?.makes ?? '1', scale: '1' };
+        for (const v of variants) start[v.id] = { on: only ? v.id === only : !hasOwn(v.id), makes: r?.makes ?? '1', scale: '1', swaps: {} };
         setPicks(start);
       })
       .catch((e) => setError(`Couldn’t read the main recipe from Odoo. ${e instanceof Error ? e.message : String(e)}`));
@@ -59,7 +69,13 @@ export function CopyToSizes({ main, variants, recipes, only, onBack, onDone }: {
         const info = await productInfo(client, v.id);
         const target = { templateId: info.templateId, templateName: info.templateName, variantId: v.id, variantName: info.name, unitId: info.unit.id, unit: info.unit.name };
         const p = picks[v.id]!;
-        await save(newRecipeChange(copyRecipe(src, target, p.makes, Number(p.scale.replace(',', '.')))));
+        const parts: Record<string, { productId: number; name: string; unitId: number; unit: string } | null> = {};
+        for (const l of src.lines) if (isJarPart(l)) parts[l.key] = null;
+        for (const [k, prod] of Object.entries(p.swaps)) {
+          const u = await productUnit(client, prod.id);
+          parts[k] = { productId: prod.id, name: prod.name, unitId: u.id, unit: u.name };
+        }
+        await save(newRecipeChange(copyRecipe(src, target, p.makes, Number(p.scale.replace(',', '.')), parts)));
       }
       onDone();
     } catch (e) {
@@ -68,11 +84,21 @@ export function CopyToSizes({ main, variants, recipes, only, onBack, onDone }: {
     }
   };
 
+  if (swapping)
+    return (
+      <Screen title="Pick the jar or lid" testID="copy-swap">
+        <Field label="Search" value={text} onChangeText={setText} testID="copy-swap-search" />
+        {found.map((f) => (
+          <Row key={f.id} title={f.name} onPress={() => { set(swapping.size, { swaps: { ...picks[swapping.size]!.swaps, [swapping.key]: f } }); setSwapping(null); setText(''); }} testID={`copy-swap-${f.id}`} />
+        ))}
+        <Button label="Back" kind="plain" onPress={() => setSwapping(null)} />
+      </Screen>
+    );
   return (
     <Screen title="Copy to sizes" subtitle={main.name} testID="copy-to-sizes">
       {offline ? <Body muted>No signal. Recipes come from Odoo, so copying needs signal.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
-      <Body muted>{`Copying the main recipe (makes ${main.makes} ${main.unit}). Only the amount made and the scale change. Everything else is copied as is.`}</Body>
+      <Body muted>{`Copying the main recipe (makes ${main.makes} ${main.unit}). Only the amount made, the scale and the jar or lid change. Everything else is copied as is.`}</Body>
       {src
         ? variants.map((v) => {
             const p = picks[v.id];
@@ -90,11 +116,16 @@ export function CopyToSizes({ main, variants, recipes, only, onBack, onDone }: {
                     </View>
                   </View>
                 ) : null}
+                {p.on
+                  ? src.lines.filter(isJarPart).map((l) => (
+                      <Row key={l.key} title={l.name} detail={p.swaps[l.key] ? `Use ${p.swaps[l.key]!.name}` : 'Same part. Tap to pick this size’s jar or lid.'} onPress={() => setSwapping({ size: v.id, key: l.key })} testID={`copy-part-${v.id}-${l.key}`} />
+                    ))
+                  : null}
               </Card>
             );
           })
         : offline ? null : <Text>Reading from Odoo…</Text>}
-      <Body muted>Check the jar and lid on each size’s recipe after. You can change every amount there.</Body>
+      <Body muted>Jars and lids are not scaled: one per jar made. Tap one to pick that size’s jar or lid.</Body>
       <Button label={chosen.length ? `Create ${chosen.length} recipe${chosen.length === 1 ? '' : 's'}` : 'Tick a size'} disabled={!ok || offline} busy={busy} onPress={go} testID="copy-create" />
       <Button label="Back" kind="plain" onPress={onBack} />
     </Screen>

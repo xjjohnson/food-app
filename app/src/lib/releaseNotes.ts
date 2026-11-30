@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.126',
+    changes: ['Copy main recipe to sizes: jar and lid lines are no longer scaled like ingredients. They become one per jar made, and each size can pick its own jar or lid (tap the jar or lid row under the size).'],
+    test: ['Copy to sizes on a product whose recipe has a Jar and a Lid: under each ticked size tap the Jar row and pick that size’s jar. Create: the new recipe has that jar, one per jar made, and the other ingredients scaled.'],
+  },
+  {
     release: '0.1.125',
     changes: ['Product, Recipes tab: one Main recipe card and a Sizes list (Uses main recipe, Own recipe, No recipe yet) instead of an Add recipe row per size. New button Copy main recipe to sizes: tick sizes, set how many it makes and the scale, and it creates a recipe per size in Odoo. Everything else is copied as is. Tap a size that uses the main recipe to copy for just that size.'],
     test: ['Open a product with sizes, Recipes tab: see Main recipe and Sizes.', 'Tap Copy main recipe to sizes, tick two sizes, set Scale to 2 on one, tap Create: each size now shows Own recipe, and the amounts are doubled on the scaled one.', 'On a product with no main recipe, Add main recipe starts one.'],

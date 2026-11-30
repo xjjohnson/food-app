@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OdooClient } from '../lib/odoo';
 import { loadQueue, saveOrQueue, sendQueue } from '../lib/queue';
-import { blankRecipe, copyRecipe, scaleQty, loadRecipe, moveLine, newRecipeChange, recipeChanges, recipeProblems, type Recipe } from '../lib/recipe';
+import { blankRecipe, copyRecipe, isJarPart, scaleQty, loadRecipe, moveLine, newRecipeChange, recipeChanges, recipeProblems, type Recipe } from '../lib/recipe';
 import { bakery, FakeOdoo, URL } from '../testing/fakeOdoo';
 
 const DB = 'https://test.food.example.com|food-test';
@@ -110,5 +110,15 @@ describe('copy recipe to a new size', () => {
     const ch = newRecipeChange(c, 1);
     expect(ch.method).toBe('create');
     expect((ch.args[0] as { product_tmpl_id: number }).product_tmpl_id).toBe(21);
+  });
+
+  test('jar and lid lines are not scaled; they follow the jars made and can be swapped', () => {
+    const line = (key: string, name: string, qty: string) => ({ key, id: 1, productId: 5, name, qty, unitId: 1, unit: 'Units' });
+    const src = { ...blankRecipe(), makes: '4', lines: [line('a', 'Sugar', '3'), line('b', '4 oz Quilted Jar', '4'), line('c', 'Lid', '4')] };
+    const target = { templateId: 21, templateName: 'X', variantId: 99, variantName: 'Big', unitId: 1, unit: 'Units' };
+    const c = copyRecipe(src, target, '2', 2, { b: { productId: 9, name: '8 oz Ball Jar', unitId: 1, unit: 'Units' }, c: null });
+    expect(c.lines.map((l) => [l.name, l.qty])).toEqual([['Sugar', '6'], ['8 oz Ball Jar', '2'], ['Lid', '2']]);
+    expect(isJarPart(src.lines[1]!)).toBe(true);
+    expect(isJarPart(src.lines[0]!)).toBe(false);
   });
 });
