@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.133',
+    changes: ['Management, Selling: new Payment accounts page. Pick which of Odoo’s cash and bank accounts show when a customer pays at delivery or pickup. A name Odoo has twice (like Cash Bakery) is flagged.'],
+    test: ['Management, Payment accounts: turn one off. Open a delivered stop on the Delivery board: that account is gone from the pay buttons. Turn it back on and it returns. Only the owner sees this page.'],
+  },
+  {
     release: '0.1.132',
     changes: ['Management, Selling: new Point of Sale and Sales pages, the same as Website. Point of Sale switches products on or off the register. Sales switches whether a product can be sold at all, and lists every finished product so ones switched off stay visible. Each tap saves to Odoo.'],
     test: ['Management, Point of Sale: flip a product off, check it is gone from the register in Odoo, flip it back. Management, Sales: flip a product to Off, check it stays in the list and Odoo shows Can be Sold unticked. Search and the filter should work on both.'],

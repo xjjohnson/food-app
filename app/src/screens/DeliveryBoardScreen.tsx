@@ -10,8 +10,8 @@ import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { PhotosCard } from './PhotosCard';
 import { loadSettings } from '../lib/appSettings';
-import { payMethods, salePayChange } from '../lib/deliveryPay';
-import { Journal, loadJournals } from '../lib/ingredients';
+import { loadPayJournals, payMethods, salePayChange } from '../lib/deliveryPay';
+import type { Journal } from '../lib/ingredients';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const copyKey = (db: string) => `board/v1/${db}`;
@@ -336,7 +336,7 @@ function PaymentCard({ order, onPaid }: { order: BoardOrder; onPaid?: () => void
   useEffect(() => {
     if (!db) return;
     if (client && !offline) {
-      loadJournals(client).then((j) => {
+      loadPayJournals(client).then((j) => {
         setJournals(j);
         AsyncStorage.setItem(journalKey(db), JSON.stringify(j)).catch(() => undefined);
       });
