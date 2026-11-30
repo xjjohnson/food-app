@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.131',
+    changes: ['Product and ingredient edit, Main tab: new Unit of measure and Purchase unit pickers, from Odoo’s Units list. Odoo won’t switch to a different kind of unit once there is stock.'],
+    test: ['Open an ingredient, Edit, Main tab. Change Unit of measure to another weight unit (for example oz to lb), Save, and check it in Odoo. Try a different kind of unit on one with stock: Odoo may refuse, and the app should say so.'],
+  },
+  {
     release: '0.1.130',
     changes: ['Management, Website: every product you sell, by category, each with a switch for the online shop. Search, and show only On or Off the website. Each tap saves to Odoo.'],
     test: ['Management, Website: flip a product off, then check it is gone from the shop in Odoo. Flip it back on. Try Search and the On / Off filter. With no signal, a flip waits and goes to Odoo later.'],
