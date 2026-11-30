@@ -45,6 +45,10 @@ on:
         type: choice
         options: [beta, production]
         default: beta
+      runtime_version:
+        description: 'Optional: send the update to phones with this older APK version (for example 0.1.0) instead of the current one'
+        type: string
+        default: ''
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -256,6 +260,7 @@ jobs:
       COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
       # Pushes go to beta; a manual run picks beta or production.
       OTA_CHANNEL: ${{ github.event.inputs.ota_channel || 'beta' }}
+      RUNTIME_VERSION_OVERRIDE: ${{ github.event.inputs.runtime_version }}
     steps:
       - name: Skip when the EXPO_TOKEN secret or EAS_PROJECT_ID variable isn't set
         if: env.EXPO_TOKEN == '' || env.EAS_PROJECT_ID == ''

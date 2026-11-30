@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.137',
+    changes: ['When a new app file (APK) is out, a bar shows "New app version" with a Download button. It downloads the APK from the repo\'s Latest APK release; open it and tap Install. Works as an update, so phones on an older APK get it too.'],
+    test: ['On a phone with an older APK: open the app. The bar "New app version" shows. Tap Download, open the file, tap Install. After installing, the bar is gone.'],
+  },
+  {
     release: '0.1.136',
     changes: ['Every photo button now asks: Choose from gallery or Take photo. Needs the new app file (APK), not just an update.'],
     test: ['Product, Add photo: pick a picture from the gallery, and try Take photo. Also try the receipt photo and a batch photo.'],
