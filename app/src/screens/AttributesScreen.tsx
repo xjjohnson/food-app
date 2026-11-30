@@ -1,34 +1,90 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Body, Button, Card, ErrorText, Field, Row, Screen } from '../components/ui';
-import { addExistingValue, addLine, addNewValue, loadAttributes, loadAttributeValues, loadAttributeLines, newAttribute, removeLine, removeValue, sameName, setExtraPrice, type AttrLine, type AttrValue, type Named } from '../lib/attributes';
+import { Pressable, Text, View } from 'react-native';
+import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments, Sheet, useUi } from '../components/ui';
+import { addLineWith, addValues, hasOwnPrice, loadAttributes, loadAttributeValues, loadAttributeLines, newAttribute, removeLine, removeValue, sameName, setExtraPrice, sizeCount, type AttrLine, type AttrValue, type Named } from '../lib/attributes';
 import { useInnerBack } from '../lib/innerBack';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 
-type Mode = { kind: 'value'; line: AttrLine; value: AttrValue } | { kind: 'addValue'; line: AttrLine } | { kind: 'addLine' } | { kind: 'removeLine'; line: AttrLine } | null;
+type Mode = { kind: 'addLine' } | { kind: 'removeLine'; line: AttrLine } | null;
+type Sheeted = { kind: 'value'; line: AttrLine; value: AttrValue } | { kind: 'addValue'; line: AttrLine } | null;
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const money = (n: number) => `${n < 0 ? '-' : '+'}$${Math.abs(n).toFixed(2)}`;
 
+/** A value as a tappable chip. A product's own price shows outlined with a pencil. */
+function ValueChip({ label, onPress, own, testID }: { label: string; onPress: () => void; own?: boolean; testID?: string }) {
+  const s = useUi();
+  const accent = (s.segOn as { backgroundColor?: string }).backgroundColor;
+  return (
+    <Pressable onPress={onPress} style={[s.chip, { minHeight: 40, justifyContent: 'center' }, own && { borderWidth: 2, borderColor: accent }]} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
+      <Text style={s.chipText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /**
- * Sizes and types of one product, like Odoo's Attributes & Variants tab: the
- * attribute lines (Jar size, Jar type), the values on each, and each value's
- * extra price. Odoo itself makes and archives the sizes when these change.
+ * Pick values for one option: search, tick ones Odoo already has, or type a new
+ * one. Used when adding to an option and when adding a whole new option.
+ */
+function ValuePicker({ known, taken, ticked, setTicked, fresh, setFresh, noun }: { known: Named[]; taken: number[]; ticked: number[]; setTicked: (v: number[]) => void; fresh: string[]; setFresh: (v: string[]) => void; noun: string }) {
+  const [text, setText] = useState('');
+  const typed = text.trim();
+  const unused = known.filter((k) => !taken.includes(k.id));
+  const shown = unused.filter((k) => !typed || k.name.toLowerCase().includes(typed.toLowerCase()));
+  const dupe = !!typed && (known.some((k) => sameName(k.name, typed)) || fresh.some((f) => sameName(f, typed)));
+  return (
+    <>
+      <Field label={`Search or type a new ${noun}`} value={text} onChangeText={setText} testID="attr-search" />
+      <View testID="attr-pick-list">
+        {shown.map((k) => {
+          const on = ticked.includes(k.id);
+          return <Row key={k.id} title={k.name} value={on ? '✓' : 'In Odoo'} onPress={() => setTicked(on ? ticked.filter((x) => x !== k.id) : [...ticked, k.id])} testID={`attr-known-${k.id}`} />;
+        })}
+        {fresh.map((f) => (
+          <Row key={f} title={f} value="✓ New" onPress={() => setFresh(fresh.filter((x) => x !== f))} testID={`attr-fresh-${f}`} />
+        ))}
+        {!shown.length && !fresh.length && !typed ? <Body muted>Nothing else in Odoo yet. Type a new one.</Body> : null}
+      </View>
+      {typed && !dupe ? (
+        <Row
+          title={`Make “${typed}” new`}
+          onPress={() => {
+            setFresh([...fresh, typed]);
+            setText('');
+          }}
+          testID="attr-make-new"
+        />
+      ) : null}
+      {dupe ? <Body muted>That one is already there. Tick it above.</Body> : null}
+    </>
+  );
+}
+
+/**
+ * Sizes and types of one product, like Odoo's Attributes & Variants tab: each
+ * option (Can Size, Jar type, or any other) is a card of value chips with the
+ * extra price on the chip. Odoo itself makes and archives the sizes when these
+ * change. The default price of a value is set once in Management > Options.
  */
 export function AttributesScreen({ templateId, productName, onBack, onChanged }: { templateId: number; productName: string; onBack: () => void; onChanged: () => void }) {
   const { client, offline } = useOdoo();
   const { save } = useQueue();
   const [lines, setLines] = useState<AttrLine[] | null>(null);
   const [mode, setMode] = useState<Mode>(null);
+  const [sheet, setSheet] = useState<Sheeted>(null);
   const [attrs, setAttrs] = useState<Named[]>([]);
   const [known, setKnown] = useState<Named[]>([]);
+  const [ticked, setTicked] = useState<number[]>([]);
+  const [fresh, setFresh] = useState<string[]>([]);
   const [text, setText] = useState('');
   const [extra, setExtra] = useState('0');
+  const [ownPrice, setOwnPrice] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<Named | null>(null);
-  useInnerBack(mode ? () => setMode(null) : null);
+  useInnerBack(mode ? () => (picked ? setPicked(null) : setMode(null)) : null);
 
   const load = useCallback(async () => {
     if (!client || offline) return;
@@ -42,20 +98,32 @@ export function AttributesScreen({ templateId, productName, onBack, onChanged }:
     load();
   }, [load]);
 
+  const attributeId = sheet?.kind === 'addValue' ? sheet.line.attributeId : mode?.kind === 'addLine' && picked ? picked.id : 0;
   useEffect(() => {
-    if (!client || offline || !mode) return;
-    if (mode.kind === 'addLine') loadAttributes(client).then(setAttrs).catch(() => setAttrs([]));
-    if (mode.kind === 'addValue') loadAttributeValues(client, mode.line.attributeId).then(setKnown).catch(() => setKnown([]));
-    if (mode.kind === 'addLine' && picked) loadAttributeValues(client, picked.id).then(setKnown).catch(() => setKnown([]));
-  }, [client, offline, mode, picked]);
+    if (!client || offline) return;
+    if (mode?.kind === 'addLine' && !picked) loadAttributes(client).then(setAttrs).catch(() => setAttrs([]));
+    if (attributeId) loadAttributeValues(client, attributeId).then(setKnown).catch(() => setKnown([]));
+  }, [client, offline, mode, picked, attributeId]);
 
-  const open = (m: Mode) => {
+  const clear = () => {
     setError('');
     setText('');
-    setPicked(null);
+    setTicked([]);
+    setFresh([]);
     setKnown([]);
-    if (m?.kind === 'value') setExtra(String(m.value.extra));
+    setPicked(null);
+  };
+  const openMode = (m: Mode) => {
+    clear();
     setMode(m);
+  };
+  const openSheet = (s: Sheeted) => {
+    clear();
+    if (s?.kind === 'value') {
+      setExtra(String(s.value.extra));
+      setOwnPrice(hasOwnPrice(s.value));
+    }
+    setSheet(s);
   };
 
   const run = async (change: Parameters<typeof save>[0]) => {
@@ -67,6 +135,7 @@ export function AttributesScreen({ templateId, productName, onBack, onChanged }:
       await load();
       onChanged();
       setMode(null);
+      setSheet(null);
       return r;
     } catch (e) {
       setError(`Odoo said no: ${why(e)}`);
@@ -76,82 +145,49 @@ export function AttributesScreen({ templateId, productName, onBack, onChanged }:
     }
   };
 
-  if (mode?.kind === 'value') {
-    const { line, value } = mode;
-    const n = Number(extra);
-    return (
-      <Screen title={value.name} subtitle={`${line.attribute} of ${productName}`} testID="attr-value">
-        <Card>
-          <Field label="Extra price (added to the product price)" value={extra} onChangeText={setExtra} keyboardType="numeric" testID="attr-extra" />
-          {error ? <ErrorText>{error}</ErrorText> : null}
-          <Button label="Save extra price" busy={busy} disabled={!Number.isFinite(n) || !value.ptavId} onPress={() => run(setExtraPrice(productName, line, value, n))} testID="attr-extra-save" />
-          <Button label={`Take ${value.name} off this product`} kind="danger" disabled={busy || line.values.length < 2} onPress={() => run(removeValue(productName, line, value))} testID="attr-remove-value" />
-          {line.values.length < 2 ? <Body muted>A line needs at least one value. Remove the whole line instead.</Body> : <Body muted>Odoo archives the sizes that use it. Their stock and history stay.</Body>}
-        </Card>
-        <Button label="Back" kind="plain" onPress={() => setMode(null)} />
-      </Screen>
-    );
-  }
+  const chosen = (list: Named[]) => list.filter((k) => ticked.includes(k.id));
 
-  if (mode?.kind === 'addValue') {
-    const { line } = mode;
-    const unused = known.filter((k) => !line.valueIds.includes(k.id));
+  const makeAttribute = async () => {
     const typed = text.trim();
-    const exists = !!typed && (line.values.some((v) => sameName(v.name, typed)) || known.some((k) => sameName(k.name, typed)));
-    return (
-      <Screen title={`Add ${line.attribute}`} subtitle={productName} testID="attr-add-value">
-        {unused.length ? (
-          <Card title="Already in Odoo (tap to add)">
-            {unused.map((k) => (
-              <Row key={k.id} title={k.name} onPress={() => run(addExistingValue(productName, line, k))} testID={`attr-known-${k.id}`} />
-            ))}
-          </Card>
-        ) : null}
-        <Card title="Or a new one">
-          <Field label={`New ${line.attribute.toLowerCase()} name`} value={text} onChangeText={setText} testID="attr-new-name" />
-          {exists ? <Body muted>That one is already in Odoo or on this product. Tap it above instead.</Body> : null}
-          {error ? <ErrorText>{error}</ErrorText> : null}
-          <Button label="Add" busy={busy} disabled={!typed || exists} onPress={() => run(addNewValue(productName, line, typed))} testID="attr-new-save" />
-        </Card>
-        <Button label="Back" kind="plain" onPress={() => setMode(null)} />
-      </Screen>
-    );
-  }
+    if (offline) {
+      setError('Making a new kind of option needs a signal.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await save(newAttribute(typed));
+      if (r.status !== 'saved' || typeof r.result !== 'number') {
+        setError('Making a new kind of option needs a signal.');
+        return;
+      }
+      setPicked({ id: r.result, name: typed });
+      setText('');
+    } catch (e) {
+      setError(`Odoo said no: ${why(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (mode?.kind === 'addLine') {
     const used = new Set((lines ?? []).map((l) => l.attributeId));
     const free = attrs.filter((a) => !used.has(a.id));
     const typed = text.trim();
-    const firstFree = known;
-    const finish = async (first: Named | string) => {
-      if (picked) await run(addLine(templateId, productName, picked, first));
-    };
-    const makeAttribute = async () => {
-      if (offline) {
-        setError('Making a new kind of option needs a signal.');
-        return;
-      }
-      setBusy(true);
-      try {
-        const r = await save(newAttribute(typed));
-        if (r.status !== 'saved' || typeof r.result !== 'number') {
-          setError('Making a new kind of option needs a signal.');
-          return;
-        }
-        setPicked({ id: r.result, name: typed });
-        setText('');
-      } catch (e) {
-        setError(`Odoo said no: ${why(e)}`);
-      } finally {
-        setBusy(false);
-      }
-    };
     if (!picked)
       return (
-        <Screen title="Add an option" subtitle={`Like Jar size or Jar type, on ${productName}`} testID="attr-add-line">
-          <Card title="Pick one">
+        <Screen title="Add an option" subtitle={`Like Can Size or Jar type, on ${productName}`} testID="attr-add-line">
+          <Card title="1. Pick the kind">
             {free.map((a) => (
-              <Row key={a.id} title={a.name} onPress={() => setPicked(a)} testID={`attr-pick-${a.id}`} />
+              <Row
+                key={a.id}
+                title={a.name}
+                onPress={() => {
+                  setTicked([]);
+                  setFresh([]);
+                  setPicked(a);
+                }}
+                testID={`attr-pick-${a.id}`}
+              />
             ))}
             {!free.length ? <Body muted>Every kind of option is already on this product.</Body> : null}
           </Card>
@@ -163,20 +199,16 @@ export function AttributesScreen({ templateId, productName, onBack, onChanged }:
           <Button label="Back" kind="plain" onPress={() => setMode(null)} />
         </Screen>
       );
+    const count = ticked.length + fresh.length;
+    const sizes = sizeCount(lines ?? [], count || 1);
     return (
-      <Screen title={picked.name} subtitle="Pick the first value. Add more after." testID="attr-first-value">
-        {firstFree.length ? (
-          <Card title="Already in Odoo (tap to use)">
-            {firstFree.map((k) => (
-              <Row key={k.id} title={k.name} onPress={() => finish(k)} testID={`attr-known-${k.id}`} />
-            ))}
-          </Card>
-        ) : null}
-        <Card title="Or a new one">
-          <Field label="Value, like 8 oz" value={text} onChangeText={setText} testID="attr-first-name" />
-          {error ? <ErrorText>{error}</ErrorText> : null}
-          <Button label="Add option" busy={busy} disabled={!typed} onPress={() => finish(typed)} testID="attr-first-save" />
+      <Screen title={picked.name} subtitle="2. Tick the values to use" testID="attr-first-value">
+        <Card>
+          <ValuePicker known={known} taken={[]} ticked={ticked} setTicked={setTicked} fresh={fresh} setFresh={setFresh} noun="value" />
         </Card>
+        {count ? <Body muted>Odoo will make {sizes} size{sizes === 1 ? '' : 's'}. Sizes you have now stay.</Body> : null}
+        {error ? <ErrorText>{error}</ErrorText> : null}
+        <Button label={`Add option with ${count} value${count === 1 ? '' : 's'}`} busy={busy} disabled={!count} onPress={() => run(addLineWith(templateId, productName, picked, chosen(known), fresh))} testID="attr-first-save" />
         <Button label="Back" kind="plain" onPress={() => setPicked(null)} />
       </Screen>
     );
@@ -196,25 +228,64 @@ export function AttributesScreen({ templateId, productName, onBack, onChanged }:
     );
   }
 
+  const valueSheet = sheet?.kind === 'value' ? sheet : null;
+  const addSheet = sheet?.kind === 'addValue' ? sheet : null;
+  const n = Number(extra);
+  const count = ticked.length + fresh.length;
+
   return (
     <Screen title="Sizes and types" subtitle={productName} testID="attributes-screen">
-      <Body muted>Odoo makes one size for each mix of these. Add a value to add sizes, take one off to retire them.</Body>
+      <Body muted>Odoo makes one size for each mix of these. Tap a value to set its price. Tap + Add to add more.</Body>
       {offline ? <Body muted>No signal. Changes are kept on the phone and sent later.</Body> : null}
       {note ? <Body>{note}</Body> : null}
-      {error ? <ErrorText>{error}</ErrorText> : null}
+      {error && !sheet ? <ErrorText>{error}</ErrorText> : null}
       {lines?.map((l) => (
         <Card key={l.id} title={l.attribute} testID={`attr-line-${l.id}`}>
-          {l.values.map((v) => (
-            <Row key={v.valueId} title={v.name} value={v.extra ? money(v.extra) : undefined} onPress={() => open({ kind: 'value', line: l, value: v })} testID={`attr-value-${v.valueId}`} />
-          ))}
-          <Row title={`Add ${l.attribute.toLowerCase()}`} onPress={() => open({ kind: 'addValue', line: l })} testID={`attr-add-${l.id}`} />
-          <Row title={`Remove ${l.attribute}`} onPress={() => open({ kind: 'removeLine', line: l })} testID={`attr-del-${l.id}`} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {l.values.map((v) => (
+              <ValueChip key={v.valueId} label={`${v.name}${v.extra ? ` ${money(v.extra)}` : ''}${hasOwnPrice(v) ? ' ✎' : ''}`} own={hasOwnPrice(v)} onPress={() => openSheet({ kind: 'value', line: l, value: v })} testID={`attr-value-${v.valueId}`} />
+            ))}
+            <ValueChip label="+ Add" onPress={() => openSheet({ kind: 'addValue', line: l })} testID={`attr-add-${l.id}`} />
+          </View>
+          <Row title={`Remove ${l.attribute} from this product`} onPress={() => openMode({ kind: 'removeLine', line: l })} testID={`attr-del-${l.id}`} />
         </Card>
       ))}
-      {lines && !lines.length ? <Body muted>This product has one size. Add an option like Jar size to make more.</Body> : null}
+      {lines && !lines.length ? <Body muted>This product has one size. Add an option like Can Size to make more.</Body> : null}
       {!lines && !error ? <Body muted>Reading from Odoo…</Body> : null}
-      <Button label="Add an option" onPress={() => open({ kind: 'addLine' })} testID="attr-add-line-btn" />
+      {lines ? <Body muted>{sizeCount(lines)} size{sizeCount(lines) === 1 ? '' : 's'} made from these.</Body> : null}
+      <Button label="Add an option" onPress={() => openMode({ kind: 'addLine' })} testID="attr-add-line-btn" />
       <Button label="Back" kind="plain" onPress={onBack} />
+
+      {valueSheet ? (
+        <Sheet title={`${valueSheet.value.name} · ${valueSheet.line.attribute}`} onClose={() => setSheet(null)} testID="attr-value">
+          <Body muted>Extra price, added to the product price.</Body>
+          <Segments
+            testID="attr-price-mode"
+            options={[
+              { id: 'default', label: `Default (${money(valueSheet.value.defaultExtra)})` },
+              { id: 'own', label: 'This product only' },
+            ]}
+            value={ownPrice ? 'own' : 'default'}
+            onChange={(v) => {
+              setOwnPrice(v === 'own');
+              if (v === 'default') setExtra(String(valueSheet.value.defaultExtra));
+            }}
+          />
+          {ownPrice ? <Field label="Extra price for this product" value={extra} onChangeText={setExtra} keyboardType="numeric" testID="attr-extra" /> : <Body muted>Uses the default price from Management, Options.</Body>}
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <Button label="Save price" busy={busy} disabled={!Number.isFinite(n) || !valueSheet.value.ptavId} onPress={() => run(setExtraPrice(productName, valueSheet.line, valueSheet.value, ownPrice ? n : valueSheet.value.defaultExtra))} testID="attr-extra-save" />
+          <Button label={`Take ${valueSheet.value.name} off this product`} kind="danger" disabled={busy || valueSheet.line.values.length < 2} onPress={() => run(removeValue(productName, valueSheet.line, valueSheet.value))} testID="attr-remove-value" />
+          {valueSheet.line.values.length < 2 ? <Body muted>An option needs at least one value. Remove the whole option instead.</Body> : <Body muted>Odoo archives the sizes that use it. Their stock and history stay.</Body>}
+        </Sheet>
+      ) : null}
+
+      {addSheet ? (
+        <Sheet title={`Add to ${addSheet.line.attribute}`} onClose={() => setSheet(null)} testID="attr-add-value">
+          <ValuePicker known={known} taken={addSheet.line.valueIds} ticked={ticked} setTicked={setTicked} fresh={fresh} setFresh={setFresh} noun={addSheet.line.attribute.toLowerCase()} />
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <Button label={`Add ${count} value${count === 1 ? '' : 's'}`} busy={busy} disabled={!count} onPress={() => run(addValues(productName, addSheet.line, chosen(known), fresh))} testID="attr-new-save" />
+        </Sheet>
+      ) : null}
     </Screen>
   );
 }

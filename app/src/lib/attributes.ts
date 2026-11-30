@@ -20,6 +20,8 @@ export interface AttrValue {
   valueId: number;
   name: string;
   extra: number;
+  /** Odoo's Default Extra on the value. A product uses it unless it has its own price. */
+  defaultExtra: number;
 }
 
 export interface AttrLine {
@@ -38,6 +40,9 @@ export async function loadAttributeLines(c: Client, templateId: number): Promise
   const ptavIds = lines.flatMap((l) => (l.product_template_value_ids as number[]) ?? []);
   const ptavs = ptavIds.length ? ((await c.call('product.template.attribute.value', 'read', [ptavIds], { fields: ['product_attribute_value_id', 'price_extra', 'name'] })) as Record<string, unknown>[]) : [];
   const byValue = new Map(ptavs.map((p) => [idOf(p.product_attribute_value_id), p]));
+  const allValueIds = lines.flatMap((l) => (l.value_ids as number[]) ?? []);
+  const defs = allValueIds.length ? ((await c.call('product.attribute.value', 'read', [allValueIds], { fields: ['default_extra_price'] })) as Record<string, unknown>[]) : [];
+  const defaults = new Map(defs.map((d) => [d.id as number, num(d.default_extra_price)]));
   return lines.map((l) => {
     const valueIds = ((l.value_ids as number[]) ?? []).slice();
     return {
@@ -47,7 +52,7 @@ export async function loadAttributeLines(c: Client, templateId: number): Promise
       valueIds,
       values: valueIds.map((vid) => {
         const p = byValue.get(vid);
-        return { ptavId: p ? (p.id as number) : 0, valueId: vid, name: p ? String(p.name ?? '') : '', extra: p ? num(p.price_extra) : 0 };
+        return { ptavId: p ? (p.id as number) : 0, valueId: vid, name: p ? String(p.name ?? '') : '', extra: p ? num(p.price_extra) : 0, defaultExtra: defaults.get(vid) ?? 0 };
       }),
     };
   });
@@ -123,4 +128,135 @@ export const newAttribute = (name: string): NewChange => ({
   method: 'create',
   args: [{ name: name.trim() }],
   already: { model: 'product.attribute', domain: [['name', '=', name.trim()]] },
+});
+
+/** Several values at once: ones Odoo already has, and new names, in one write. */
+export const addValues = (product: string, line: AttrLine, existing: Named[], newNames: string[]): NewChange => ({
+  label: `${product}: add ${line.attribute} ${[...existing.map((e) => e.name), ...newNames.map((n) => n.trim())].join(', ')}`,
+  model: 'product.template.attribute.line',
+  method: 'write',
+  args: [[line.id], { value_ids: [...existing.map((e) => [4, e.id]), ...newNames.map((n) => [0, 0, { name: n.trim(), attribute_id: line.attributeId }])] }],
+});
+
+/** A new attribute line with several first values. */
+export const addLineWith = (templateId: number, product: string, attribute: Named, existing: Named[], newNames: string[]): NewChange => ({
+  label: `${product}: add ${attribute.name}`,
+  model: 'product.template.attribute.line',
+  method: 'create',
+  args: [{ product_tmpl_id: templateId, attribute_id: attribute.id, value_ids: [...existing.map((e) => [4, e.id]), ...newNames.map((n) => [0, 0, { name: n.trim(), attribute_id: attribute.id }])] }],
+  already: { model: 'product.template.attribute.line', domain: [['product_tmpl_id', '=', templateId], ['attribute_id', '=', attribute.id]] },
+});
+
+/** How many sizes Odoo makes: one per mix of a value from each line. */
+export const sizeCount = (lines: { values: unknown[] }[], extraLine?: number) => lines.reduce((n, l) => n * Math.max(1, l.values.length), 1) * (extraLine ?? 1);
+
+/** Whether a value's price is its own for this product (not the default). */
+export const hasOwnPrice = (v: AttrValue) => Math.abs(v.extra - v.defaultExtra) > 0.0001;
+
+// ---- Management: the attributes themselves (Odoo's Attribute form) ----
+
+export type DisplayType = 'radio' | 'pills' | 'select' | 'color' | 'multi' | 'image';
+export const DISPLAY_TYPES: { id: DisplayType; label: string }[] = [
+  { id: 'radio', label: 'Radio' },
+  { id: 'pills', label: 'Pills' },
+  { id: 'select', label: 'Select' },
+  { id: 'color', label: 'Color' },
+  { id: 'multi', label: 'Multi' },
+  { id: 'image', label: 'Image' },
+];
+export type CreateVariant = 'always' | 'dynamic' | 'no_variant';
+export const CREATE_VARIANTS: { id: CreateVariant; label: string }[] = [
+  { id: 'always', label: 'Instantly' },
+  { id: 'dynamic', label: 'Dynamically' },
+  { id: 'no_variant', label: 'Never' },
+];
+
+export interface AttrDef {
+  id: number;
+  name: string;
+  displayType: DisplayType;
+  createVariant: CreateVariant;
+  /** eCommerce filter: 'visible' or 'hidden'. Null when the shop app is not installed. */
+  visibility: 'visible' | 'hidden' | null;
+  /** How many products use it. */
+  used: number;
+}
+
+export interface AttrDefValue {
+  id: number;
+  name: string;
+  isCustom: boolean;
+  defaultExtra: number;
+  sequence: number;
+}
+
+const toDef = (r: Record<string, unknown>, used: number): AttrDef => ({
+  id: r.id as number,
+  name: String(r.name ?? ''),
+  displayType: ((r.display_type as DisplayType) || 'radio'),
+  createVariant: ((r.create_variant as CreateVariant) || 'always'),
+  visibility: r.visibility === 'hidden' ? 'hidden' : r.visibility === 'visible' ? 'visible' : null,
+  used,
+});
+
+export async function loadAttributeDefs(c: Client): Promise<AttrDef[]> {
+  const base = ['name', 'display_type', 'create_variant'];
+  let rows: Record<string, unknown>[];
+  try {
+    rows = (await c.call('product.attribute', 'search_read', [[]], { fields: [...base, 'visibility'], order: 'sequence asc, name asc', limit: 200 })) as Record<string, unknown>[];
+  } catch {
+    rows = (await c.call('product.attribute', 'search_read', [[]], { fields: base, order: 'sequence asc, name asc', limit: 200 })) as Record<string, unknown>[];
+  }
+  const out: AttrDef[] = [];
+  for (const r of rows) {
+    const used = Number(await c.call('product.template.attribute.line', 'search_count', [[['attribute_id', '=', r.id]]], {})) || 0;
+    out.push(toDef(r, used));
+  }
+  return out;
+}
+
+export async function loadAttributeDefValues(c: Client, attributeId: number): Promise<AttrDefValue[]> {
+  const rows = (await c.call('product.attribute.value', 'search_read', [[['attribute_id', '=', attributeId]]], { fields: ['name', 'is_custom', 'default_extra_price', 'sequence'], order: 'sequence asc, name asc', limit: 300 })) as Record<string, unknown>[];
+  return rows.map((r) => ({ id: r.id as number, name: String(r.name), isCustom: !!r.is_custom, defaultExtra: num(r.default_extra_price), sequence: num(r.sequence) }));
+}
+
+export const saveAttributeDef = (id: number, name: string, vals: Record<string, unknown>): NewChange => ({
+  label: `Option ${name}: save`,
+  model: 'product.attribute',
+  method: 'write',
+  args: [[id], vals],
+});
+
+export const saveValueDef = (v: AttrDefValue, attribute: string, vals: Partial<{ name: string; is_custom: boolean; default_extra_price: number; sequence: number }>): NewChange => ({
+  label: `${attribute} ${v.name}: save`,
+  model: 'product.attribute.value',
+  method: 'write',
+  args: [[v.id], vals],
+});
+
+export const newValueDef = (attributeId: number, attribute: string, name: string, sequence: number): NewChange => ({
+  label: `${attribute}: new value ${name.trim()}`,
+  model: 'product.attribute.value',
+  method: 'create',
+  args: [{ name: name.trim(), attribute_id: attributeId, sequence }],
+  already: { model: 'product.attribute.value', domain: [['attribute_id', '=', attributeId], ['name', '=', name.trim()]] },
+});
+
+/**
+ * Which products use a value, and which of them follow its default price (their
+ * price equals the old default) or keep their own. Odoo only copies the default
+ * when a product gets the value, so following products are updated on purpose.
+ */
+export async function defaultPriceReach(c: Client, valueId: number, oldDefault: number): Promise<{ products: number; followIds: number[]; ownNames: string[] }> {
+  const rows = (await c.call('product.template.attribute.value', 'search_read', [[['product_attribute_value_id', '=', valueId]]], { fields: ['price_extra', 'product_tmpl_id'], limit: 500 })) as Record<string, unknown>[];
+  const same = (r: Record<string, unknown>) => Math.abs(num(r.price_extra) - oldDefault) <= 0.0001;
+  return { products: rows.length, followIds: rows.filter(same).map((r) => r.id as number), ownNames: rows.filter((r) => !same(r)).map((r) => nameOf(r.product_tmpl_id)).filter(Boolean) };
+}
+
+/** Moves the products that follow the default to the new default (only when the owner taps for it). */
+export const followNewDefault = (attribute: string, valueName: string, ptavIds: number[], price: number): NewChange => ({
+  label: `${attribute} ${valueName}: update ${ptavIds.length} product price${ptavIds.length === 1 ? '' : 's'} to ${price}`,
+  model: 'product.template.attribute.value',
+  method: 'write',
+  args: [ptavIds, { price_extra: price }],
 });
