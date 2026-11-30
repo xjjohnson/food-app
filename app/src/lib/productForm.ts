@@ -24,6 +24,8 @@ export const PRODUCT_SECTIONS: Section[] = [
       { name: 'taxes_id', label: 'Sales taxes', kind: 'many', relation: 'account.tax', domain: [['type_tax_use', '=', 'sale']], hint: 'Picked from Odoo’s list. The app never works out tax.' },
       { name: 'standard_price', label: 'Cost', kind: 'num' },
       { name: 'categ_id', label: 'Product category', kind: 'one', relation: 'product.category' },
+      { name: 'uom_id', label: 'Unit of measure', kind: 'one', relation: 'uom.uom', hint: 'Pick from Odoo’s Units list. Odoo won’t let you switch to a different kind of unit (like oz to each) once this product has stock moves.' },
+      { name: 'uom_po_id', label: 'Purchase unit', kind: 'one', relation: 'uom.uom', hint: 'The unit you buy it in. Must be the same kind as the unit of measure.' },
       { name: 'default_code', label: 'Internal reference', kind: 'text' },
       { name: 'barcode', label: 'Barcode', kind: 'text' },
       { name: 'active', label: 'In use', kind: 'bool', hint: 'Switch off to archive. Nothing is deleted. Bring it back from the Archived tab.' },
