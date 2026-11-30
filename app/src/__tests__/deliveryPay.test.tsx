@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { setDbKind } from '../lib/dbSwitch';
-import { payMethods, salePayChange } from '../lib/deliveryPay';
+import { loadPayJournals, onlyChosen, parsePayIds, PAY_SETTING, payMethods, salePayChange } from '../lib/deliveryPay';
 import { ODOO_STORAGE_KEY, OdooClient } from '../lib/odoo';
 import { saveOrQueue } from '../lib/queue';
 import { deviceSecrets } from '../lib/secrets';
@@ -71,5 +71,20 @@ describe('pay on delivery', () => {
     expect(screen.queryByTestId(`board-paid-${p}`)).toBeNull();
     expect(odoo.tables['account.move']![0]!.payment_state).toBe('paid');
     expect((odoo.tables['account.payment']![0]!.journal_id as [number, string])[0]).toBe(cash);
+  });
+});
+
+describe('payment accounts the owner picks', () => {
+  test('only the chosen accounts show; no choice shows all', async () => {
+    const all = [{ id: 1, name: 'Cash Bakery' }, { id: 2, name: 'Cash Bakery' }, { id: 3, name: 'Bank' }];
+    expect(onlyChosen(all, parsePayIds('1,3')).map((j) => j.id)).toEqual([1, 3]);
+    expect(onlyChosen(all, parsePayIds('')).map((j) => j.id)).toEqual([1, 2, 3]);
+    expect(onlyChosen(all, [99]).map((j) => j.id)).toEqual([1, 2, 3]);
+    const { odoo } = bakery();
+    const a = odoo.create('account.journal', { name: 'Cash', type: 'cash' });
+    odoo.create('account.journal', { name: 'Bank', type: 'bank' });
+    odoo.create('ir.config_parameter', { key: `food_app.${PAY_SETTING}`, value: String(a) });
+    const c = await OdooClient.signIn(odoo.fetch, { url: URL, db: 'food-test', login: 'baker@example.com' }, 'key');
+    expect((await loadPayJournals(c)).map((j) => j.name)).toEqual(['Cash']);
   });
 });

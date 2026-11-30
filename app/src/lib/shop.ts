@@ -24,17 +24,24 @@ export interface ShopRow {
   category: string;
 }
 
-/** Sellable products with their shop switches. */
-export async function loadShop(c: Client): Promise<ShopRow[]> {
+export type Channel = 'website' | 'pos' | 'sales';
+
+/** The Odoo switch behind each channel page. */
+export const CHANNEL_FIELD = { website: 'is_published', pos: 'available_in_pos', sales: 'sale_ok' } as const;
+
+/** Products with their switch for one channel. Sales lists every finished product, so ones switched off do not vanish. */
+export async function loadShop(c: Client, channel: Channel = 'website'): Promise<ShopRow[]> {
   const fields = (await c.call('product.template', 'fields_get', [], { attributes: ['string'] })) as Record<string, unknown>;
-  if (!('is_published' in fields)) throw new Error('This Odoo has no Website app, so there is no shop to switch.');
-  const rows = (await c.call('product.template', 'search_read', [[['sale_ok', '=', true]]], { fields: ['name', 'list_price', 'is_published', 'categ_id', ...('allow_out_of_stock_order' in fields ? ['allow_out_of_stock_order'] : [])], order: 'name asc, id asc', limit: 200 })) as Record<string, unknown>[];
-  return rows.map((r) => ({ id: r.id as number, name: String(r.name), price: Number(r.list_price ?? 0), onShop: !!r.is_published, sellWhenOut: !!r.allow_out_of_stock_order, category: Array.isArray(r.categ_id) ? String(r.categ_id[1] ?? '') : '' }));
+  const f = CHANNEL_FIELD[channel];
+  if (!(f in fields)) throw new Error(channel === 'pos' ? 'This Odoo has no Point of Sale app, so there is nothing to switch.' : 'This Odoo has no Website app, so there is no shop to switch.');
+  const domain = channel === 'sales' ? [['active', '=', true], '|', ['sale_ok', '=', true], ['purchase_ok', '=', false]] : [['sale_ok', '=', true]];
+  const rows = (await c.call('product.template', 'search_read', [domain], { fields: ['name', 'list_price', f, 'categ_id', ...('allow_out_of_stock_order' in fields ? ['allow_out_of_stock_order'] : [])], order: 'name asc, id asc', limit: 200 })) as Record<string, unknown>[];
+  return rows.map((r) => ({ id: r.id as number, name: String(r.name), price: Number(r.list_price ?? 0), onShop: !!r[f], sellWhenOut: !!r.allow_out_of_stock_order, category: Array.isArray(r.categ_id) ? String(r.categ_id[1] ?? '') : '' }));
 }
 
 /** One of a product's own shop switches. Always a person's tap. */
-export function shopSwitch(id: number, name: string, field: 'is_published' | 'allow_out_of_stock_order', value: boolean): NewChange {
-  const words = field === 'is_published' ? (value ? 'On the shop' : 'Off the shop') : value ? 'Sell when out of stock' : 'Sold out when empty';
+export function shopSwitch(id: number, name: string, field: 'is_published' | 'available_in_pos' | 'sale_ok' | 'allow_out_of_stock_order', value: boolean): NewChange {
+  const words = field === 'is_published' ? (value ? 'On the shop' : 'Off the shop') : field === 'available_in_pos' ? (value ? 'On the register' : 'Off the register') : field === 'sale_ok' ? (value ? 'Can be sold' : 'Not for sale') : value ? 'Sell when out of stock' : 'Sold out when empty';
   return { label: `${name}: ${words}`, model: 'product.template', method: 'write', args: [[id], { [field]: value }] };
 }
 

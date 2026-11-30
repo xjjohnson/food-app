@@ -6,6 +6,7 @@ import { useQueue } from '../lib/useQueue';
 import { Image, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, SwitchRow } from '../components/ui';
 import { useInnerBack } from '../lib/innerBack';
+import { PayAccountsPage } from './PayAccountsPage';
 import { ProductsScreen } from './ProductsScreen';
 import { UnitsScreen } from './UnitsScreen';
 import { OptionsScreen } from './OptionsScreen';
@@ -16,7 +17,7 @@ import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 
-type Page = 'products' | 'options' | 'units' | 'website' | 'people' | 'brand' | 'setup' | 'odoo';
+type Page = 'products' | 'options' | 'units' | 'website' | 'pos' | 'sales' | 'people' | 'brand' | 'setup' | 'odoo' | 'payaccts';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -175,7 +176,10 @@ export function ManagementScreen() {
 
   if (page === 'products') return <ProductsScreen onBack={() => setPage(null)} />;
   if (page === 'units') return <UnitsScreen onBack={() => setPage(null)} />;
+  if (page === 'pos') return <WebsiteScreen channel="pos" onBack={() => setPage(null)} />;
+  if (page === 'sales') return <WebsiteScreen channel="sales" onBack={() => setPage(null)} />;
   if (page === 'website') return <WebsiteScreen onBack={() => setPage(null)} />;
+  if (page === 'payaccts') return <PayAccountsPage onBack={() => setPage(null)} />;
   if (page === 'options') return <OptionsScreen onBack={() => setPage(null)} />;
 
   const back = <Button label="Back" kind="plain" onPress={() => setPage(null)} testID="mgmt-back" />;
@@ -254,8 +258,11 @@ export function ManagementScreen() {
       <Row title="Brand" detail="Name, logo and colors from Odoo" onPress={() => setPage('brand')} testID="open-brand" />
       <SectionLabel>Selling</SectionLabel>
       <Row title="Website" detail="Switch products on or off the online shop" onPress={() => setPage('website')} testID="open-website" />
+      <Row title="Point of Sale" detail="Switch products on or off the register" onPress={() => setPage('pos')} testID="open-pos" />
+      <Row title="Sales" detail="Switch products on or off for sale" onPress={() => setPage('sales')} testID="open-sales" />
       <Row title="Prices" detail="Customer groups and price lists" onPress={() => router.push('/prices')} testID="open-prices" />
       <Row title="Events and booths" detail="Dates, place, bring-list and results" onPress={() => router.push('/events')} testID="open-events" />
+      <Row title="Payment accounts" detail="Which cash and bank accounts show when a customer pays" onPress={() => setPage('payaccts')} testID="open-payaccts" />
       <Row title="Mileage" detail="Odometer readings with Odoo’s free Fleet app" onPress={() => router.push('/mileage')} testID="open-mileage" />
       <SectionLabel>Odoo</SectionLabel>
       <Row title="Odoo setup" detail="Market stock and saved settings" onPress={() => setPage('setup')} testID="open-setup" />

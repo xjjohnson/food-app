@@ -4,7 +4,9 @@
  * and so on) or Not paid yet. The amounts and tax are Odoo's; the app only
  * picks the account and says it was paid.
  */
-import type { Journal } from './ingredients';
+import { loadSettings } from './appSettings';
+import { loadJournals, type Journal } from './ingredients';
+import type { OdooClient } from './odoo';
 import type { NewChange } from './queue';
 
 export interface PayMethod {
@@ -27,4 +29,27 @@ export function salePayChange(orderId: number, name: string, journalId: number |
     args: [],
     step: { kind: 'salepay', orderId, date, journalId },
   };
+}
+
+/** The owner's choice of payment accounts for customer payments, as ids in one Odoo system setting. */
+export const PAY_SETTING = 'pay_journals';
+
+export const parsePayIds = (value: string | undefined): number[] =>
+  (value ?? '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0);
+
+/** Only the chosen accounts. No choice saved (or none of them left in Odoo) means every account, as before. */
+export function onlyChosen(all: Journal[], ids: number[]): Journal[] {
+  const kept = all.filter((j) => ids.includes(j.id));
+  return kept.length ? kept : all;
+}
+
+/** The accounts to offer when a customer pays: the owner's choice from Management, else all of Odoo's cash and bank accounts. */
+export async function loadPayJournals(c: Pick<OdooClient, 'call'>): Promise<Journal[]> {
+  const all = await loadJournals(c);
+  if (!all.length) return all;
+  try {
+    return onlyChosen(all, parsePayIds((await loadSettings(c))[PAY_SETTING]));
+  } catch {
+    return all;
+  }
 }
