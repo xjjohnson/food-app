@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { addLineWith, addValues, defaultPriceReach, followNewDefault, hasOwnPrice, loadAttributeDefValues, loadAttributeDefs, loadCategories, loadCategoryField, loadAttributeLines, sizeCount } from '../lib/attributes';
+import { addLineWith, addValues, defaultPriceReach, followNewDefault, hasOwnPrice, loadAttributeDefValues, newAttribute, loadAttributeDefs, loadCategories, loadCategoryField, loadAttributeLines, sizeCount } from '../lib/attributes';
 import { setDbKind } from '../lib/dbSwitch';
 import { ODOO_STORAGE_KEY, OdooClient } from '../lib/odoo';
 import { deviceSecrets } from '../lib/secrets';
@@ -157,5 +157,9 @@ describe('options (attributes)', () => {
     await fireEvent.press(screen.getByTestId('opt-save'));
     await settle();
     await waitFor(() => expect(odoo.tables['product.attribute']!.find((a) => a.id === 1)!.category_id).toBe(3));
+  });
+
+  test('a new option is always made with variants created Instantly', () => {
+    expect(newAttribute(' Lid color ').args).toEqual([{ name: 'Lid color', create_variant: 'always' }]);
   });
 });

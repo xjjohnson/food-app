@@ -121,12 +121,12 @@ export const removeLine = (product: string, line: AttrLine): NewChange => ({
   args: [[line.id]],
 });
 
-/** A brand new attribute, like "Lid color". Needs a signal, because the line that uses it needs its id. */
+/** A brand new attribute, like "Lid color". Always made with variants created Instantly (Odoo's own choice, set on purpose so it can't be Dynamically or Never). Needs a signal, because the line that uses it needs its id. */
 export const newAttribute = (name: string): NewChange => ({
   label: `New attribute: ${name.trim()}`,
   model: 'product.attribute',
   method: 'create',
-  args: [{ name: name.trim() }],
+  args: [{ name: name.trim(), create_variant: 'always' }],
   already: { model: 'product.attribute', domain: [['name', '=', name.trim()]] },
 });
 
