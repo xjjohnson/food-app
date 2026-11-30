@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.132',
+    changes: ['Developer, Clean up test data (owner only): delete test sales, Point of Sale, purchases, invoices and payments, and batches and stock in Odoo, one area at a time or all. Needs the new Odoo addon food_test_reset (folder odoo-addon/food_test_reset). Products, units, attributes, recipes, contacts and settings are kept. Counts show first; you turn on cleanup mode by typing the database name, then confirm.'],
+    test: ['Back up Odoo, then try this on a COPY of the database first. Install the addon (Apps, Update Apps List, Install). Developer, Clean up test data, Check Odoo: counts show. Type the database name, Turn on cleanup mode, pick one small area (for example Purchases), Delete. Check in Odoo that only that area is gone. Then run the rest.'],
+  },
+  {
     release: '0.1.131',
     changes: ['Product and ingredient edit, Main tab: new Unit of measure and Purchase unit pickers, from Odoo’s Units list. Odoo won’t switch to a different kind of unit once there is stock.'],
     test: ['Open an ingredient, Edit, Main tab. Change Unit of measure to another weight unit (for example oz to lb), Save, and check it in Odoo. Try a different kind of unit on one with stock: Odoo may refuse, and the app should say so.'],
