@@ -91,7 +91,7 @@ describe('clean up test data: Developer screen', () => {
     await enqueue(AsyncStorage, DB, 1, { label: 'Old count', model: 'stock.quant', method: 'write', args: [] });
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await open(odoo, 'justin@example.com');
-    await await fireEvent.press(await screen.findByTestId('cleanup-check'));
+    await fireEvent.press(await screen.findByTestId('cleanup-check'));
     expect((await screen.findByTestId('cleanup-arm')).props.accessibilityState?.disabled).toBe(true);
     await fireEvent.changeText(screen.getByTestId('cleanup-typed'), 'food-test');
     await settle();
@@ -116,8 +116,8 @@ describe('clean up test data: Developer screen', () => {
     const { odoo } = bakery();
     odoo.cleanupAddon = false;
     await open(odoo, 'justin@example.com');
-    await await fireEvent.press(await screen.findByTestId('cleanup-check'));
+    await fireEvent.press(await screen.findByTestId('cleanup-check'));
     expect(await screen.findByTestId('cleanup-recheck')).toBeTruthy();
-    expect(screen.getByText(/not installed/)).toBeTruthy();
+    expect(screen.getByText('The cleanup addon is not installed on this Odoo.')).toBeTruthy();
   });
 });

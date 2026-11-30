@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.135',
+    changes: ['Clean up test data (Developer, owner only) stays, but the Odoo addon it uses is no longer in the app’s code: it is kept on the test server only. Without the addon, the box says it is not installed.'],
+    test: ['On the test server (addon installed): Developer, Clean up test data, Check Odoo: counts show. On an Odoo without the addon: it says the addon is not installed.'],
+  },
+  {
     release: '0.1.134',
     changes: ['Developer, Clean up test data (owner only): delete test sales, Point of Sale, purchases, invoices and payments, and batches and stock in Odoo, one area at a time or all. Needs the new Odoo addon food_test_reset (folder odoo-addon/food_test_reset). Products, units, attributes, recipes, contacts and settings are kept. Counts show first; you turn on cleanup mode by typing the database name, then confirm.'],
     test: ['Back up Odoo, then try this on a COPY of the database first. Install the addon (Apps, Update Apps List, Install). Developer, Clean up test data, Check Odoo: counts show. Type the database name, Turn on cleanup mode, pick one small area (for example Purchases), Delete. Check in Odoo that only that area is gone. Then run the rest.'],
