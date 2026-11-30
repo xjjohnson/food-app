@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.132',
+    changes: ['Management, Selling: new Point of Sale and Sales pages, the same as Website. Point of Sale switches products on or off the register. Sales switches whether a product can be sold at all, and lists every finished product so ones switched off stay visible. Each tap saves to Odoo.'],
+    test: ['Management, Point of Sale: flip a product off, check it is gone from the register in Odoo, flip it back. Management, Sales: flip a product to Off, check it stays in the list and Odoo shows Can be Sold unticked. Search and the filter should work on both.'],
+  },
+  {
     release: '0.1.131',
     changes: ['Product and ingredient edit, Main tab: new Unit of measure and Purchase unit pickers, from Odoo’s Units list. Odoo won’t switch to a different kind of unit once there is stock.'],
     test: ['Open an ingredient, Edit, Main tab. Change Unit of measure to another weight unit (for example oz to lb), Save, and check it in Odoo. Try a different kind of unit on one with stock: Odoo may refuse, and the app should say so.'],

@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments, SwitchRow } from '../components/ui';
 import { categoryLabel } from '../lib/productHub';
-import { loadShop, ShopRow, shopSwitch } from '../lib/shop';
+import { Channel, CHANNEL_FIELD, loadShop, ShopRow, shopSwitch } from '../lib/shop';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Show = 'all' | 'on' | 'off';
-const SHOW: { id: Show; label: string }[] = [
+const COPY = {
+  website: { title: 'Website', sub: 'Which products are on the online shop', on: 'On website', n: 'on', help: 'On means customers can see and buy it on the shop. Prices come from Odoo.' },
+  pos: { title: 'Point of Sale', sub: 'Which products show on the register', on: 'On register', n: 'on', help: 'On means it shows on the Point of Sale register for market and in-person sales. Prices come from Odoo.' },
+  sales: { title: 'Sales', sub: 'Which products can be sold at all', on: 'For sale', n: 'for sale', help: 'Off means Odoo will not let it go on a sales order, the shop or the register. It does not touch orders already made.' },
+} as const;
+const showOptions = (c: Channel): { id: Show; label: string }[] => [
   { id: 'all', label: 'All' },
-  { id: 'on', label: 'On website' },
+  { id: 'on', label: COPY[c].on },
   { id: 'off', label: 'Off' },
 ];
 
@@ -30,7 +35,8 @@ export function groupShop(rows: ShopRow[], text: string, show: Show): { name: st
 }
 
 /** Owner page: switch products on or off the online shop. Each switch is saved to Odoo through the queue. */
-export function WebsiteScreen({ onBack }: { onBack: () => void }) {
+export function WebsiteScreen({ onBack, channel = 'website' }: { onBack: () => void; channel?: Channel }) {
+  const copy = COPY[channel];
   const { client, offline } = useOdoo();
   const { save } = useQueue();
   const [rows, setRows] = useState<ShopRow[] | null>(null);
@@ -42,8 +48,8 @@ export function WebsiteScreen({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     if (!client || offline) return;
-    loadShop(client).then(setRows).catch((e) => setError(`Couldn’t read the products. ${why(e)}`));
-  }, [client, offline]);
+    loadShop(client, channel).then(setRows).catch((e) => setError(`Couldn’t read the products. ${why(e)}`));
+  }, [client, offline, channel]);
 
   const groups = useMemo(() => groupShop(rows ?? [], text, show), [rows, text, show]);
   const searching = text.trim().length > 0;
@@ -53,7 +59,7 @@ export function WebsiteScreen({ onBack }: { onBack: () => void }) {
     setError('');
     setNote('');
     try {
-      const out = await save(shopSwitch(r.id, r.name, 'is_published', v));
+      const out = await save(shopSwitch(r.id, r.name, CHANNEL_FIELD[channel], v));
       setRows((list) => list?.map((x) => (x.id === r.id ? { ...x, onShop: v } : x)) ?? null);
       if (out.status === 'queued') setNote('Saved on the phone. It goes to Odoo when signal is back.');
     } catch (e) {
@@ -62,24 +68,24 @@ export function WebsiteScreen({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <Screen title="Website" subtitle="Which products are on the online shop" testID="website-screen">
+    <Screen title={copy.title} subtitle={copy.sub} testID={channel === 'website' ? 'website-screen' : `${channel}-screen`}>
       {offline && !rows ? <Body muted>No signal. The list needs Odoo.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
       <Field label="Search" placeholder="Product name" value={text} onChangeText={setText} testID="website-search" />
-      <Segments options={SHOW} value={show} onChange={setShow} testID="website-filter" />
+      <Segments options={showOptions(channel)} value={show} onChange={setShow} testID="website-filter" />
       {rows && !groups.length ? <Body muted>No products match.</Body> : null}
       {groups.map((g) => {
         const isOpen = searching || show !== 'all' || openCats.includes(g.name);
         const on = g.items.filter((i) => i.onShop).length;
         return (
           <Card key={g.name} testID={`website-cat-${g.name}`}>
-            <Row title={g.name} value={`${on} of ${g.items.length} on  ${isOpen ? '⌃' : '⌄'}`} onPress={() => toggle(g.name)} testID={`website-toggle-${g.name}`} />
+            <Row title={g.name} value={`${on} of ${g.items.length} ${copy.n}  ${isOpen ? '⌃' : '⌄'}`} onPress={() => toggle(g.name)} testID={`website-toggle-${g.name}`} />
             {isOpen ? g.items.map((p) => <SwitchRow key={p.id} title={p.name} detail={`$${p.price.toFixed(2)}`} value={p.onShop} onChange={(v) => flip(p, v)} testID={`website-switch-${p.id}`} />) : null}
           </Card>
         );
       })}
-      <Body muted>On means customers can see and buy it on the shop. Prices come from Odoo.</Body>
+      <Body muted>{copy.help}</Body>
       <Button label="Back" kind="plain" onPress={onBack} testID="website-back" />
     </Screen>
   );
