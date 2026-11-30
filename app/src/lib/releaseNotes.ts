@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.128',
+    changes: ['Copy to sizes: each size now picks the jar that matches it (for example 4 oz, Quilted gets Mason Jar (Quilted, 4 oz)) and shows it on the size card. Tap the Jar row to change it or pick No jar. If the main recipe has no jar line, the copy adds one, one per jar made.'],
+    test: ['Copy main recipe to sizes: each ticked size shows a Jar row with the matching Mason Jar. Change one, tap Create, and open the new recipe: it has that jar, one per jar made.'],
+  },
+  {
     release: '0.1.127',
     changes: ['Product, Recipes tab: the Sizes list no longer shows a row for the plain product name. That is the Main recipe. Only the real sizes are listed, here and on the Copy to sizes page.'],
     test: ['Open a product with sizes, Recipes tab: Sizes lists only the sizes, with no row named after the product.'],

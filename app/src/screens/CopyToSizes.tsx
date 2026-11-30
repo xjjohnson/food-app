@@ -5,11 +5,20 @@ import { searchProducts, type ProductRow } from '../lib/stock';
 import { useInnerBack } from '../lib/innerBack';
 import type { Recipe as RecipeRow } from '../lib/production';
 import type { VariantRow } from '../lib/productForm';
-import { copyRecipe, isJarPart, isPositive, loadRecipe, newRecipeChange, productInfo, productUnit, type Recipe } from '../lib/recipe';
+import { copyRecipe, isJarPart, isPositive, loadRecipe, newKey, newRecipeChange, productInfo, productUnit, type Recipe } from '../lib/recipe';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 
 /** "Pumpkin-Ginger Butter (4 oz, Quilted)" becomes "4 oz, Quilted". */
+/** The size words as a set: "4 oz, Quilted" and "Mason Jar (Quilted, 4 oz)" both give {4 oz, quilted}. */
+const sizeWords = (t: string) => t.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean).sort().join('|');
+
+/** The jar product made for a size: its name ends with the same size words, in any order. */
+export const matchJar = (label: string, jars: ProductRow[]): ProductRow | undefined => jars.find((j) => /\bjar\b/i.test(j.name) && sizeWords(sizeLabel(j.name)) === sizeWords(label));
+
+/** Key for the jar when the main recipe has no jar line to swap: the copy adds one. */
+export const JAR_KEY = '__jar';
+
 export const sizeLabel = (name: string) => name.match(/\(([^()]*)\)\s*$/)?.[1] ?? name;
 
 /** The real sizes: with sizes like "(4 oz, Ball)", a plain-product-name variant is the main recipe's job, not a size. */
@@ -57,7 +66,18 @@ export function CopyToSizes({ main, variants: all, recipes, only, onBack, onDone
         setSrc(r);
         const start: Record<number, Pick> = {};
         for (const v of variants) start[v.id] = { on: only ? v.id === only : !hasOwn(v.id), makes: r?.makes ?? '1', scale: '1', swaps: {} };
+        const jarLine = r?.lines.find((l) => /\bjar\b/i.test(l.name));
         setPicks(start);
+        // Each size picks the jar that matches it (same size and shape); the person can change it.
+        searchProducts(client, 'jar')
+          .then((jars) => {
+            for (const v of variants) {
+              const j = matchJar(sizeLabel(v.name), jars);
+              if (j) start[v.id] = { ...start[v.id]!, swaps: { [jarLine ? jarLine.key : JAR_KEY]: j } };
+            }
+            setPicks({ ...start });
+          })
+          .catch(() => undefined);
       })
       .catch((e) => setError(`Couldn’t read the main recipe from Odoo. ${e instanceof Error ? e.message : String(e)}`));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -78,11 +98,17 @@ export function CopyToSizes({ main, variants: all, recipes, only, onBack, onDone
         const p = picks[v.id]!;
         const parts: Record<string, { productId: number; name: string; unitId: number; unit: string } | null> = {};
         for (const l of src.lines) if (isJarPart(l)) parts[l.key] = null;
+        let added: { productId: number; name: string; unitId: number; unit: string } | null = null;
         for (const [k, prod] of Object.entries(p.swaps)) {
           const u = await productUnit(client, prod.id);
-          parts[k] = { productId: prod.id, name: prod.name, unitId: u.id, unit: u.name };
+          const part = { productId: prod.id, name: prod.name, unitId: u.id, unit: u.name };
+          if (k === JAR_KEY) added = part;
+          else parts[k] = part;
         }
-        await save(newRecipeChange(copyRecipe(src, target, p.makes, Number(p.scale.replace(',', '.')), parts)));
+        const copy = copyRecipe(src, target, p.makes, Number(p.scale.replace(',', '.')), parts);
+        // No jar line on the main recipe: add this size's jar, one per jar made.
+        if (added) copy.lines.push({ key: newKey(), id: null, qty: p.makes, ...added });
+        await save(newRecipeChange(copy));
       }
       onDone();
     } catch (e) {
@@ -95,6 +121,7 @@ export function CopyToSizes({ main, variants: all, recipes, only, onBack, onDone
     return (
       <Screen title="Pick the jar or lid" testID="copy-swap">
         <Field label="Search" value={text} onChangeText={setText} testID="copy-swap-search" />
+        {swapping.key === JAR_KEY && picks[swapping.size]?.swaps[JAR_KEY] ? <Button label="No jar" kind="plain" onPress={() => { const { [JAR_KEY]: _x, ...rest } = picks[swapping.size]!.swaps; set(swapping.size, { swaps: rest }); setSwapping(null); }} testID="copy-swap-none" /> : null}
         {found.map((f) => (
           <Row key={f.id} title={f.name} onPress={() => { set(swapping.size, { swaps: { ...picks[swapping.size]!.swaps, [swapping.key]: f } }); setSwapping(null); setText(''); }} testID={`copy-swap-${f.id}`} />
         ))}
@@ -123,6 +150,9 @@ export function CopyToSizes({ main, variants: all, recipes, only, onBack, onDone
                     </View>
                   </View>
                 ) : null}
+                {p.on && !src.lines.some((l) => /\bjar\b/i.test(l.name)) ? (
+                  <Row title="Jar" detail={p.swaps[JAR_KEY] ? p.swaps[JAR_KEY]!.name : 'None picked. Tap to pick this size’s jar.'} onPress={() => setSwapping({ size: v.id, key: JAR_KEY })} testID={`copy-jar-${v.id}`} />
+                ) : null}
                 {p.on
                   ? src.lines.filter(isJarPart).map((l) => (
                       <Row key={l.key} title={l.name} detail={p.swaps[l.key] ? `Use ${p.swaps[l.key]!.name}` : 'Same part. Tap to pick this size’s jar or lid.'} onPress={() => setSwapping({ size: v.id, key: l.key })} testID={`copy-part-${v.id}-${l.key}`} />
@@ -132,7 +162,7 @@ export function CopyToSizes({ main, variants: all, recipes, only, onBack, onDone
             );
           })
         : offline ? null : <Text>Reading from Odoo…</Text>}
-      <Body muted>Jars and lids are not scaled: one per jar made. Tap one to pick that size’s jar or lid.</Body>
+      <Body muted>Each size picks the jar that matches it. Jars and lids are not scaled: one per jar made. Tap one to change it.</Body>
       <Button label={chosen.length ? `Create ${chosen.length} recipe${chosen.length === 1 ? '' : 's'}` : 'Tick a size'} disabled={!ok || offline} busy={busy} onPress={go} testID="copy-create" />
       <Button label="Back" kind="plain" onPress={onBack} />
     </Screen>
