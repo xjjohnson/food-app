@@ -82,7 +82,7 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   if (packSection === undefined || ((productId || templateId) && tmplId === null)) return <Body muted>Opening the product…</Body>;
   if ((productId || templateId) && tmplId) {
     return (
-        <ProductHub templateId={tmplId} variants={variants} lots={lots} recipes={recipeList} packSection={packSection ?? null} onRecipe={onRecipe} onVariant={setVariant} onManage={() => setManaging(true)} />
+        <ProductHub templateId={tmplId} variants={variants} lots={lots} recipes={recipeList} packSection={packSection ?? null} onRecipe={onRecipe} onVariant={setVariant} onManage={() => setManaging(true)} onChanged={() => setReload((n) => n + 1)} />
     );
   }
   return (

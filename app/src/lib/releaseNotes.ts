@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.123',
+    changes: ['Product, Recipes tab: one Main recipe card and a Sizes list (Uses main recipe, Own recipe, No recipe yet) instead of an Add recipe row per size. New button Copy main recipe to sizes: tick sizes, set how many it makes and the scale, and it creates a recipe per size in Odoo. Everything else is copied as is. Tap a size that uses the main recipe to copy for just that size.'],
+    test: ['Open a product with sizes, Recipes tab: see Main recipe and Sizes.', 'Tap Copy main recipe to sizes, tick two sizes, set Scale to 2 on one, tap Create: each size now shows Own recipe, and the amounts are doubled on the scaled one.', 'On a product with no main recipe, Add main recipe starts one.'],
+  },
+  {
     release: '0.1.122',
     changes: ['Sell, Products to sell: every row now has small tags (For sale or Not for sale, and POS). New tabs: All, For sale, POS, Turned off, Archived. On a product’s Edit tab, Can be sold and Sold in Point of Sale move it in and out, and the new In use switch archives it (nothing is deleted). Bring it back by switching In use on again from the Archived tab.'],
     test: ['Products to sell: rows show For sale or Not for sale, and POS where it applies. Try each tab.', 'Open a product, Edit, switch In use off, save: it leaves the list and shows under Archived (and is archived in Odoo).', 'Open it from Archived, switch In use on, save: it is back.', 'Switch Sold in Point of Sale on for a product: it shows the POS tag and appears under POS.'],

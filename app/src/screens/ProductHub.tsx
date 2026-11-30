@@ -13,6 +13,8 @@ import type { Section } from '../lib/odooForm';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 import { GenericForm } from './GenericForm';
+import { CopyToSizes, sizeLabel } from './CopyToSizes';
+import { useInnerBack } from '../lib/innerBack';
 
 type Tab = 'overview' | 'recipes' | 'stock' | 'batches' | 'edit';
 const TABS: { id: Tab; label: string }[] = [
@@ -39,6 +41,7 @@ export function ProductHub({
   onRecipe,
   onVariant,
   onManage,
+  onChanged,
 }: {
   templateId: number;
   variants: VariantRow[];
@@ -48,6 +51,7 @@ export function ProductHub({
   onRecipe?: (bomId: number) => void;
   onVariant: (id: number) => void;
   onManage?: () => void;
+  onChanged?: () => void;
 }) {
   const { client, offline } = useOdoo();
   const { roles } = useRoles();
@@ -57,6 +61,8 @@ export function ProductHub({
   const [stock, setStock] = useState<StockInfo | null>(null);
   const [made, setMade] = useState<MadeBatch[]>([]);
   const [error, setError] = useState('');
+  const [copying, setCopying] = useState<null | { only?: number }>(null);
+  useInnerBack(copying ? () => setCopying(null) : null);
   const ids = variants.map((v) => v.id).join(',');
 
   const load = useCallback(() => {
@@ -94,6 +100,9 @@ export function ProductHub({
   };
 
   const recipe = recipes[0];
+  const main = recipes.find((r) => r.main);
+  if (copying && main)
+    return <CopyToSizes main={main} variants={variants} recipes={recipes} only={copying.only} onBack={() => setCopying(null)} onDone={() => { setCopying(null); onChanged?.(); }} />;
   return (
     <Screen title={sum?.name ?? 'Product'} subtitle="Product" testID="product-hub">
       <Card testID="hub-header">
@@ -154,15 +163,32 @@ export function ProductHub({
       ) : null}
 
       {tab === 'recipes' ? (
-        <Card title="Recipes" testID="hub-recipes">
-          {recipes.map((r) => (
-            <Row key={r.id} title={r.name} detail={`Makes ${qtyWords(r.makes, r.unit)} · ${r.lines.length} part${r.lines.length === 1 ? '' : 's'}`} onPress={() => (onRecipe ? onRecipe(r.id) : router.push(`/area/production?go=recipe:${r.id}`))} testID={`hub-recipe-${r.id}`} />
-          ))}
-          {!recipes.length ? <Body muted>No recipe yet.</Body> : null}
-          {variants.filter((v) => !recipes.some((r) => r.productId === v.id)).map((v) => (
-            <Row key={v.id} title={`Add recipe for ${v.name}`} detail={recipe ? 'Starts as a copy of the first recipe; change the amounts' : 'Start a new recipe'} onPress={() => router.push(`/area/production?go=newrecipe:${v.id}:${recipe?.id ?? 0}`)} testID={`hub-add-recipe-${v.id}`} />
-          ))}
-        </Card>
+        <>
+          <Card title="Main recipe" testID="hub-recipes">
+            {main ? (
+              <Row title={main.name} detail={`Makes ${qtyWords(main.makes, main.unit)} · ${main.lines.length} part${main.lines.length === 1 ? '' : 's'}`} onPress={() => (onRecipe ? onRecipe(main.id) : router.push(`/area/production?go=recipe:${main.id}`))} testID={`hub-recipe-${main.id}`} />
+            ) : (
+              <>
+                <Body muted>No main recipe yet. It is the one recipe the sizes copy from.</Body>
+                <Row title="Add main recipe" detail={recipe ? 'Starts as a copy of a size’s recipe' : 'Start a new recipe'} onPress={() => router.push(`/area/production?go=newmain:${templateId}:${recipe?.id ?? 0}`)} testID="hub-add-main" />
+              </>
+            )}
+          </Card>
+          {variants.length > 1 || (variants.length === 1 && !main) ? (
+            <Card title="Sizes" testID="hub-sizes">
+              {variants.map((v) => {
+                const own = recipes.find((r) => !r.main && r.productId === v.id);
+                const label = sizeLabel(v.name);
+                return own ? (
+                  <Row key={v.id} title={label} detail={`Own recipe · makes ${qtyWords(own.makes, own.unit)}`} onPress={() => (onRecipe ? onRecipe(own.id) : router.push(`/area/production?go=recipe:${own.id}`))} testID={`hub-size-${v.id}`} />
+                ) : (
+                  <Row key={v.id} title={label} detail={main ? 'Uses main recipe. Tap to give it its own copy.' : 'No recipe yet'} onPress={main ? () => setCopying({ only: v.id }) : undefined} testID={`hub-size-${v.id}`} />
+                );
+              })}
+            </Card>
+          ) : null}
+          {main && variants.length ? <Button label="Copy main recipe to sizes" onPress={() => setCopying({})} disabled={offline} testID="hub-copy-sizes" /> : null}
+        </>
       ) : null}
 
       {tab === 'stock' ? (

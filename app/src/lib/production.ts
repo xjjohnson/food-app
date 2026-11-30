@@ -57,6 +57,8 @@ export interface Recipe {
   makes: number;
   unit: string;
   lines: RecipeLine[];
+  /** True for the product's main recipe (none of its sizes picked in Odoo); it applies to every size without an own recipe. */
+  main?: boolean;
 }
 
 export interface Shortage {
@@ -168,6 +170,7 @@ export async function loadRecipes(c: Client): Promise<Recipe[]> {
     out.push({
       id: b.id as number,
       productId,
+      main: !m2oId(b.product_id),
       name: nameOf(b.product_id) || nameOf(b.product_tmpl_id),
       makes: Number(b.product_qty ?? 1) || 1,
       unit: nameOf(b.product_uom_id),
