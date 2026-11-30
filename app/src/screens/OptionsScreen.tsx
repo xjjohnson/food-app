@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, MiniButton, Row, Screen, Segments, SwitchRow } from '../components/ui';
-import { CREATE_VARIANTS, DISPLAY_TYPES, defaultPriceReach, followNewDefault, loadAttributeDefValues, loadAttributeDefs, newAttribute, newValueDef, saveAttributeDef, saveValueDef, sameName, type AttrDef, type AttrDefValue, type CreateVariant, type DisplayType } from '../lib/attributes';
+import { CREATE_VARIANTS, DISPLAY_TYPES, defaultPriceReach, followNewDefault, loadAttributeCategory, loadCategories, loadCategoryField, newCategory, type CategoryField, loadAttributeDefValues, loadAttributeDefs, newAttribute, newValueDef, saveAttributeDef, saveValueDef, sameName, type AttrDef, type AttrDefValue, type CreateVariant, type DisplayType } from '../lib/attributes';
 import { useInnerBack } from '../lib/innerBack';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
@@ -33,6 +33,11 @@ export function OptionsScreen({ onBack }: { onBack: () => void }) {
   const [visibility, setVisibility] = useState<'visible' | 'hidden'>('visible');
   const [vals, setVals] = useState<Draft[]>([]);
   const [fresh, setFresh] = useState('');
+  const [catField, setCatField] = useState<CategoryField | null>(null);
+  const [cats, setCats] = useState<{ id: number; name: string }[]>([]);
+  const [cat, setCat] = useState(0);
+  const [wasCat, setWasCat] = useState(0);
+  const [newCat, setNewCat] = useState('');
   const [follow, setFollow] = useState<{ value: string; ids: number[]; price: number; ownNames: string[] }[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -56,6 +61,21 @@ export function OptionsScreen({ onBack }: { onBack: () => void }) {
     setNote('');
     setFollow([]);
     setFresh('');
+    setCat(0);
+    setWasCat(0);
+    setNewCat('');
+    if (client && !offline) {
+      loadCategoryField(client).then(async (cf) => {
+        setCatField(cf);
+        if (!cf) return;
+        setCats(await loadCategories(client, cf).catch(() => []));
+        if (d !== 'new') {
+          const now = await loadAttributeCategory(client, cf, d.id).catch(() => 0);
+          setCat(now);
+          setWasCat(now);
+        }
+      });
+    }
     if (d === 'new') {
       setName('');
       setDisplay('radio');
@@ -124,7 +144,9 @@ export function OptionsScreen({ onBack }: { onBack: () => void }) {
         if (!def || def.createVariant !== variant) vsave.create_variant = variant;
         if (def?.visibility && def.visibility !== visibility) vsave.visibility = visibility;
         if (!def) delete vsave.name;
+        if (catField && cat !== wasCat) vsave[catField.field] = cat || false;
         if (Object.keys(vsave).length) await save(saveAttributeDef(id, label, vsave));
+        setWasCat(cat);
         const reach: typeof follow = [];
         for (const [i, v] of vals.entries()) {
           const price = Number(v.priceText);
@@ -182,6 +204,34 @@ export function OptionsScreen({ onBack }: { onBack: () => void }) {
                 value={visibility}
                 onChange={setVisibility}
                 testID="opt-visibility"
+              />
+            </>
+          ) : null}
+          {catField ? (
+            <>
+              <Body muted>Shop category (groups filters in the shop)</Body>
+              <Row title="None" value={cat === 0 ? '✓' : ''} onPress={() => setCat(0)} testID="opt-cat-0" />
+              {cats.map((k) => (
+                <Row key={k.id} title={k.name} value={cat === k.id ? '✓' : ''} onPress={() => setCat(k.id)} testID={`opt-cat-${k.id}`} />
+              ))}
+              <Field label="Or a new category" value={newCat} onChangeText={setNewCat} testID="opt-cat-new" />
+              <Button
+                label="Make category"
+                kind="plain"
+                disabled={!newCat.trim() || offline || cats.some((k) => sameName(k.name, newCat))}
+                onPress={async () => {
+                  try {
+                    const r = await save(newCategory(catField, newCat));
+                    if (r.status === 'saved' && typeof r.result === 'number') {
+                      setCats([...cats, { id: r.result, name: newCat.trim() }]);
+                      setCat(r.result);
+                      setNewCat('');
+                    }
+                  } catch (e) {
+                    setError(`Odoo said no: ${why(e)}`);
+                  }
+                }}
+                testID="opt-cat-make"
               />
             </>
           ) : null}
