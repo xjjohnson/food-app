@@ -256,7 +256,17 @@ export function copyRecipe(
   target: { templateId: number; templateName: string; variantId: number; variantName: string; unitId: number; unit: string },
   makes: string,
   factor: number,
+  parts?: Record<string, { productId: number; name: string; unitId: number; unit: string } | null>,
 ): Recipe {
   const again = (l: RecipeLine): RecipeLine => ({ ...l, key: newKey(), id: null, qty: scaleQty(l.qty, factor) });
-  return { ...src, ...target, id: null, makes, code: '', lines: src.lines.map(again), byproducts: src.byproducts.map(again) };
+  // Jars and lids (the lines in `parts`) are not scaled like ingredients: one per jar made, and a different part when picked.
+  const jarLine = (l: RecipeLine): RecipeLine => {
+    const swap = parts?.[l.key];
+    const perJar = Number(l.qty) === Number(src.makes) ? makes : l.qty;
+    return { ...l, key: newKey(), id: null, qty: perJar, ...(swap ? { productId: swap.productId, name: swap.name, unitId: swap.unitId, unit: swap.unit } : {}) };
+  };
+  return { ...src, ...target, id: null, makes, code: '', lines: src.lines.map((l) => (parts && l.key in parts ? jarLine(l) : again(l))), byproducts: src.byproducts.map(again) };
 }
+
+/** Lines that are the jar or lid, found by name; the copy page lets each size swap them. */
+export const isJarPart = (l: RecipeLine) => /\b(jar|lid|cap|band)s?\b/i.test(l.name);
