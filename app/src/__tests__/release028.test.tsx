@@ -19,7 +19,7 @@ describe('shop switches and orders', () => {
     const c = await client(odoo);
     await saveOrQueue(c, AsyncStorage, DB, 1, shopSwitch(t, 'Grape jelly', 'is_published', true));
     const rows = await loadShop(c);
-    expect(rows).toEqual([{ id: t, name: 'Grape jelly', price: 6, onShop: true, sellWhenOut: false }]);
+    expect(rows).toEqual([{ id: t, name: 'Grape jelly', price: 6, onShop: true, sellWhenOut: false, category: '' }]);
   });
 
   test('new website orders are only the shop’s, from the last days', async () => {

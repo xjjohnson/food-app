@@ -9,13 +9,14 @@ import { useInnerBack } from '../lib/innerBack';
 import { ProductsScreen } from './ProductsScreen';
 import { UnitsScreen } from './UnitsScreen';
 import { OptionsScreen } from './OptionsScreen';
+import { WebsiteScreen } from './WebsiteScreen';
 import { listPeople, Person, roleNames, ROLES, Roles, saveRoles } from '../lib/roles';
 import { setUpMarketStock } from '../lib/marketStock';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 
-type Page = 'products' | 'options' | 'units' | 'people' | 'brand' | 'setup' | 'odoo';
+type Page = 'products' | 'options' | 'units' | 'website' | 'people' | 'brand' | 'setup' | 'odoo';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -174,6 +175,7 @@ export function ManagementScreen() {
 
   if (page === 'products') return <ProductsScreen onBack={() => setPage(null)} />;
   if (page === 'units') return <UnitsScreen onBack={() => setPage(null)} />;
+  if (page === 'website') return <WebsiteScreen onBack={() => setPage(null)} />;
   if (page === 'options') return <OptionsScreen onBack={() => setPage(null)} />;
 
   const back = <Button label="Back" kind="plain" onPress={() => setPage(null)} testID="mgmt-back" />;
@@ -251,6 +253,7 @@ export function ManagementScreen() {
       <Row title="People" detail="Roles for each person" onPress={() => setPage('people')} testID="open-people" />
       <Row title="Brand" detail="Name, logo and colors from Odoo" onPress={() => setPage('brand')} testID="open-brand" />
       <SectionLabel>Selling</SectionLabel>
+      <Row title="Website" detail="Switch products on or off the online shop" onPress={() => setPage('website')} testID="open-website" />
       <Row title="Prices" detail="Customer groups and price lists" onPress={() => router.push('/prices')} testID="open-prices" />
       <Row title="Events and booths" detail="Dates, place, bring-list and results" onPress={() => router.push('/events')} testID="open-events" />
       <Row title="Mileage" detail="Odometer readings with Odoo’s free Fleet app" onPress={() => router.push('/mileage')} testID="open-mileage" />

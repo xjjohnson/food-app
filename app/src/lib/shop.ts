@@ -21,14 +21,15 @@ export interface ShopRow {
   price: number;
   onShop: boolean;
   sellWhenOut: boolean;
+  category: string;
 }
 
 /** Sellable products with their shop switches. */
 export async function loadShop(c: Client): Promise<ShopRow[]> {
   const fields = (await c.call('product.template', 'fields_get', [], { attributes: ['string'] })) as Record<string, unknown>;
   if (!('is_published' in fields)) throw new Error('This Odoo has no Website app, so there is no shop to switch.');
-  const rows = (await c.call('product.template', 'search_read', [[['sale_ok', '=', true]]], { fields: ['name', 'list_price', 'is_published', ...('allow_out_of_stock_order' in fields ? ['allow_out_of_stock_order'] : [])], order: 'name asc, id asc', limit: 200 })) as Record<string, unknown>[];
-  return rows.map((r) => ({ id: r.id as number, name: String(r.name), price: Number(r.list_price ?? 0), onShop: !!r.is_published, sellWhenOut: !!r.allow_out_of_stock_order }));
+  const rows = (await c.call('product.template', 'search_read', [[['sale_ok', '=', true]]], { fields: ['name', 'list_price', 'is_published', 'categ_id', ...('allow_out_of_stock_order' in fields ? ['allow_out_of_stock_order'] : [])], order: 'name asc, id asc', limit: 200 })) as Record<string, unknown>[];
+  return rows.map((r) => ({ id: r.id as number, name: String(r.name), price: Number(r.list_price ?? 0), onShop: !!r.is_published, sellWhenOut: !!r.allow_out_of_stock_order, category: Array.isArray(r.categ_id) ? String(r.categ_id[1] ?? '') : '' }));
 }
 
 /** One of a product's own shop switches. Always a person's tap. */
