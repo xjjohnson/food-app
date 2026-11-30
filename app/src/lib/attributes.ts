@@ -121,12 +121,12 @@ export const removeLine = (product: string, line: AttrLine): NewChange => ({
   args: [[line.id]],
 });
 
-/** A brand new attribute, like "Lid color". Needs a signal, because the line that uses it needs its id. */
+/** A brand new attribute, like "Lid color". Always made with variants created Instantly (Odoo's own choice, set on purpose so it can't be Dynamically or Never). Needs a signal, because the line that uses it needs its id. */
 export const newAttribute = (name: string): NewChange => ({
   label: `New attribute: ${name.trim()}`,
   model: 'product.attribute',
   method: 'create',
-  args: [{ name: name.trim() }],
+  args: [{ name: name.trim(), create_variant: 'always' }],
   already: { model: 'product.attribute', domain: [['name', '=', name.trim()]] },
 });
 
@@ -259,4 +259,46 @@ export const followNewDefault = (attribute: string, valueName: string, ptavIds: 
   model: 'product.template.attribute.value',
   method: 'write',
   args: [ptavIds, { price_extra: price }],
+});
+
+// ---- eCommerce category of an attribute (the shop groups filters by it) ----
+
+export interface CategoryField {
+  /** The field on product.attribute, found by asking Odoo. */
+  field: string;
+  /** The model it points at, whose records are the categories. */
+  relation: string;
+}
+
+/**
+ * Finds the shop category field on product.attribute by asking Odoo what fields
+ * it has, so it only shows where the shop app has it. Null when there is none.
+ */
+export async function loadCategoryField(c: Client): Promise<CategoryField | null> {
+  try {
+    const f = (await c.call('product.attribute', 'fields_get', [], { attributes: ['string', 'type', 'relation'] })) as Record<string, { string?: string; type?: string; relation?: string }>;
+    const found = Object.entries(f).find(([name, d]) => d.type === 'many2one' && !!d.relation && (name === 'category_id' || /categor/i.test(d.string ?? '')));
+    return found ? { field: found[0], relation: found[1].relation! } : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadCategories(c: Client, cf: CategoryField): Promise<Named[]> {
+  const rows = (await c.call(cf.relation, 'search_read', [[]], { fields: ['name'], order: 'name asc', limit: 200 })) as Record<string, unknown>[];
+  return rows.map((r) => ({ id: r.id as number, name: String(r.name) }));
+}
+
+/** The category an attribute is in now (0 for none). */
+export async function loadAttributeCategory(c: Client, cf: CategoryField, attributeId: number): Promise<number> {
+  const [r] = (await c.call('product.attribute', 'read', [[attributeId]], { fields: [cf.field] })) as Record<string, unknown>[];
+  return idOf(r?.[cf.field]);
+}
+
+export const newCategory = (cf: CategoryField, name: string): NewChange => ({
+  label: `New category: ${name.trim()}`,
+  model: cf.relation,
+  method: 'create',
+  args: [{ name: name.trim() }],
+  already: { model: cf.relation, domain: [['name', '=', name.trim()]] },
 });

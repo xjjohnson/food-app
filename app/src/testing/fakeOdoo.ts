@@ -434,7 +434,7 @@ export class FakeOdoo {
         if (model === 'mrp.production') return Object.fromEntries(this.batchFields.map((f) => [f, {}]));
         if (model === 'product.product') return Object.fromEntries([...this.productFields, ...(this.declared[model] ?? [])].map((f) => [f, {}]));
         if (model === 'product.template') return Object.fromEntries([...this.templateFields, ...(this.declared[model] ?? []), ...table.flatMap((r) => Object.keys(r))].map((f) => [f, this.fieldInfo[model]?.[f] ?? {}]));
-        return Object.fromEntries([...(this.declared[model] ?? []), ...table.flatMap((r) => Object.keys(r))].map((f) => [f, {}]));
+        return Object.fromEntries([...(this.declared[model] ?? []), ...table.flatMap((r) => Object.keys(r)), ...Object.keys(this.fieldInfo[model] ?? {})].map((f) => [f, this.fieldInfo[model]?.[f] ?? {}]));
       }
     }
     throw { message: 'Odoo Server Error', data: { name: 'AttributeError', message: `The method ${method} does not exist on ${model}` } };

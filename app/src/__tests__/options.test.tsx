@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { addLineWith, addValues, defaultPriceReach, followNewDefault, hasOwnPrice, loadAttributeDefValues, loadAttributeDefs, loadAttributeLines, sizeCount } from '../lib/attributes';
+import { addLineWith, addValues, defaultPriceReach, followNewDefault, hasOwnPrice, loadAttributeDefValues, newAttribute, loadAttributeDefs, loadCategories, loadCategoryField, loadAttributeLines, sizeCount } from '../lib/attributes';
 import { setDbKind } from '../lib/dbSwitch';
 import { ODOO_STORAGE_KEY, OdooClient } from '../lib/odoo';
 import { deviceSecrets } from '../lib/secrets';
@@ -126,5 +126,40 @@ describe('options (attributes)', () => {
     await fireEvent.press(screen.getByTestId('attr-new-save'));
     await settle();
     await waitFor(() => expect(odoo.calls.some((x) => x.model === 'product.template.attribute.line' && x.method === 'write' && JSON.stringify(x.args) === JSON.stringify([[5], { value_ids: [[4, 13], [4, 14]] }]))).toBe(true));
+  });
+
+  test('the shop category field is found by asking Odoo, and is missing without the shop app', async () => {
+    const { odoo } = withCans();
+    const c = await client(odoo, 'justin@example.com');
+    expect(await loadCategoryField(c)).toBeNull();
+    odoo.fieldInfo['product.attribute'] = { category_id: { string: 'Category', type: 'many2one', relation: 'product.attribute.category' } };
+    odoo.tables['product.attribute.category'] = [{ id: 3, name: 'Sizes' }];
+    const cf = await loadCategoryField(c);
+    expect(cf).toEqual({ field: 'category_id', relation: 'product.attribute.category' });
+    expect(await loadCategories(c, cf!)).toEqual([{ id: 3, name: 'Sizes' }]);
+  });
+
+  test('the owner sets the shop category on an option', async () => {
+    const { odoo } = withCans();
+    odoo.fieldInfo['product.attribute'] = { category_id: { string: 'Category', type: 'many2one', relation: 'product.attribute.category' } };
+    odoo.tables['product.attribute.category'] = [{ id: 3, name: 'Sizes' }];
+    odooRef = odoo;
+    await signedInAs('justin@example.com');
+    await renderRouter('src/app', { initialUrl: '/management' });
+    await settle();
+    await fireEvent.press(screen.getByTestId('open-options'));
+    await settle();
+    await waitFor(() => expect(screen.getByTestId('opt-1')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('opt-1'));
+    await settle();
+    await waitFor(() => expect(screen.getByTestId('opt-cat-3')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('opt-cat-3'));
+    await fireEvent.press(screen.getByTestId('opt-save'));
+    await settle();
+    await waitFor(() => expect(odoo.tables['product.attribute']!.find((a) => a.id === 1)!.category_id).toBe(3));
+  });
+
+  test('a new option is always made with variants created Instantly', () => {
+    expect(newAttribute(' Lid color ').args).toEqual([{ name: 'Lid color', create_variant: 'always' }]);
   });
 });
