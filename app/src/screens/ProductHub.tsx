@@ -13,7 +13,7 @@ import type { Section } from '../lib/odooForm';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 import { GenericForm } from './GenericForm';
-import { CopyToSizes, sizeLabel } from './CopyToSizes';
+import { CopyToSizes, realSizes, sizeLabel } from './CopyToSizes';
 import { useInnerBack } from '../lib/innerBack';
 
 type Tab = 'overview' | 'recipes' | 'stock' | 'batches' | 'edit';
@@ -101,6 +101,7 @@ export function ProductHub({
 
   const recipe = recipes[0];
   const main = recipes.find((r) => r.main);
+  const sizes = realSizes(variants);
   if (copying && main)
     return <CopyToSizes main={main} variants={variants} recipes={recipes} only={copying.only} onBack={() => setCopying(null)} onDone={() => { setCopying(null); onChanged?.(); }} />;
   return (
@@ -174,9 +175,9 @@ export function ProductHub({
               </>
             )}
           </Card>
-          {variants.length > 1 || (variants.length === 1 && !main) ? (
+          {sizes.length > 1 || (sizes.length === 1 && !main) ? (
             <Card title="Sizes" testID="hub-sizes">
-              {variants.map((v) => {
+              {sizes.map((v) => {
                 const own = recipes.find((r) => !r.main && r.productId === v.id);
                 const label = sizeLabel(v.name);
                 return own ? (
@@ -187,7 +188,7 @@ export function ProductHub({
               })}
             </Card>
           ) : null}
-          {main && variants.length ? <Button label="Copy main recipe to sizes" onPress={() => setCopying({})} disabled={offline} testID="hub-copy-sizes" /> : null}
+          {main && sizes.length ? <Button label="Copy main recipe to sizes" onPress={() => setCopying({})} disabled={offline} testID="hub-copy-sizes" /> : null}
         </>
       ) : null}
 

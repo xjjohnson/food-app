@@ -1,3 +1,4 @@
+import { realSizes } from '../screens/CopyToSizes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OdooClient } from '../lib/odoo';
 import { loadQueue, saveOrQueue, sendQueue } from '../lib/queue';
@@ -120,5 +121,13 @@ describe('copy recipe to a new size', () => {
     expect(c.lines.map((l) => [l.name, l.qty])).toEqual([['Sugar', '6'], ['8 oz Ball Jar', '2'], ['Lid', '2']]);
     expect(isJarPart(src.lines[1]!)).toBe(true);
     expect(isJarPart(src.lines[0]!)).toBe(false);
+  });
+});
+
+describe('sizes list', () => {
+  test('a variant named only after the product is not a size', () => {
+    const v = (id: number, name: string) => ({ id, name, onHand: 0 });
+    expect(realSizes([v(1, 'Pear Butter'), v(2, 'Pear Butter (4 oz, Ball)')]).map((x) => x.id)).toEqual([2]);
+    expect(realSizes([v(1, 'Pear Butter')]).map((x) => x.id)).toEqual([1]);
   });
 });

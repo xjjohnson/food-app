@@ -12,6 +12,12 @@ import { useQueue } from '../lib/useQueue';
 /** "Pumpkin-Ginger Butter (4 oz, Quilted)" becomes "4 oz, Quilted". */
 export const sizeLabel = (name: string) => name.match(/\(([^()]*)\)\s*$/)?.[1] ?? name;
 
+/** The real sizes: with sizes like "(4 oz, Ball)", a plain-product-name variant is the main recipe's job, not a size. */
+export const realSizes = (variants: VariantRow[]) => {
+  const sized = variants.filter((v) => /\)\s*$/.test(v.name));
+  return sized.length ? sized : variants;
+};
+
 interface Pick {
   on: boolean;
   makes: string;
@@ -26,7 +32,8 @@ interface Pick {
  * copied as is. Each ticked size becomes a new Odoo recipe through the queue;
  * the main recipe and any recipe a size already has are left alone.
  */
-export function CopyToSizes({ main, variants, recipes, only, onBack, onDone }: { main: RecipeRow; variants: VariantRow[]; recipes: RecipeRow[]; only?: number; onBack: () => void; onDone: () => void }) {
+export function CopyToSizes({ main, variants: all, recipes, only, onBack, onDone }: { main: RecipeRow; variants: VariantRow[]; recipes: RecipeRow[]; only?: number; onBack: () => void; onDone: () => void }) {
+  const variants = realSizes(all);
   const { client, offline } = useOdoo();
   const { save } = useQueue();
   const [src, setSrc] = useState<Recipe | null>(null);
