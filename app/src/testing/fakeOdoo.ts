@@ -67,6 +67,48 @@ export class FakeOdoo {
   productFields = ['expiration_time', 'free_qty'];
   templateFields = ['expiration_time', 'list_price'];
   private nextId = 100;
+  /** False to behave like an Odoo without the food_test_reset addon. */
+  cleanupAddon = true;
+  /** Cleanup mode (switched on by typing the database name) and what the last clean-up removed. */
+  cleanupArmed = false;
+  cleanedAreas: string[] = [];
+
+  /** The food_test_reset addon: counts, cleanup mode, and deleting by area. */
+  private cleanup(user: FakeUser, method: string, args: unknown[]): unknown {
+    const fail = (message: string) => { throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.UserError', message } }; };
+    if (!this.cleanupAddon) throw { message: 'Odoo Server Error', data: { name: 'KeyError', message: "Object food.test.reset doesn't exist" } };
+    if (!user.groups.includes('base.group_system')) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'Only an Odoo administrator can clean up data.' } };
+    const areas: Record<string, { label: string; model: string }[]> = {
+      pos: [{ label: 'Orders', model: 'pos.order' }],
+      sales: [{ label: 'Sales orders', model: 'sale.order' }],
+      purchases: [{ label: 'Purchase orders', model: 'purchase.order' }],
+      accounting: [{ label: 'Invoices, bills and entries', model: 'account.move' }],
+      stock: [{ label: 'Batches (MOs)', model: 'mrp.production' }, { label: 'Lots', model: 'stock.lot' }],
+    };
+    const names: Record<string, string> = { pos: 'Point of Sale', sales: 'Sales', purchases: 'Purchases', accounting: 'Invoices and payments', stock: 'Batches and stock' };
+    if (method === 'preview')
+      return { database: this.db, armed: this.cleanupArmed, seconds_left: this.cleanupArmed ? 900 : 0, last_run: '', areas: Object.entries(areas).map(([id, rows]) => ({ id, label: names[id], counts: rows.map((r) => ({ label: r.label, count: (this.tables[r.model] ?? []).length })) })) };
+    if (method === 'arm') {
+      if (args[0] !== this.db) fail('The database name you typed does not match. Nothing was changed.');
+      this.cleanupArmed = true;
+      return { armed: true, seconds_left: 900 };
+    }
+    if (method === 'disarm') {
+      this.cleanupArmed = false;
+      return { armed: false };
+    }
+    if (method === 'run') {
+      if (args[1] !== this.db) fail('The database name you typed does not match. Nothing was changed.');
+      if (!this.cleanupArmed) fail('Cleanup mode is off. Switch it on first.');
+      this.cleanupArmed = false;
+      for (const a of args[0] as string[]) {
+        this.cleanedAreas.push(a);
+        for (const r of areas[a] ?? []) this.tables[r.model] = [];
+      }
+      return { done: args[0], removed: {} };
+    }
+    throw { message: 'Odoo Server Error', data: { name: 'AttributeError', message: `The method ${method} does not exist on food.test.reset` } };
+  }
 
   /** A batch (manufacturing order) made from a recipe: draft, with one ingredient line per recipe line. */
   private createBatch(vals: Record<string, unknown>): number {
@@ -192,6 +234,7 @@ export class FakeOdoo {
     if (model === 'hr.employee' && !user.groups.includes('hr.group_hr_user') && !user.groups.includes('base.group_system')) {
       throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'You are not allowed to access Employee.' } };
     }
+    if (model === 'food.test.reset') return this.cleanup(user, method, args);
     const table = model === 'hr.employee.public' ? this.tables['hr.employee']! : (this.tables[model] ??= []);
     switch (method) {
       case 'search_read':

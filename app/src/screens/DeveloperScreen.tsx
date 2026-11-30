@@ -10,6 +10,7 @@ import { deviceSnapshots } from '../lib/dbSnapshots';
 import { onDevFlags, pretendOffline, rolePreview, setPretendOffline, setRolePreview, setWeakSignal, Signal, weakSignal } from '../lib/devFlags';
 import { log, logText } from '../lib/log';
 import { CheckReport, checkOdoo } from '../lib/odooCheck';
+import { areaTotal, armCleanup, CleanupPreview, disarmCleanup, INSTALL_STEPS, nameMatches, readCleanup, runCleanup, summary } from '../lib/cleanup';
 import { checkAndFetchOta } from '../lib/otaUpdate';
 import { guessDb, OdooClient, OdooError } from '../lib/odoo';
 import { latestNote } from '../lib/releaseNotes';
@@ -269,6 +270,148 @@ function QueueCard() {
   );
 }
 
+/* ------------------------------------------------------- Clean up test data */
+
+/** Owner only. Odoo's own addon does the deleting; this asks, shows counts, and asks twice. */
+function CleanupCard() {
+  const { client } = useOdoo();
+  const { mine } = useRoles();
+  const { items, remove } = useQueue();
+  const [info, setInfo] = useState<CleanupPreview | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+
+  const load = useCallback(async () => {
+    if (!client) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await readCleanup(client);
+      setMissing(r === null);
+      setInfo(r);
+    } catch (e) {
+      setError(why(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [client]);
+
+  if (!client || !mine?.roles.owner) return null;
+  const db = client.session.db;
+  const ok = nameMatches(typed, info?.database ?? db);
+  const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+
+  const arm = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await armCleanup(client, typed);
+      await load();
+    } catch (e) {
+      setError(why(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const go = async () => {
+    setBusy(true);
+    setError('');
+    setDone('');
+    try {
+      await runCleanup(client, AsyncStorage, chosen, typed);
+      for (const q of items) await remove(q.id);
+      log.warn('app', `cleaned up test data in ${db}: ${chosen.join(', ')}`);
+      setDone('Done. Odoo cleaned these areas. This phone’s saved copies and waiting changes were cleared too.');
+      setChosen([]);
+      setTyped('');
+      await load();
+    } catch (e) {
+      setError(why(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirm = () =>
+    Alert.alert(
+      `Delete from ${db}?`,
+      `${summary(info?.areas ?? [], chosen)}\n\nThis cannot be undone. Products, units, attributes, recipes, contacts and settings are kept.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete for good', style: 'destructive', onPress: go },
+      ],
+    );
+
+  return (
+    <Card title="Clean up test data" testID="dev-cleanup">
+      <Body muted>Deletes test sales, payments, stock and batches in Odoo. Back up first, and try it on a copy of the database before the real one.</Body>
+      {!info && !missing ? <Button label="Check Odoo" kind="plain" busy={busy} onPress={load} testID="cleanup-check" /> : null}
+      {missing ? (
+        <>
+          <Body>The cleanup addon is not installed on this Odoo. To install it:</Body>
+          {INSTALL_STEPS.map((t, i) => (
+            <Body key={t} muted>{`${i + 1}. ${t}`}</Body>
+          ))}
+          <Button label="Check again" kind="plain" busy={busy} onPress={load} testID="cleanup-recheck" />
+        </>
+      ) : null}
+      {info ? (
+        <>
+          <Row title="Database" value={info.database} />
+          {info.lastRun ? <Row title="Last clean-up" value={info.lastRun} /> : null}
+          {info.areas.map((a) => (
+            <SwitchRow
+              key={a.id}
+              title={a.label}
+              detail={a.counts.map((x) => `${x.count} ${x.label.toLowerCase()}`).join(', ')}
+              value={chosen.includes(a.id)}
+              onChange={() => toggle(a.id)}
+              disabled={!info.armed}
+              testID={`cleanup-area-${a.id}`}
+            />
+          ))}
+          <Button
+            label="Pick everything"
+            kind="plain"
+            disabled={!info.armed}
+            onPress={() => setChosen(info.areas.filter((a) => areaTotal(a) > 0).map((a) => a.id))}
+            testID="cleanup-all"
+          />
+          <Field label={`Type the database name (${info.database}) to confirm`} value={typed} onChangeText={setTyped} testID="cleanup-typed" />
+          {!info.armed ? (
+            <>
+              <Body muted>Cleanup mode is off. Turn it on to pick areas. It lasts 15 minutes and works for one clean-up.</Body>
+              <Button label="Turn on cleanup mode" kind="danger" disabled={!ok} busy={busy} onPress={arm} testID="cleanup-arm" />
+            </>
+          ) : (
+            <>
+              <Body>{`Cleanup mode is on (${Math.max(1, Math.round(info.secondsLeft / 60))} min left). It turns off after one clean-up.`}</Body>
+              <Button label="Delete the chosen areas" kind="danger" disabled={!ok || !chosen.length} busy={busy} onPress={confirm} testID="cleanup-run" />
+              <Button
+                label="Turn off cleanup mode"
+                kind="plain"
+                onPress={async () => {
+                  await disarmCleanup(client).catch(() => undefined);
+                  await load();
+                }}
+                testID="cleanup-disarm"
+              />
+            </>
+          )}
+          <Button label="Refresh counts" kind="plain" busy={busy} onPress={load} testID="cleanup-refresh" />
+        </>
+      ) : null}
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {done ? <Body>{done}</Body> : null}
+    </Card>
+  );
+}
+
 /* ----------------------------------------------------------------- Updates */
 
 function UpdatesCard() {
@@ -376,6 +519,7 @@ export function DeveloperScreen() {
       <CheckCard />
       <QueueCard />
       <SwitchesCard />
+      <CleanupCard />
       <UpdatesCard />
       <TestListCard />
       <LogCard />

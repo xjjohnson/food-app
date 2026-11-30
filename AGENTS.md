@@ -16,6 +16,7 @@ Phone and tablet app that runs the food business (jellies, cookies, baked goods)
 - `brand.ts` / `palette.ts` / `useBrand.tsx`: name, logo and colors from the Odoo company, made readable.
 - `queue.ts` / `useQueue.tsx`: the offline queue. Every save goes through `useQueue().save`.
 - `dbSwitch.ts`: live and test databases kept apart. `devFlags.ts`: Developer testing switches.
+- `cleanup.ts` + `odoo-addon/food_test_reset/`: Developer "Clean up test data" (owner only). The Odoo addon does the deleting; the app only asks, after cleanup mode and a typed database name.
 - `updateChannel.ts`, `otaUpdate.ts`: beta channel and over-the-air updates. `releaseNotes.ts`: What to test list.
 - Tests: `app/src/__tests__/`, fake Odoo in `app/src/testing/fakeOdoo.ts`.
 
