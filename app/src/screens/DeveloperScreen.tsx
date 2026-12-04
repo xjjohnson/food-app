@@ -165,7 +165,7 @@ function CheckCard() {
         <>
           <Row title="Odoo" value={report.server} />
           <Row title="You" value={report.user} />
-          {mine ? <Row title="Roles read from" value={mine.hasEmployee ? 'Your Employee tags' : mine.admin ? 'Odoo administrator' : mine.employeesApp ? 'No Employee for this login' : 'Employees not readable'} /> : null}
+          {mine ? <Row title="Roles read from" value={mine.source === 'addon' ? 'The add-on’s roles' : mine.hasEmployee ? 'Your Employee tags' : mine.admin ? 'Odoo administrator' : mine.employeesApp ? 'No Employee for this login' : 'Employees not readable'} /> : null}
           {report.lines.map((l, i) => (
             <View key={l.label}>
               {l.group && l.group !== report.lines[i - 1]?.group ? <Text style={{ fontWeight: '700', marginTop: 8 }}>{l.group}</Text> : null}
