@@ -72,6 +72,10 @@ export class FakeOdoo {
    * `addon = fsCrewAddon(['settings', ...])` to switch features on.
    */
   addon: Record<string, unknown> | null = null;
+  /** The add-on's settings (key to text) and every save it took. */
+  addonSettings = new Map<string, string>();
+  addonSaves: { key: string; value: string; requestId: string }[] = [];
+  private addonRequests = new Map<string, unknown>();
   /** False to behave like an Odoo without the food_test_reset addon. */
   cleanupAddon = true;
   /** Cleanup mode (switched on by typing the database name) and what the last clean-up removed. */
@@ -240,6 +244,22 @@ export class FakeOdoo {
       throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'You are not allowed to access Employee.' } };
     }
     if (model === 'food.test.reset') return this.cleanup(user, method, args);
+    if (model === 'fs_crew.app.setting') {
+      if (!this.addon) throw { message: 'Odoo Server Error', data: { name: 'KeyError', message: "Object fs_crew.app.setting doesn't exist" } };
+      if (method === 'fs_crew_settings') return Object.fromEntries(this.addonSettings);
+      if (method === 'fs_crew_save_setting') {
+        const key = String(args[0]);
+        const rid = typeof kw.request_id === 'string' ? kw.request_id : '';
+        if (rid && this.addonRequests.has(rid)) return this.addonRequests.get(rid);
+        const owner = user.groups.includes('base.group_system') || user.groups.includes('fs_crew.group_owner');
+        if (!this.addonSettings.has(key) && !owner) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'Only an Owner can make a new setting.' } };
+        this.addonSettings.set(key, String(args[1] ?? ''));
+        this.addonSaves.push({ key, value: String(args[1] ?? ''), requestId: rid });
+        const out = { key, value: String(args[1] ?? '') };
+        if (rid) this.addonRequests.set(rid, out);
+        return out;
+      }
+    }
     if (model === 'fs_crew.status') {
       if (!this.addon) throw { message: 'Odoo Server Error', data: { name: 'KeyError', message: "Object fs_crew.status doesn't exist" } };
       if (method === 'get_status') return this.addon;

@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.139',
+    changes: ['With the FS Crew add-on on your Odoo, the app keeps its saved settings there, so helpers can save them too, not only Odoo admins. Management, Odoo setup, Settings in the add-on: shows a count, then one tap copies your saved settings across. Old copies stay. Without the add-on nothing changes.'],
+    test: ['With the add-on: Management, Odoo setup, Settings in the add-on shows how many it will copy. Tap Copy settings. Then sign in as a helper and change Payment accounts or a product’s nutrition notes: it saves. Without the add-on that card is not there and settings work as before.'],
+  },
+  {
     release: '0.1.138',
     changes: ['The app now checks, after sign-in, whether the optional FS Crew add-on is on your Odoo and what it can do. Nothing looks different yet. Developer, Add-on shows what it found.'],
     test: ['Developer, Add-on: with the add-on installed it shows the version and its features; without it, it says Not installed. Everything else works as before either way.'],

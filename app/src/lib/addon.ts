@@ -68,3 +68,13 @@ export const hasFeature = (s: AddonStatus | null | undefined, feature: string): 
 export function newRequestId(now = Date.now(), rnd = Math.random()): string {
   return `food-${now.toString(36)}-${Math.floor(rnd * 36 ** 6).toString(36).padStart(6, '0')}`;
 }
+
+let active: AddonStatus = NO_ADDON;
+
+/** Set by the app after each status answer, so code far from a screen can ask whether a feature is on. */
+export const setActiveAddon = (s: AddonStatus) => {
+  active = s;
+};
+
+/** True when the add-on lists this feature right now. False with no add-on or no answer yet. */
+export const addonHas = (feature: string): boolean => hasFeature(active, feature);

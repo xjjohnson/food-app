@@ -43,7 +43,8 @@ export type Step =
   | { kind: 'saleinvoice'; orderId: number }
   /** Invoice an order, post it, and optionally mark it paid (pay on delivery). */
   | { kind: 'salepay'; orderId: number; date: string; journalId: number | null }
-  | { kind: 'setting'; key: string; value: string }
+  /** `via: 'addon'` saves to the FS Crew add-on's settings (with this request id); without it, to Odoo's system parameters. */
+  | { kind: 'setting'; key: string; value: string; via?: 'addon'; requestId?: string }
   /** A picture on a record. `uri` is the file waiting on the phone. */
   | { kind: 'photo'; model: string; resId: number; name: string; uri: string }
   /** The picture on a product itself (what the shop and Point of Sale show). `uri` is the file waiting on the phone. */
@@ -155,7 +156,7 @@ async function note(c: Client, step: Extract<Step, { kind: 'note' }>): Promise<v
 }
 
 export async function runStep(c: Client, step: Step): Promise<void> {
-  if (step.kind === 'setting') return runSetting(c, step.key, step.value);
+  if (step.kind === 'setting') return runSetting(c, step.key, step.value, step.via, step.requestId);
   if (step.kind === 'move') return runMove(c, step);
   if (step.kind === 'count') return runCount(c, step);
   if (step.kind === 'saleinvoice') return runSaleInvoice(c, step.orderId);
