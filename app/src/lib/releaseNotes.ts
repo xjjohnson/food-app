@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.146',
+    changes: ['The slimmer FS Crew add-on no longer has the food calls, so the app stops using them: batch ticks, delivered, feedback, recipe reasons, event notes, kitchen logs and the checklist list use Odoo notes and Surveys again. Settings, roles and the one-tap actions stay ready for when the add-on offers them again.'],
+    test: ['Tick a batch step, mark an order Delivered after Packed, save a kitchen check and a recipe new version: all still work and show.'],
+  },
+  {
     release: '0.1.145',
     changes: ['With the FS Crew add-on on your Odoo, Developer, Connection check reads which Odoo apps and settings are on from one call to the add-on, so it works for helpers too, not only Odoo admins. Without the add-on it works as before.'],
     test: ['Sign in as a helper with the add-on: Developer, Connection check lists what is installed. Without the add-on it still works for the owner.'],

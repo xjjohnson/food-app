@@ -4,7 +4,6 @@
  * (the delivery is done in Odoo), Delivered (a note on the sale order, posted
  * from the app, because Odoo has no step for it). Read only except that note.
  */
-import { addonCall, addonHas } from './addon';
 import { m2oId, type OdooClient } from './odoo';
 import { needsProduct, pickupSales } from './orders';
 import { partnerFields } from './partnerFields';
@@ -59,14 +58,6 @@ export async function loadBoard(c: Client, now = new Date()): Promise<BoardOrder
   const saleIds = rows.map((r) => m2oId(r.sale_id)).filter(Boolean);
   const done = saleIds.length ? ((await c.call('mail.message', 'search_read', [[['model', '=', 'sale.order'], ['res_id', 'in', saleIds], ['body', 'ilike', DELIVERED_TAG]]], { fields: ['res_id'] })) as { res_id: number }[]) : [];
   const delivered = new Set(done.map((m) => m.res_id));
-  if (addonHas('food_delivery_status') && saleIds.length) {
-    try {
-      const marked = (await c.call('sale.order', 'search_read', [[['id', 'in', saleIds], ['fs_crew_delivered_at', '!=', false]]], { fields: ['id'] })) as { id: number }[];
-      for (const m of marked) delivered.add(m.id);
-    } catch {
-      // The older notes still show.
-    }
-  }
   const pickups = await pickupSales(c, saleIds);
   const paidSales = await paidOf(c, [...delivered]);
   const short = await needsProduct(c, open.map((r) => ({ id: r.id as number, state: str(r.state) })));
@@ -123,7 +114,6 @@ export const mapLink = (address: string) => `https://www.google.com/maps/search/
 /** Saves "Delivered" as a note on the sale order, once, through the queue. */
 export function deliveredChange(o: BoardOrder): NewChange {
   const word = o.pickup ? 'Picked up' : 'Delivered';
-  if (addonHas('food_delivery_status')) return addonCall(`${word}: ${o.customer || o.origin || o.name}`, 'sale.order', 'food_mark_delivered', [[o.saleId]], { picked_up: !!o.pickup });
   return {
     label: `${o.pickup ? 'Picked up' : 'Delivered'}: ${o.customer || o.origin || o.name}`,
     model: 'sale.order',
