@@ -287,6 +287,10 @@ export class FakeOdoo {
         return { stars, comment };
       });
     }
+    if (model === 'fs_crew.food.checklist.step' && method === 'food_checklist_template') {
+      need();
+      return (this.tables[model] ??= []).map((r) => ({ id: r.id, name: r.name }));
+    }
     if (model === 'fs_crew.food.event.note') {
       need();
       const t = (this.tables[model] ??= []);

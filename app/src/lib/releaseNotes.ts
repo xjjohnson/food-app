@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.141',
+    changes: ['With the FS Crew add-on on your Odoo, Kitchen checks, the Tasting log and Shelf-life checks are saved as real Odoo records instead of Survey answers. The forms look the same, and there is no survey to set up. The batch checklist steps come from the add-on’s list when it has one. Recipe tests stay in the Test batches survey for now. Old survey entries stay in Odoo but are not shown in the new list. Without the add-on nothing changes.'],
+    test: ['With the add-on: Safety, Kitchen checks: save an entry and see it in the list; it shows in Odoo under FS Crew, not in Surveys. Same for Tasting log and Shelf-life check. Open a batch: the checklist steps come from the add-on list if you made one. Without the add-on these still use Surveys.'],
+  },
+  {
     release: '0.1.140',
     changes: ['With the FS Crew add-on on your Odoo, batch checklist ticks, Delivered and Picked up, order feedback, the reason for a new recipe version, and market day and event lists are saved as real Odoo records (who and when included) instead of notes. Older notes still show. Delivered now only works on a packed order. Without the add-on nothing changes.'],
     test: ['With the add-on: tick a step on a batch, mark a packed order Delivered, rate an order, save a new recipe version with a reason, and save a market day list. Each shows as done, and in Odoo it is a record, not a note. An order still to pack cannot be marked Delivered. Without the add-on all of these save notes as before.'],

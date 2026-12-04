@@ -24,6 +24,15 @@ const tagFor = (batchId: number, index: number) => `food-app-step-${batchId}-${i
 
 /** The steps: survey questions when a "Batch checklist" survey exists, otherwise the default list. */
 export async function loadSteps(c: Client): Promise<string[]> {
+  if (addonHas('food_checklist_template')) {
+    try {
+      const rows = (await c.call('fs_crew.food.checklist.step', 'food_checklist_template', [], {})) as { name?: string }[];
+      const names = (rows ?? []).map((r) => String(r.name ?? '').trim()).filter(Boolean);
+      if (names.length) return names;
+    } catch {
+      // Fall back to the survey or the plain list.
+    }
+  }
   try {
     const [s] = (await c.call('survey.survey', 'search_read', [[['title', 'ilike', 'Batch checklist']]], { fields: ['title'], limit: 1 })) as { id: number }[];
     if (!s) return DEFAULT_STEPS;
