@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.142',
+    changes: ['With the FS Crew add-on on your Odoo, people’s roles are read from the add-on’s real Odoo groups instead of Employee tags, and Management, People saves roles there. Until someone is given a role in the add-on, the Employee tags still decide. Costs stay visible as before. Without the add-on nothing changes.'],
+    test: ['With the add-on: give a helper a role in Management, People, Save. Sign in as them: they see that role’s screens. Developer, Connection check says roles are read from the add-on once any role is given there. Without the add-on roles still come from Employee tags.'],
+  },
+  {
     release: '0.1.141',
     changes: ['With the FS Crew add-on on your Odoo, Kitchen checks, the Tasting log and Shelf-life checks are saved as real Odoo records instead of Survey answers. The forms look the same, and there is no survey to set up. The batch checklist steps come from the add-on’s list when it has one. Recipe tests stay in the Test batches survey for now. Old survey entries stay in Odoo but are not shown in the new list. Without the add-on nothing changes.'],
     test: ['With the add-on: Safety, Kitchen checks: save an entry and see it in the list; it shows in Odoo under FS Crew, not in Surveys. Same for Tasting log and Shelf-life check. Open a batch: the checklist steps come from the add-on list if you made one. Without the add-on these still use Surveys.'],

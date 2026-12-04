@@ -30,7 +30,7 @@
       "fallbackToCacheTimeout": 0
     },
     "extra": {
-      "release": "0.1.141"
+      "release": "0.1.142"
     },
     "plugins": [
       "expo-router",
