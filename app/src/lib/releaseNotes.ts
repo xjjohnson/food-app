@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.145',
+    changes: ['With the FS Crew add-on on your Odoo, Developer, Connection check reads which Odoo apps and settings are on from one call to the add-on, so it works for helpers too, not only Odoo admins. Without the add-on it works as before.'],
+    test: ['Sign in as a helper with the add-on: Developer, Connection check lists what is installed. Without the add-on it still works for the owner.'],
+  },
+  {
     release: '0.1.144',
     changes: ['With the FS Crew add-on on your Odoo, the Today counts for batches to make and invoices not paid come from one call to the add-on. The numbers are the same. Traceability, the shopping list and the sold list keep using the app’s own reads for now, because the add-on’s versions do not show the same things yet.'],
     test: ['The Today card and the red dots show the same batch and unpaid-invoice counts with and without the add-on.'],
