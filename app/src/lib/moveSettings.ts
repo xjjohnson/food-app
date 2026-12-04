@@ -25,8 +25,9 @@ export interface MoveResult {
 
 async function putNote(c: Client, model: string, id: number, key: string, value: string): Promise<boolean> {
   if ((await loadNote(c, model, id, key)) !== undefined) return false;
-  const step = noteChange(model, id, key, value).step;
-  if (step) await runStep(c, step);
+  const ch = noteChange(model, id, key, value);
+  if (ch.step) await runStep(c, ch.step);
+  else await c.call(ch.model, ch.method, ch.args, ch.kwargs ?? {});
   return true;
 }
 

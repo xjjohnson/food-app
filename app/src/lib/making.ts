@@ -7,6 +7,7 @@
  * picks a recipe for you: "Keep" on a test only opens the new-version step.
  * Kept free of React; the client is passed in.
  */
+import { addonCreateOnce, addonHas } from './addon';
 import { type Settings, settingChange } from './appSettings';
 import type { OdooClient } from './odoo';
 import type { NewChange } from './queue';
@@ -90,7 +91,9 @@ export function versionChanges(r: { id: number; code: string; name: string }, re
   const why = reason.trim().replace(/[<&]/g, ' ');
   return [
     { label: `New version of ${r.name}: ${newCode}`, model: 'mrp.bom', method: 'copy', args: [[r.id], { code: newCode }], already: { model: 'mrp.bom', domain: [['code', '=', newCode]] } },
-    { label: `Note why: ${r.name}`, model: 'mrp.bom', method: 'message_post', args: [], step: { kind: 'note', model: 'mrp.bom', resId: r.id, tag: versionTag(r.id, newCode), body: `Replaced by ${newCode}.${why ? ` Why: ${why}` : ''}` } },
+    addonHas('food_recipe_versions')
+      ? addonCreateOnce(`Note why: ${r.name}`, 'fs_crew.food.recipe.version', { old_bom_id: r.id, reason: why || 'New version', summary: `Replaced by ${newCode}.` })
+      : { label: `Note why: ${r.name}`, model: 'mrp.bom', method: 'message_post', args: [], step: { kind: 'note', model: 'mrp.bom', resId: r.id, tag: versionTag(r.id, newCode), body: `Replaced by ${newCode}.${why ? ` Why: ${why}` : ''}` } },
     { label: `Archive the old ${r.name} recipe`, model: 'mrp.bom', method: 'write', args: [[r.id], { active: false }] },
   ];
 }

@@ -105,6 +105,11 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
 
   const delivered = async (o: BoardOrder) => {
     setError('');
+    // Only a packed order can be delivered: the add-on's Delivered finishes any delivery still open.
+    if (o.step !== 'packed') {
+      setError('Pack this order first.');
+      return;
+    }
     try {
       await save(deliveredChange(o));
       // The invoice is made now; the payment is chosen on the card that opens.
