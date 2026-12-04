@@ -4,11 +4,15 @@
  * is one new note "food-app-note:<key>=<value>"; the newest note wins and the
  * older ones stay as a history. Kept free of React; the client is passed in.
  */
+import { addonCall, addonHas } from './addon';
 import type { OdooClient } from './odoo';
 import type { NewChange } from './queue';
 
 type Client = Pick<OdooClient, 'call'>;
 
+const EVENT_NOTES = 'fs_crew.food.event.note';
+/** How the add-on names an Odoo event. */
+const eventRef = (id: number) => `event.event:${id}`;
 const prefix = (key: string) => `food-app-note:${key}=`;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
 const unesc = (s: string) =>
@@ -22,6 +26,14 @@ const unesc = (s: string) =>
 
 /** The newest saved value for this key on the record, or undefined when none. */
 export async function loadNote(c: Client, model: string, id: number, key: string): Promise<string | undefined> {
+  if (model === 'event.event' && addonHas('food_event_notes')) {
+    try {
+      const mine = (await c.call(EVENT_NOTES, 'food_event_notes', [eventRef(id)], {})) as Record<string, unknown> | null;
+      if (mine && typeof mine[key] === 'string') return mine[key] as string;
+    } catch {
+      // Fall back to the older notes.
+    }
+  }
   const rows = (await c.call('mail.message', 'search_read', [[['model', '=', model], ['res_id', '=', id], ['body', 'ilike', prefix(key)]]], { fields: ['body'], order: 'id desc', limit: 1 })) as { id: number; body?: unknown }[];
   const body = typeof rows[0]?.body === 'string' ? rows[0].body : '';
   const at = body.indexOf(prefix(key));
@@ -49,6 +61,7 @@ export async function loadNotes(c: Client, model: string, ids: number[], key: st
 
 /** Saves a value as a new note on the record. Posted once even if sent twice. */
 export function noteChange(model: string, id: number, key: string, value: string, now = Date.now()): NewChange {
+  if (model === 'event.event' && addonHas('food_event_notes')) return addonCall(`Save ${key.split('.')[0]} note`, EVENT_NOTES, 'food_save_event_note', [eventRef(id), key, value]);
   return {
     label: `Save ${key.split('.')[0]} note`,
     model,

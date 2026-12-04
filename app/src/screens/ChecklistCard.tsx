@@ -26,7 +26,10 @@ export function ChecklistCard({ batchId, batchName }: { batchId: number; batchNa
     load();
   }, [load]);
 
-  const waiting = new Set(items.filter((i) => i.step?.kind === 'note' && (i.step as { resId: number }).resId === batchId).map((i) => (i.step as { tag: string }).tag));
+  const waiting = new Set([
+    ...items.filter((i) => i.step?.kind === 'note' && (i.step as { resId: number }).resId === batchId).map((i) => (i.step as { tag: string }).tag),
+    ...items.filter((i) => i.model === 'fs_crew.food.batch.step' && i.args[0] === batchId).map((i) => `step:${String(i.args[1])}`),
+  ]);
 
   const tick = async (r: StepRow) => {
     setError('');
@@ -43,7 +46,7 @@ export function ChecklistCard({ batchId, batchName }: { batchId: number; batchNa
       {offline && !rows ? <Body muted>No signal. The checklist shows when the phone is back online.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {rows?.map((r) => {
-        const pending = waiting.has(`food-app-step-${batchId}-${r.index}`);
+        const pending = waiting.has(`food-app-step-${batchId}-${r.index}`) || waiting.has(`step:${r.name}`);
         return <SwitchRow key={r.index} title={r.name} detail={r.done ? (r.by ? `Done by ${r.by}` : 'Done') : pending ? 'Saved on the phone' : undefined} value={r.done || pending} disabled={r.done || pending} onChange={() => tick(r)} testID={`step-${r.index}`} />;
       })}
     </Card>

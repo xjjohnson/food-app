@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.140',
+    changes: ['With the FS Crew add-on on your Odoo, batch checklist ticks, Delivered and Picked up, order feedback, the reason for a new recipe version, and market day and event lists are saved as real Odoo records (who and when included) instead of notes. Older notes still show. Delivered now only works on a packed order. Without the add-on nothing changes.'],
+    test: ['With the add-on: tick a step on a batch, mark a packed order Delivered, rate an order, save a new recipe version with a reason, and save a market day list. Each shows as done, and in Odoo it is a record, not a note. An order still to pack cannot be marked Delivered. Without the add-on all of these save notes as before.'],
+  },
+  {
     release: '0.1.139',
     changes: ['With the FS Crew add-on on your Odoo, the app keeps its saved settings there, so helpers can save them too, not only Odoo admins. Management, Odoo setup, Settings in the add-on: shows a count, then one tap copies your saved settings across. Old copies stay. Without the add-on nothing changes.'],
     test: ['With the add-on: Management, Odoo setup, Settings in the add-on shows how many it will copy. Tap Copy settings. Then sign in as a helper and change Payment accounts or a product’s nutrition notes: it saves. Without the add-on that card is not there and settings work as before.'],

@@ -8,6 +8,7 @@
  *
  * Kept free of React; the client is passed in.
  */
+import { addonCall, addonHas } from './addon';
 import { loadSettings, settingChange } from './appSettings';
 import type { Section } from './odooForm';
 import type { OdooClient } from './odoo';
@@ -167,6 +168,7 @@ export async function loadCarriers(c: Client): Promise<Carrier[]> {
 
 /** How an order went: stars and a comment, as one note on the order (once). */
 export function feedbackChange(orderId: number, orderName: string, stars: number, comment: string): NewChange {
+  if (addonHas('food_order_feedback')) return addonCall(`How ${orderName} went`, 'fs_crew.food.order.feedback', 'food_save_feedback', [orderId, stars, comment.trim()]);
   const tag = `food-app-feedback-${orderId}`;
   return {
     label: `How ${orderName} went`,
@@ -179,6 +181,14 @@ export function feedbackChange(orderId: number, orderName: string, stars: number
 
 /** The stars on an order, or null when none was recorded. */
 export async function loadFeedback(c: Client, orderId: number): Promise<number | null> {
+  if (addonHas('food_order_feedback')) {
+    try {
+      const [f] = (await c.call('fs_crew.food.order.feedback', 'search_read', [[['sale_order_id', '=', orderId]]], { fields: ['stars'], limit: 1 })) as { stars?: number }[];
+      if (f && typeof f.stars === 'number' && f.stars > 0) return f.stars;
+    } catch {
+      // Fall back to the older note.
+    }
+  }
   const m = (await c.call('mail.message', 'search_read', [[['model', '=', 'sale.order'], ['res_id', '=', orderId], ['body', 'ilike', `food-app-feedback-${orderId}`]]], { fields: ['body'], limit: 1 })) as { body?: string }[];
   const hit = /\((\d) of 5\)/.exec(String(m[0]?.body ?? ''));
   return hit ? Number(hit[1]) : null;

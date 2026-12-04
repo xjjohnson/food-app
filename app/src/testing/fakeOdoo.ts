@@ -227,6 +227,84 @@ export class FakeOdoo {
     return id;
   }
 
+  /** Every add-on save as [model, method, request id]. */
+  addonCalls: { model: string; method: string; requestId: string }[] = [];
+
+  /** The food add-on's record calls. Undefined when the call is not one of them. */
+  private foodAddon(user: FakeUser, model: string, method: string, args: unknown[], kw: Record<string, unknown>): unknown {
+    const rid = typeof kw.request_id === 'string' ? kw.request_id : '';
+    const once = (fn: () => unknown, key = `${model}.${method}`) => {
+      if (rid && this.addonRequests.has(`${key}:${rid}`)) return this.addonRequests.get(`${key}:${rid}`);
+      const out = fn();
+      this.addonCalls.push({ model, method, requestId: rid });
+      if (rid) this.addonRequests.set(`${key}:${rid}`, out);
+      return out;
+    };
+    const need = () => {
+      if (!this.addon) throw { message: 'Odoo Server Error', data: { name: 'KeyError', message: `Object ${model} doesn't exist` } };
+    };
+    if (model === 'fs_crew.request.once' && method === 'fs_crew_create_once') {
+      need();
+      const [id, target, vals] = args as [string, string, Record<string, unknown>];
+      const key = `once:${id}`;
+      if (this.addonRequests.has(key)) return { id: this.addonRequests.get(key), created: false };
+      const made = this.create(target, vals);
+      this.addonRequests.set(key, made);
+      this.addonCalls.push({ model: target, method: 'create', requestId: id });
+      return { id: made, created: true };
+    }
+    if (model === 'fs_crew.food.batch.step') {
+      need();
+      const t = (this.tables[model] ??= []);
+      if (method === 'food_batch_steps') return t.filter((r) => r.production_id === args[0]).map((r) => ({ step: r.step, sequence: r.sequence, doneBy: r.by, doneAt: '2026-12-04 10:00:00' }));
+      if (method === 'food_tick_step')
+        return once(() => {
+          const [pid, step] = args as [number, string];
+          if (kw.done !== false && !t.some((r) => r.production_id === pid && r.step === step)) this.create(model, { production_id: pid, step, sequence: kw.sequence ?? 10, by: user.name });
+          return t.filter((r) => r.production_id === pid);
+        });
+    }
+    if (model === 'sale.order' && method === 'food_mark_delivered') {
+      need();
+      return once(() => {
+        const id = (args[0] as number[])[0]!;
+        const order = this.tables['sale.order']!.find((o) => o.id === id)!;
+        if (!order.fs_crew_delivered_at) {
+          for (const p of this.tables['stock.picking']!.filter((x) => x.origin === order.name && x.state !== 'done')) p.state = 'done';
+          Object.assign(order, { fs_crew_delivered_at: '2026-12-04 10:00:00', fs_crew_delivered_by_id: [user.id, user.name], fs_crew_picked_up: !!kw.picked_up });
+        }
+        return { id, deliveredAt: order.fs_crew_delivered_at, deliveredBy: user.name, pickedUp: !!order.fs_crew_picked_up };
+      }, 'sale.order.food_mark_delivered');
+    }
+    if (model === 'fs_crew.food.order.feedback' && method === 'food_save_feedback') {
+      need();
+      return once(() => {
+        const t = (this.tables[model] ??= []);
+        const [oid, stars, comment] = args as [number, number, string];
+        const old = t.find((r) => r.sale_order_id === oid);
+        if (old) Object.assign(old, { stars, comment });
+        else this.create(model, { sale_order_id: oid, stars, comment });
+        return { stars, comment };
+      });
+    }
+    if (model === 'fs_crew.food.event.note') {
+      need();
+      const t = (this.tables[model] ??= []);
+      const notes = (event: string) => {
+        const out: Record<string, string> = {};
+        for (const r of [...t].reverse()) if (r.event === event) out[r.key as string] ??= r.value as string;
+        return out;
+      };
+      if (method === 'food_event_notes') return notes(args[0] as string);
+      if (method === 'food_save_event_note')
+        return once(() => {
+          this.create(model, { event: args[0], key: args[1], value: args[2] });
+          return notes(args[0] as string);
+        });
+    }
+    return undefined;
+  }
+
   private model(uid: number, model: string, method: string, args: unknown[], kw: Record<string, unknown>): unknown {
     this.calls.push({ model, method, args, kwargs: kw, uid });
     const why = this.refuse[`${model}.${method}`];
@@ -260,6 +338,8 @@ export class FakeOdoo {
         return out;
       }
     }
+    const food = this.foodAddon(user, model, method, args, kw);
+    if (food !== undefined) return food;
     if (model === 'fs_crew.status') {
       if (!this.addon) throw { message: 'Odoo Server Error', data: { name: 'KeyError', message: "Object fs_crew.status doesn't exist" } };
       if (method === 'get_status') return this.addon;

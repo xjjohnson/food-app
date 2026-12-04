@@ -9,6 +9,7 @@
  * in.
  */
 import type { OdooClient } from './odoo';
+import type { NewChange } from './queue';
 
 type Client = Pick<OdooClient, 'call'>;
 
@@ -78,3 +79,13 @@ export const setActiveAddon = (s: AddonStatus) => {
 
 /** True when the add-on lists this feature right now. False with no add-on or no answer yet. */
 export const addonHas = (feature: string): boolean => hasFeature(active, feature);
+
+/** A save made as a plain call to an add-on method, with a request id so a resend does nothing. */
+export function addonCall(label: string, model: string, method: string, args: unknown[], kwargs: Record<string, unknown> = {}, requestId = newRequestId()): NewChange {
+  return { label, model, method, args, kwargs: { ...kwargs, request_id: requestId } };
+}
+
+/** Makes one add-on record, once: `vals` for `model`, remembered by request id (core's create-once call). */
+export function addonCreateOnce(label: string, model: string, vals: Record<string, unknown>, requestId = newRequestId()): NewChange {
+  return { label, model: 'fs_crew.request.once', method: 'fs_crew_create_once', args: [requestId, model, vals] };
+}
