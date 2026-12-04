@@ -39,18 +39,20 @@ export type Step =
     }
   /** The same, for an order that already exists in Odoo (made on the Purchase orders screen). */
   | { kind: 'orderbill'; orderId: number; date: string; journalId: number | null }
+  /** Receive and bill in one call to the add-on (food_receive_and_bill). The token finds the order. */
+  | { kind: 'receivebill'; token: string; date: string; journalId: number | null; lines: { productId: number; qty: number; lot: string; useBy: string }[] }
   | ExpenseStep
   | { kind: 'saleinvoice'; orderId: number }
   /** Invoice an order, post it, and optionally mark it paid (pay on delivery). */
-  | { kind: 'salepay'; orderId: number; date: string; journalId: number | null }
+  | { kind: 'salepay'; orderId: number; date: string; journalId: number | null; via?: 'addon'; requestId?: string }
   /** `via: 'addon'` saves to the FS Crew add-on's settings (with this request id); without it, to Odoo's system parameters. */
   | { kind: 'setting'; key: string; value: string; via?: 'addon'; requestId?: string }
   /** A picture on a record. `uri` is the file waiting on the phone. */
-  | { kind: 'photo'; model: string; resId: number; name: string; uri: string }
+  | { kind: 'photo'; model: string; resId: number; name: string; uri: string; via?: 'addon' }
   /** The picture on a product itself (what the shop and Point of Sale show). `uri` is the file waiting on the phone. */
-  | { kind: 'productimage'; templateId: number; uri: string }
-  | { kind: 'count'; quantId: number; counted: number; expected: number }
-  | { kind: 'move'; token: string; productId: number; lotId: number; qty: number; fromId: number; toId: number }
+  | { kind: 'productimage'; templateId: number; uri: string; via?: 'addon'; requestId?: string }
+  | { kind: 'count'; quantId: number; counted: number; expected: number; via?: 'addon'; requestId?: string }
+  | { kind: 'move'; token: string; productId: number; lotId: number; qty: number; fromId: number; toId: number; via?: 'addon' }
   | {
       /** A note on a record's chatter, posted once (Delivered on the sold board). */
       kind: 'note';
@@ -136,6 +138,11 @@ async function pay(c: Client, step: Extract<Step, { kind: 'pay' }>): Promise<voi
 
 /** Pay on delivery: makes the order's invoice if missing, posts it, and registers the payment if a journal was chosen. */
 async function runSalePay(c: Client, step: Extract<Step, { kind: 'salepay' }>): Promise<void> {
+  if (step.via === 'addon') {
+    // The order is already delivered and marked by the board; the add-on keeps that, makes and posts the invoice and pays it.
+    await c.call('fs_crew.food.actions', 'food_deliver_and_pay', [step.orderId, step.journalId, step.date], { request_id: step.requestId });
+    return;
+  }
   await runSaleInvoice(c, step.orderId);
   const [o] = (await c.call('sale.order', 'read', [[step.orderId]], { fields: ['invoice_ids'] })) as { invoice_ids?: number[] }[];
   const ids = o?.invoice_ids ?? [];
@@ -155,7 +162,20 @@ async function note(c: Client, step: Extract<Step, { kind: 'note' }>): Promise<v
   await c.call(step.model, 'message_post', [[step.resId]], { body: `${step.body} <small>[${step.tag}]</small>`, message_type: 'comment', subtype_xmlid: 'mail.mt_note' });
 }
 
+/** Receives what came and bills it, in one call to the add-on. Safe to send twice: the add-on remembers the request id. */
+async function receiveAndBill(c: Client, step: Extract<Step, { kind: 'receivebill' }>): Promise<void> {
+  const o = await orderByToken(c, step.token);
+  if (!o) throw new Error('The order for this purchase is not in Odoo yet.');
+  await c.call(
+    'fs_crew.food.actions',
+    'food_receive_and_bill',
+    [o.id, step.lines.map((l) => ({ product_id: l.productId, qty: l.qty, ...(l.lot ? { lot: l.lot } : {}), ...(l.useBy ? { use_by: l.useBy } : {}) })), step.journalId, step.date],
+    { request_id: `recv-${step.token}` },
+  );
+}
+
 export async function runStep(c: Client, step: Step): Promise<void> {
+  if (step.kind === 'receivebill') return receiveAndBill(c, step);
   if (step.kind === 'setting') return runSetting(c, step.key, step.value, step.via, step.requestId);
   if (step.kind === 'move') return runMove(c, step);
   if (step.kind === 'count') return runCount(c, step);

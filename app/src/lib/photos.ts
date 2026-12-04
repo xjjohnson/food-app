@@ -6,7 +6,11 @@
  *
  * Kept free of React; the client is passed in.
  */
+import { addonHas, newRequestId } from './addon';
 import { dropPhoto, readPhoto } from './photoFiles';
+
+/** Records whose photo here is an attachment even though the add-on would make it the main picture: keep those as they are. */
+const HAS_MAIN_PICTURE = ['product.template', 'product.product', 'res.partner'];
 import type { NewChange } from './queue';
 import type { OdooClient } from './odoo';
 
@@ -32,12 +36,19 @@ export function photoChange(model: string, resId: number, about: string, uri: st
     model,
     method: 'message_post',
     args: [],
-    step: { kind: 'photo', model, resId, name, uri },
+    step: { kind: 'photo', model, resId, name, uri, ...(addonHas('food_set_photo') && !HAS_MAIN_PICTURE.includes(model) ? { via: 'addon' as const } : {}) },
   };
 }
 
 /** Puts the saved picture on the record as an attachment, once. A missing file with no copy in Odoo is an error. */
-export async function runPhoto(c: Client, s: { model: string; resId: number; name: string; uri: string }): Promise<void> {
+export async function runPhoto(c: Client, s: { model: string; resId: number; name: string; uri: string; via?: 'addon' }): Promise<void> {
+  if (s.via === 'addon') {
+    const pic = await readPhoto(s.uri);
+    if (!pic) throw new Error('The photo file is no longer on this phone, so it could not be sent. Take it again.');
+    await c.call('fs_crew.food.actions', 'food_set_photo', [s.model, s.resId, s.name, pic], { request_id: `photo-${s.name}` });
+    await dropPhoto(s.uri);
+    return;
+  }
   const have = (await c.call('ir.attachment', 'search', [[['res_model', '=', s.model], ['res_id', '=', s.resId], ['name', '=', s.name]]], { limit: 1 })) as number[];
   if (have.length) {
     await dropPhoto(s.uri);
@@ -56,14 +67,19 @@ export function productImageChange(templateId: number, uri: string, productName:
     model: 'product.template',
     method: 'write',
     args: [],
-    step: { kind: 'productimage', templateId, uri },
+    step: { kind: 'productimage', templateId, uri, ...(addonHas('food_set_photo') ? { via: 'addon' as const, requestId: newRequestId() } : {}) },
   };
 }
 
 /** Sets the product's own picture in Odoo. Writing the same picture twice changes nothing. */
-export async function runProductImage(c: Client, s: { templateId: number; uri: string }): Promise<void> {
+export async function runProductImage(c: Client, s: { templateId: number; uri: string; via?: 'addon'; requestId?: string }): Promise<void> {
   const data = await readPhoto(s.uri);
   if (!data) throw new Error('The photo file is no longer on this phone, so it could not be sent. Take it again.');
+  if (s.via === 'addon') {
+    await c.call('fs_crew.food.actions', 'food_set_photo', ['product.template', s.templateId, 'product.jpg', data], { request_id: s.requestId });
+    await dropPhoto(s.uri);
+    return;
+  }
   await c.call('product.template', 'write', [[s.templateId], { image_1920: data }], {});
   await dropPhoto(s.uri);
 }
