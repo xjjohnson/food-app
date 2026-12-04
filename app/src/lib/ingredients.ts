@@ -11,6 +11,7 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
+import { addonHas } from './addon';
 import { m2oId, type OdooClient } from './odoo';
 import type { NewChange } from './queue';
 import { searchProducts } from './stock';
@@ -186,6 +187,16 @@ export function boughtChanges(supplier: Supplier, lines: BoughtLine[], opts: { b
   const token = (order.args[0] as { origin: string }).origin;
   const label = `${supplier.name}: ${lines.map((l) => `${l.qty} ${l.name}`).join(', ')}`;
   const out: NewChange[] = [{ ...order, label: `Bought from ${label}` }];
+  if (opts.billing && addonHas('food_receive_and_bill')) {
+    out.push({
+      label: `${opts.journalId === null ? 'Receive and bill' : 'Receive and pay'} ${supplier.name}`,
+      model: 'purchase.order',
+      method: 'receive_and_bill',
+      args: [],
+      step: { kind: 'receivebill', token, date: opts.date, journalId: opts.journalId, lines: lines.map((l) => ({ productId: l.productId, qty: l.qty, lot: l.lot, useBy: l.useBy })) },
+    });
+    return out;
+  }
   out.push({
     label: `Receive purchase from ${supplier.name}`,
     model: 'purchase.order',

@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.143',
+    changes: ['With the FS Crew add-on on your Odoo, these jobs are done by Odoo in one step instead of several steps from the phone: receive and bill bought ingredients, invoice and take payment at delivery, apply a stock count, move stock between places, and save a product, batch or lot photo. A resend never does it twice. Without the add-on nothing changes.'],
+    test: ['With the add-on: buy ingredients with a bill and pay: one bill, paid, stock received. Deliver an order and choose Cash: one invoice, paid. Count a line: stock matches. Move stock to Market. Add a product photo. Turn Pretend offline on, do one, turn it off: it goes through once. Without the add-on all of these work as before.'],
+  },
+  {
     release: '0.1.142',
     changes: ['With the FS Crew add-on on your Odoo, people’s roles are read from the add-on’s real Odoo groups instead of Employee tags, and Management, People saves roles there. Until someone is given a role in the add-on, the Employee tags still decide. Costs stay visible as before. Without the add-on nothing changes.'],
     test: ['With the add-on: give a helper a role in Management, People, Save. Sign in as them: they see that role’s screens. Developer, Connection check says roles are read from the add-on once any role is given there. Without the add-on roles still come from Employee tags.'],

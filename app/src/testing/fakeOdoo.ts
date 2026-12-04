@@ -227,6 +227,9 @@ export class FakeOdoo {
     return id;
   }
 
+  /** What the add-on's one-call actions did, for tests. */
+  receivedByAddon: { product_id: number; qty: number; lot?: string; use_by?: string }[] = [];
+  movedByAddon: { product: number; qty: number; from: number; to: number; lot: number | null }[] = [];
   /** Every add-on save as [model, method, request id]. */
   addonCalls: { model: string; method: string; requestId: string }[] = [];
 
@@ -285,6 +288,60 @@ export class FakeOdoo {
         if (old) Object.assign(old, { stars, comment });
         else this.create(model, { sale_order_id: oid, stars, comment });
         return { stars, comment };
+      });
+    }
+    if (model === 'fs_crew.food.actions') {
+      need();
+      if (!rid) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.UserError', message: 'A request id is needed, so a resend never does this twice.' } };
+      const T = (m: string) => (this.tables[m] ??= []);
+      return once(() => {
+        if (method === 'food_receive_and_bill') {
+          const [poId, lines, journal] = args as [number, { product_id: number; qty: number; lot?: string; use_by?: string }[], number | null, string];
+          const po = T('purchase.order').find((x) => x.id === poId);
+          if (!po) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.UserError', message: 'This purchase order was not found.' } };
+          for (const p of T('stock.picking').filter((x) => x.origin === po.name || (po.picking_ids as number[] | undefined)?.includes(x.id))) p.state = 'done';
+          const bill = this.create('account.move', { name: `BILL/${poId}`, move_type: 'in_invoice', state: 'posted', payment_state: journal ? 'paid' : 'not_paid', invoice_origin: po.name });
+          po.invoice_ids = [...((po.invoice_ids as number[] | undefined) ?? []), bill];
+          this.receivedByAddon.push(...lines);
+          return { pickingIds: [], bill: { id: bill, name: `BILL/${poId}`, state: 'posted', paymentState: journal ? 'paid' : 'not_paid' }, paymentIds: [] };
+        }
+        if (method === 'food_deliver_and_pay') {
+          const [soId, journal] = args as [number, number | null];
+          const so = T('sale.order').find((x) => x.id === soId)!;
+          if (!so.fs_crew_delivered_at) Object.assign(so, { fs_crew_delivered_at: '2026-12-04 10:00:00', fs_crew_delivered_by_id: [1, 'x'], fs_crew_picked_up: false });
+          let inv = T('account.move').find((m) => m.invoice_origin === so.name && m.move_type === 'out_invoice');
+          if (!inv) {
+            const id = this.create('account.move', { name: `INV/${soId}`, move_type: 'out_invoice', state: 'posted', payment_state: 'not_paid', invoice_origin: so.name });
+            so.invoice_ids = [...((so.invoice_ids as number[] | undefined) ?? []), id];
+            inv = T('account.move').find((m) => m.id === id)!;
+          }
+          if (journal && inv.payment_state !== 'paid') {
+            inv.payment_state = 'paid';
+            this.create('account.payment', { journal_id: [journal, 'J'], move_id: inv.id });
+          }
+          return { delivered: {}, invoice: { id: inv.id, paymentState: inv.payment_state }, paymentIds: [] };
+        }
+        if (method === 'food_apply_count') {
+          const q = T('stock.quant').find((x) => x.id === args[0])!;
+          q.quantity = args[1];
+          return { id: q.id, quantity: q.quantity };
+        }
+        if (method === 'food_move_stock') {
+          const id = this.create('stock.picking', { name: 'WH/INT/1', state: 'done', origin: rid, picking_type_code: 'internal' });
+          this.movedByAddon.push({ product: args[0] as number, qty: args[1] as number, from: args[2] as number, to: args[3] as number, lot: (args[4] as number | null) ?? null });
+          return { pickingId: id };
+        }
+        if (method === 'food_set_photo') {
+          const [m, id, name, data] = args as [string, number, string, string];
+          const rec = T(m).find((x) => x.id === id);
+          if (rec && (m === 'product.template' || m === 'product.product' || m === 'res.partner')) {
+            rec.image_1920 = data;
+            return { model: m, id, attachmentId: false };
+          }
+          const att = this.create('ir.attachment', { name, res_model: m, res_id: id, datas: data, mimetype: 'image/jpeg' });
+          return { model: m, id, attachmentId: att };
+        }
+        throw { message: 'Odoo Server Error', data: { name: 'AttributeError', message: `The method ${method} does not exist on fs_crew.food.actions` } };
       });
     }
     if (model === 'fs_crew.food.checklist.step' && method === 'food_checklist_template') {

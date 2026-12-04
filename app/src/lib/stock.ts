@@ -8,6 +8,7 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
+import { addonHas, newRequestId } from './addon';
 import { m2oId, type OdooClient } from './odoo';
 import type { NewChange } from './queue';
 import { addDays } from './production';
@@ -78,7 +79,7 @@ export function countChange(productName: string, line: CountLine, counted: numbe
     model: 'stock.quant',
     method: 'count',
     args: [],
-    step: { kind: 'count', quantId: line.quantId, counted, expected: line.onHand },
+    step: { kind: 'count', quantId: line.quantId, counted, expected: line.onHand, ...(addonHas('food_apply_count') ? { via: 'addon' as const, requestId: newRequestId() } : {}) },
   };
 }
 
@@ -87,11 +88,15 @@ export function countChange(productName: string, line: CountLine, counted: numbe
  * with no signal is applied later, and stock may have been sold or used in
  * between. Then it stops with a plain reason and the person counts again.
  */
-export async function runCount(c: Client, s: { quantId: number; counted: number; expected: number }): Promise<void> {
+export async function runCount(c: Client, s: { quantId: number; counted: number; expected: number; via?: 'addon'; requestId?: string }): Promise<void> {
   const [q] = (await c.call('stock.quant', 'read', [[s.quantId]], { fields: ['quantity'] })) as { quantity?: number }[];
   if (!q) throw new Error('That stock line is no longer in Odoo. Count it again.');
   if (Math.abs(Number(q.quantity ?? 0) - s.expected) > 1e-9 && Math.abs(Number(q.quantity ?? 0) - s.counted) > 1e-9)
     throw new Error(`Stock changed since you counted: you saw ${s.expected}, Odoo now has ${Number(q.quantity ?? 0)}. Count it again.`);
+  if (s.via === 'addon') {
+    await c.call('fs_crew.food.actions', 'food_apply_count', [s.quantId, s.counted], { request_id: s.requestId });
+    return;
+  }
   await c.call('stock.quant', 'write', [[s.quantId], { inventory_quantity: s.counted, inventory_quantity_set: true }], {});
   const todo = (await c.call('stock.quant', 'search', [[['id', '=', s.quantId], ['inventory_quantity_set', '=', true]]])) as number[];
   if (todo.length) await c.call('stock.quant', 'action_apply_inventory', [todo], {});
