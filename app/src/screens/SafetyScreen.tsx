@@ -6,7 +6,7 @@ import { DatePicker } from '../components/DatePicker';
 import { loadSettings, Settings, settingChange } from '../lib/appSettings';
 import { useInnerBack } from '../lib/innerBack';
 import { nutritionKey, nutritionText, RULES_KEY, rulesList, toLine, fromLine } from '../lib/records';
-import { askKind, keepForNext, LOG_KINDS, LogEntry, LogForm, LogKind, LogQuestion, LogValues, loadLogEntries, loadLogForm, loadLogSuggestions, logChange, logDefaults, lotForLog, logProblems, setupLog } from '../lib/surveyLog';
+import { askKind, keepForNext, LOG_KINDS, LogEntry, LogForm, LogKind, LogQuestion, LogValues, loadLogEntries, loadLogForm, loadLogSuggestions, logChange, logDefaults, logProblems, setupLog } from '../lib/surveyLog';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { useRoles } from '../lib/useRoles';
@@ -191,7 +191,7 @@ function LogPage({ kind, onBack, prefill = '' }: { kind: LogKind; onBack: () => 
             onPress={async () => {
               setError('');
               try {
-                const r = await save(logChange(form, values, Date.now(), client && !offline ? await lotForLog(client, form, values) : undefined));
+                const r = await save(logChange(form, values));
                 setNote(SAVED(r.status === 'queued'));
                 setValues(keepForNext(form, values, today, who));
                 await load();

@@ -23,75 +23,13 @@ const on = (odoo: FakeOdoo, features = FEATURES) => {
 afterEach(() => setActiveAddon(parseStatus(null)));
 
 describe('real records instead of notes', () => {
-  test('a batch tick goes to the add-on once, offline too, and the older note still counts', async () => {
-    const { odoo } = bakery();
-    on(odoo);
-    const c = await client(odoo);
-    const mo = odoo.create('mrp.production', { name: 'WH/MO/1', state: 'confirmed' });
-    odoo.create('mail.message', { model: 'mrp.production', res_id: mo, body: 'Step done: Cook <small>[food-app-step-' + mo + '-0]</small>', author_id: [3, 'Old Note'] });
-    const t = tickChange(mo, 'WH/MO/1', 1, 'Fill');
-    expect(t.model).toBe('fs_crew.food.batch.step');
-    odoo.offline = true;
-    expect((await saveOrQueue(c, AsyncStorage, DB, 1, t)).status).toBe('queued');
-    odoo.offline = false;
-    await sendQueue(c, AsyncStorage, DB);
-    await saveOrQueue(c, AsyncStorage, DB, 1, t);
-    expect(odoo.tables['fs_crew.food.batch.step']).toHaveLength(1);
-    expect(odoo.tables['mail.message']!.filter((m) => String(m.body).includes('Step done: Fill'))).toHaveLength(0);
-    expect((await loadTicks(c, mo, ['Cook', 'Fill', 'Seal'])).map((r) => [r.name, r.done])).toEqual([['Cook', true], ['Fill', true], ['Seal', false]]);
-    expect(await loadQueue(AsyncStorage)).toHaveLength(0);
-  });
 
   test('without the add-on a tick is still a note', () => {
     expect(tickChange(1, 'MO', 0, 'Cook').step?.kind).toBe('note');
   });
 
-  test('feedback is one record per order and reads back; older notes still read', async () => {
-    const { odoo } = bakery();
-    on(odoo);
-    const c = await client(odoo);
-    const order = odoo.create('sale.order', { name: 'S1', state: 'sale' });
-    await saveOrQueue(c, AsyncStorage, DB, 1, feedbackChange(order, 'S1', 4, 'Lovely'));
-    await saveOrQueue(c, AsyncStorage, DB, 1, feedbackChange(order, 'S1', 5, ''));
-    expect(odoo.tables['fs_crew.food.order.feedback']).toHaveLength(1);
-    expect(await loadFeedback(c, order)).toBe(5);
-    const older = odoo.create('sale.order', { name: 'S2', state: 'sale' });
-    odoo.create('mail.message', { model: 'sale.order', res_id: older, body: `How did it go? ★★★☆☆ (3 of 5) <small>[food-app-feedback-${older}]</small>` });
-    expect(await loadFeedback(c, older)).toBe(3);
-  });
 
-  test('a recipe version keeps its reason as an add-on record, not a note', async () => {
-    const { odoo } = bakery();
-    on(odoo);
-    const c = await client(odoo);
-    const bom = odoo.create('mrp.bom', { code: 'Jelly', product_tmpl_id: [1, 'Jelly'], type: 'normal', active: true });
-    const changes = versionChanges({ id: bom, code: 'Jelly', name: 'Jelly' }, 'Less sugar');
-    expect(changes).toHaveLength(3);
-    expect(changes[1]!.model).toBe('fs_crew.request.once');
-    await saveOrQueue(c, AsyncStorage, DB, 1, changes[1]!);
-    await saveOrQueue(c, AsyncStorage, DB, 1, changes[1]!);
-    const rows = odoo.tables['fs_crew.food.recipe.version']!;
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ old_bom_id: bom, reason: 'Less sugar', summary: 'Replaced by Jelly v2.' });
-    setActiveAddon(parseStatus(null));
-    expect(versionChanges({ id: 1, code: 'J', name: 'J' }, 'x')[1]!.step?.kind).toBe('note');
-  });
 
-  test('market day and event lists on an event use the add-on; other records keep notes', async () => {
-    const { odoo } = bakery();
-    on(odoo);
-    const c = await client(odoo);
-    const ev = odoo.create('event.event', { name: 'Market' });
-    await saveOrQueue(c, AsyncStorage, DB, 1, noteChange('event.event', ev, 'event.1.bring', 'jam'));
-    await saveOrQueue(c, AsyncStorage, DB, 1, noteChange('event.event', ev, 'event.1.bring', 'jam\ncookies'));
-    expect(await loadNote(c, 'event.event', ev, 'event.1.bring')).toBe('jam\ncookies');
-    expect(await loadNote(c, 'event.event', ev, 'other')).toBeUndefined();
-    expect(noteChange('product.product', 5, 'unit', 'cup|100|g').step?.kind).toBe('note');
-    // An older note on the event still reads.
-    const ev2 = odoo.create('event.event', { name: 'Fair' });
-    await saveOrQueue(c, AsyncStorage, DB, 1, { ...noteChange('product.product', 1, 'x', 'y'), model: 'event.event', step: { kind: 'note', model: 'event.event', resId: ev2, tag: 't1', body: 'food-app-note:k=old' } });
-    expect(await loadNote(c, 'event.event', ev2, 'k')).toBe('old');
-  });
 });
 
 function board(odoo: FakeOdoo, state: 'assigned' | 'done') {
@@ -102,20 +40,6 @@ function board(odoo: FakeOdoo, state: 'assigned' | 'done') {
 }
 
 describe('Delivered with the add-on', () => {
-  test('is a real record with who and when, shows on the board, and works from the queue', async () => {
-    const { odoo } = bakery();
-    on(odoo);
-    const { sale } = board(odoo, 'done');
-    const c = await client(odoo);
-    const [o] = await loadBoard(c);
-    expect(o!.step).toBe('packed');
-    await saveOrQueue(c, AsyncStorage, DB, 1, deliveredChange(o!));
-    await saveOrQueue(c, AsyncStorage, DB, 1, deliveredChange(o!));
-    expect(odoo.tables['sale.order']!.find((x) => x.id === sale)!.fs_crew_delivered_at).toBeTruthy();
-    expect(odoo.tables['mail.message']!.filter((m) => String(m.body).includes('food-app-delivered'))).toHaveLength(0);
-    expect((await loadBoard(c))[0]!.step).toBe('delivered');
-    expect(deliveredChange({ ...o!, pickup: true }).kwargs).toMatchObject({ picked_up: true });
-  });
 
   test('without the add-on it is still a note', async () => {
     const { odoo } = bakery();

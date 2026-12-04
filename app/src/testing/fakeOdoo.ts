@@ -73,8 +73,6 @@ export class FakeOdoo {
    */
   addon: Record<string, unknown> | null = null;
   /** The add-on's settings (key to text) and every save it took. */
-  /** What get_capabilities answers. */
-  capabilities: Record<string, unknown> = { odooVersion: '19.0', odooMajor: 19, apps: { inventory: true, manufacturing: true, sales: true, purchase: true, pointOfSale: true, accounting: true, website: true, surveys: true, expiry: true }, settings: { storageLocations: true, lots: true, expiry: true }, keyFields: {}, costing: [], currency: 'USD' };
   addonSettings = new Map<string, string>();
   addonSaves: { key: string; value: string; requestId: string }[] = [];
   private addonRequests = new Map<string, unknown>();
@@ -430,10 +428,6 @@ export class FakeOdoo {
     if (model === 'fs_crew.status') {
       if (!this.addon) throw { message: 'Odoo Server Error', data: { name: 'KeyError', message: "Object fs_crew.status doesn't exist" } };
       if (method === 'get_status') return this.addon;
-      if (method === 'get_capabilities') {
-        this.addonCalls.push({ model, method, requestId: '' });
-        return this.capabilities;
-      }
     }
     const table = model === 'hr.employee.public' ? this.tables['hr.employee']! : (this.tables[model] ??= []);
     switch (method) {

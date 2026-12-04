@@ -10,7 +10,6 @@
  *
  * Kept free of React; the client is passed in.
  */
-import { addonCall, addonCreateOnce, addonHas } from './addon';
 import type { OdooClient } from './odoo';
 import type { NewChange } from './queue';
 
@@ -77,8 +76,6 @@ export interface LogQuestion {
 }
 
 export interface LogForm {
-  /** Set when this log is kept in the FS Crew add-on instead of a survey: the log's id. */
-  addon?: LogKind['id'];
   surveyId: number;
   title: string;
   questions: LogQuestion[];
@@ -87,27 +84,8 @@ export interface LogForm {
 const TYPES: QType[] = ['char_box', 'text_box', 'numerical_box', 'date', 'simple_choice'];
 
 
-/** The add-on's record for each log, and the feature that switches it on. */
-const ADDON_LOGS: Record<LogKind['id'], { feature: string; model: string }> = {
-  kitchen: { feature: 'food_kitchen_checks', model: 'fs_crew.food.kitchen.check' },
-  tasting: { feature: 'food_tastings', model: 'fs_crew.food.tasting' },
-  shelf: { feature: 'food_shelf_checks', model: 'fs_crew.food.shelf.check' },
-};
-
-/** The same form the survey gives, with ids made up here: question i is i + 1, and a choice is question * 10 + its place. */
-export function addonForm(kind: LogKind): LogForm {
-  return {
-    addon: kind.id,
-    surveyId: 0,
-    title: kind.title,
-    questions: kind.questions.map((q, i) => ({ id: i + 1, title: q.title, type: q.type, choices: (q.choices ?? []).map((v, j) => ({ id: (i + 1) * 10 + j + 1, value: v })) })),
-  };
-}
-
 /** The survey and its questions, or null when it is not made yet. Throws if Odoo has no Surveys app. */
 export async function loadLogForm(c: Client, title: string): Promise<LogForm | null> {
-  const kind = LOG_KINDS.find((k) => k.title === title);
-  if (kind && addonHas(ADDON_LOGS[kind.id].feature)) return addonForm(kind);
   const [s] = (await c.call('survey.survey', 'search_read', [[['title', '=', title]]], { fields: ['title'], limit: 1 })) as { id: number }[];
   if (!s) return null;
   const qs = (await c.call('survey.question', 'search_read', [[['survey_id', '=', s.id], ['is_page', '=', false]]], { fields: ['title', 'question_type', 'sequence'], order: 'sequence asc, id asc' })) as Record<string, unknown>[];
@@ -161,8 +139,7 @@ export function logProblems(form: LogForm, v: LogValues): string[] {
 }
 
 /** One finished entry. Sent once even if the queue sends it twice (the token is in the nickname). */
-export function logChange(form: LogForm, v: LogValues, now = Date.now(), lotId?: number): NewChange {
-  if (form.addon) return addonLogChange(form, v, lotId);
+export function logChange(form: LogForm, v: LogValues, now = Date.now()): NewChange {
   const token = `food-app-log-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const lines: unknown[] = [];
   for (const q of form.questions) {
@@ -184,46 +161,6 @@ export function logChange(form: LogForm, v: LogValues, now = Date.now(), lotId?:
   };
 }
 
-const text = (form: LogForm, v: LogValues, title: string) => (v[form.questions.find((q) => q.title === title)?.id ?? -1] ?? '').trim();
-const choice = (form: LogForm, v: LogValues, title: string) => {
-  const q = form.questions.find((x) => x.title === title);
-  return q?.choices.find((ch) => String(ch.id) === (v[q.id] ?? ''))?.value ?? '';
-};
-const num = (t: string) => (t ? Number(t.replace(',', '.')) : false);
-
-/** One entry as an add-on record, made once (the request id is remembered by the add-on). */
-function addonLogChange(form: LogForm, v: LogValues, lotId?: number): NewChange {
-  const label = `${form.title} entry`;
-  if (form.addon === 'kitchen')
-    return addonCreateOnce(label, ADDON_LOGS.kitchen.model, {
-      fridge_temp: num(text(form, v, 'Fridge temperature (°F)')),
-      freezer_temp: num(text(form, v, 'Freezer temperature (°F)')),
-      surfaces_clean: choice(form, v, 'Surfaces cleaned and sanitized?') === 'Yes',
-      hands_ok: choice(form, v, 'Hands washed, hair and apron covered?') === 'Yes',
-      notes: text(form, v, 'Notes') || false,
-    });
-  if (form.addon === 'tasting') {
-    const who = text(form, v, 'Who tasted it');
-    const comment = [who ? `Tasted by ${who}.` : '', text(form, v, 'Comment')].filter(Boolean).join(' ');
-    return addonCreateOnce(label, ADDON_LOGS.tasting.model, { what: text(form, v, 'Product or batch tasted'), score: num(text(form, v, 'Score (1 to 5)')) || false, comment: comment || false });
-  }
-  const look = ['Look', 'Smell', 'Texture'].map((t) => `${t}: ${choice(form, v, t) || 'not said'}`).join(', ');
-  const notes = [`Batch ${text(form, v, 'Batch number')}, checked ${text(form, v, 'Day checked')}.`, look + '.', text(form, v, 'Notes')].filter(Boolean).join(' ');
-  return addonCreateOnce(label, ADDON_LOGS.shelf.model, { ...(lotId ? { lot_id: lotId } : {}), result: choice(form, v, 'Result') === 'Fail' ? 'off' : 'good', notes });
-}
-
-/** The batch a shelf-life check names, when this Odoo knows it. Only the add-on's shelf check uses it. */
-export async function lotForLog(c: Client, form: LogForm, v: LogValues): Promise<number | undefined> {
-  if (form.addon !== 'shelf') return undefined;
-  const name = text(form, v, 'Batch number');
-  if (!name) return undefined;
-  try {
-    const [lot] = (await c.call('stock.lot', 'search_read', [[['name', '=', name]]], { fields: ['name'], limit: 1 })) as { id: number }[];
-    return lot?.id;
-  } catch {
-    return undefined;
-  }
-}
 
 export interface LogEntry {
   id: number;
@@ -232,43 +169,8 @@ export interface LogEntry {
   answers: { question: string; value: string }[];
 }
 
-const yn = (v: unknown) => (v ? 'Yes' : 'No');
-
-/** The add-on's latest entries, newest first, worded like the form. */
-async function loadAddonEntries(c: Client, form: LogForm, limit: number): Promise<LogEntry[]> {
-  const model = ADDON_LOGS[form.addon!].model;
-  const rows = (await c.call(model, 'search_read', [[]], { order: 'id desc', limit })) as Record<string, unknown>[];
-  return rows.map((r) => {
-    const answers: { question: string; value: string }[] = [];
-    const add = (question: string, value: unknown) => {
-      if (value !== false && value !== undefined && value !== null && value !== '') answers.push({ question, value: String(value) });
-    };
-    if (form.addon === 'kitchen') {
-      add('Fridge temperature (°F)', r.fridge_temp);
-      add('Freezer temperature (°F)', r.freezer_temp);
-      add('Surfaces cleaned and sanitized?', yn(r.surfaces_clean));
-      add('Hands washed, hair and apron covered?', yn(r.hands_ok));
-      add('Notes', r.notes);
-    } else if (form.addon === 'tasting') {
-      add('Product or batch tasted', r.what);
-      add('Score (1 to 5)', r.score);
-      add('Comment', r.comment);
-    } else {
-      add('Result', r.result === 'off' ? 'Fail' : 'Pass');
-      add('Notes', r.notes);
-    }
-    return {
-      id: r.id as number,
-      when: typeof r.date === 'string' ? r.date.slice(0, 16) : '',
-      by: Array.isArray(r.user_id) ? String(r.user_id[1] ?? '') : '',
-      answers,
-    };
-  });
-}
-
 /** The latest entries, newest first. */
 export async function loadLogEntries(c: Client, form: LogForm, limit = 20): Promise<LogEntry[]> {
-  if (form.addon) return loadAddonEntries(c, form, limit);
   const inputs = (await c.call('survey.user_input', 'search_read', [[['survey_id', '=', form.surveyId], ['state', '=', 'done']]], { fields: ['create_date', 'create_uid'], order: 'id desc', limit })) as Record<string, unknown>[];
   if (!inputs.length) return [];
   const lines = (await c.call('survey.user_input.line', 'search_read', [[['user_input_id', 'in', inputs.map((i) => i.id)]]], { fields: ['user_input_id', 'question_id', 'answer_type', 'value_char_box', 'value_text_box', 'value_numerical_box', 'value_date', 'suggested_answer_id'] })) as Record<string, unknown>[];
