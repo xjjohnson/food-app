@@ -11,6 +11,7 @@ import { BUILD_INFO } from '../lib/appVersion';
 import { runInnerBack } from '../lib/innerBack';
 import { describeError, log } from '../lib/log';
 import { restoreBeta } from '../lib/updateChannel';
+import { AddonProvider } from '../lib/useAddon';
 import { BadgeProvider } from '../lib/useBadges';
 import { BrandProvider, useBrand } from '../lib/useBrand';
 import { OdooProvider } from '../lib/useOdoo';
@@ -62,13 +63,15 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <OdooProvider>
         <BrandProvider>
-          <RolesProvider>
-            <QueueProvider>
-              <BadgeProvider>
-                <Shell />
-              </BadgeProvider>
-            </QueueProvider>
-          </RolesProvider>
+          <AddonProvider>
+            <RolesProvider>
+              <QueueProvider>
+                <BadgeProvider>
+                  <Shell />
+                </BadgeProvider>
+              </QueueProvider>
+            </RolesProvider>
+          </AddonProvider>
         </BrandProvider>
       </OdooProvider>
     </SafeAreaProvider>

@@ -19,6 +19,7 @@ import { deviceSecrets } from '../lib/secrets';
 import { doneCount, loadTicks, setTick, Ticks } from '../lib/testChecklist';
 import { testNoteChange } from '../lib/testNote';
 import { readBeta, setBeta } from '../lib/updateChannel';
+import { useAddon } from '../lib/useAddon';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { useRoles } from '../lib/useRoles';
@@ -273,6 +274,26 @@ function QueueCard() {
 /* ------------------------------------------------------- Clean up test data */
 
 /** Owner only. Odoo's own addon does the deleting; this asks, shows counts, and asks twice. */
+/** What the optional FS Crew add-on on this Odoo can do. Read only. */
+function AddonCard() {
+  const { status } = useAddon();
+  return (
+    <Card title="Add-on" testID="dev-addon">
+      <Body muted>The optional FS Crew add-on in Odoo. The app works without it and uses a feature only when the add-on lists it.</Body>
+      {status.present ? (
+        <>
+          <Row title="Add-on version" value={status.version || 'unknown'} testID="addon-version" />
+          {status.tooNew ? <Body>This add-on needs a newer app. Its features are not used until the app is updated.</Body> : null}
+          {status.restartPending ? <Body>The add-on is waiting for Odoo to restart to finish an update.</Body> : null}
+          <Row title="Features on" value={String(status.features.length)} detail={status.features.join(', ') || 'None'} testID="addon-features" />
+        </>
+      ) : (
+        <Row title="Not installed" detail="The app uses its own ways of saving." testID="addon-none" />
+      )}
+    </Card>
+  );
+}
+
 function CleanupCard() {
   const { client } = useOdoo();
   const { mine } = useRoles();
@@ -519,6 +540,7 @@ export function DeveloperScreen() {
       <CheckCard />
       <QueueCard />
       <SwitchesCard />
+      <AddonCard />
       <CleanupCard />
       <UpdatesCard />
       <TestListCard />
