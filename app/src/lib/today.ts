@@ -4,6 +4,7 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
+import { addonHas } from './addon';
 import { loadRules } from './ingredients';
 import type { OdooClient } from './odoo';
 import { loadAlerting } from './stock';
@@ -57,14 +58,37 @@ export async function loadToday(c: Client, roles: Roles): Promise<TodayItem[]> {
       })(),
     );
   };
-  await add({ id: 'batches', title: 'Batches to make or finish', area: 'production', role: 'production' }, () => count(c, 'mrp.production', [['state', 'in', ['confirmed', 'progress', 'to_close']]]));
+  // With the add-on, the two counts it works out the same way as the app come from one call.
+  let fromAddon: Promise<{ batchesOpen: number; unpaidInvoices: number }> | null = null;
+  const addonCounts = () =>
+    (fromAddon ??= (c.call('fs_crew.food.reports', 'food_badge_counts', [], {}) as Promise<{ batchesOpen: number; unpaidInvoices: number }>));
+  const useAddon = addonHas('food_badge_counts');
+  await add({ id: 'batches', title: 'Batches to make or finish', area: 'production', role: 'production' }, async () => {
+    if (useAddon) {
+      try {
+        return Number((await addonCounts()).batchesOpen) || 0;
+      } catch {
+        // Count it the usual way.
+      }
+    }
+    return count(c, 'mrp.production', [['state', 'in', ['confirmed', 'progress', 'to_close']]]);
+  });
   // The same count as the To pack button on Sell: every delivery not packed yet, due today or later.
   await add({ id: 'orders', title: 'Orders to pack', area: 'orders', go: 'board:pack', role: 'shipping' }, async () => (await loadOrderStatus(c)).toPack);
   await add({ id: 'expiring', title: 'Batches close to their use-by date', area: 'stock', role: 'inventory' }, async () => (await loadAlerting(c)).length);
   await add({ id: 'low', title: 'Ingredients running low', area: 'ingredients', role: 'inventory' }, async () => (await loadRules(c, true)).length);
   await add({ id: 'deliveries', title: 'Deliveries to check in', area: 'ingredients', role: 'inventory' }, () => count(c, 'stock.picking', [['picking_type_code', '=', 'incoming'], ['state', '=', 'assigned']]));
   await add({ id: 'web-new', title: 'New website orders (last 3 days)', area: 'orders', role: 'shipping' }, () => count(c, 'sale.order', [['website_id', '!=', false], ['state', '=', 'sale'], ['date_order', '>=', `${new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)} 00:00:00`]]));
-  await add({ id: 'owed', title: 'Invoices not paid yet', area: 'invoices', role: 'sales' }, () => count(c, 'account.move', [['move_type', '=', 'out_invoice'], ['state', '=', 'posted'], ['payment_state', 'in', ['not_paid', 'partial']]]));
+  await add({ id: 'owed', title: 'Invoices not paid yet', area: 'invoices', role: 'sales' }, async () => {
+    if (useAddon) {
+      try {
+        return Number((await addonCounts()).unpaidInvoices) || 0;
+      } catch {
+        // Count it the usual way.
+      }
+    }
+    return count(c, 'account.move', [['move_type', '=', 'out_invoice'], ['state', '=', 'posted'], ['payment_state', 'in', ['not_paid', 'partial']]]);
+  });
   await add({ id: 'out-today', title: 'Deliveries and pickups due today', area: 'orders', role: 'shipping' }, () => count(c, 'stock.picking', [['picking_type_code', '=', 'outgoing'], ['state', 'in', ['assigned', 'confirmed', 'waiting']], ['scheduled_date', '<=', `${new Date().toISOString().slice(0, 10)} 23:59:59`]]));
   return (await Promise.all(jobs)).filter((x): x is TodayItem => x !== null);
 }
