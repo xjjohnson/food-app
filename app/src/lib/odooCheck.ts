@@ -6,6 +6,7 @@
  *
  * Kept free of React; the client is passed in.
  */
+import { loadCapabilities } from './addon';
 import { costingLines, loadCosting } from './costing';
 import type { OdooClient } from './odoo';
 
@@ -61,23 +62,44 @@ async function installedModules(c: Client, names: string[]): Promise<Set<string>
   }
 }
 
+/** Odoo app (module name) to the add-on's name for it. Apps not listed here are asked about the usual way. */
+const CAP_APP: Record<string, string> = {
+  mrp: 'manufacturing',
+  stock: 'inventory',
+  sale_management: 'sales',
+  website_sale: 'website',
+  purchase: 'purchase',
+  point_of_sale: 'pointOfSale',
+  account: 'accounting',
+  survey: 'surveys',
+  product_expiry: 'expiry',
+};
+
 export async function checkOdoo(c: Client): Promise<CheckReport> {
   const lines: CheckLine[] = [];
   const v = c.session.serverVersion;
   const major = parseInt(v, 10);
   lines.push({ label: 'Odoo version', ok: major === 19, note: v ? (major === 19 ? `Odoo ${v}` : `Odoo ${v}. The app is built for Odoo 19.`) : "Odoo didn't say its version." });
 
+  // With the add-on, one call tells what is installed to anyone signed in (the module list needs more rights).
+  const caps = await loadCapabilities(c);
   const mods = await installedModules(c, [...NEEDED_APPS.map((a) => a.module), 'product_expiry', ...FEATURE_ADDONS.flatMap((f) => (f.module ? [f.module] : []))]);
+  const has = async (module: string | undefined, model: string | undefined): Promise<boolean> => {
+    if (mods && module) return mods.has(module);
+    if (caps && module && CAP_APP[module]) return caps.apps[CAP_APP[module]!] === true;
+    return model ? c.hasModel(model) : false;
+  };
   for (const a of NEEDED_APPS) {
-    const ok = mods ? mods.has(a.module) : await c.hasModel(a.model);
+    const ok = await has(a.module, a.model);
     lines.push({ group: 'Core', label: a.label, ok, note: ok ? 'Installed' : 'Not found. Install it in Odoo Apps if this feature is needed.' });
   }
 
   // Lots and use-by dates: read only. The app never switches these on.
-  const lots = await c.hasGroup('stock.group_production_lot');
+  const lots = caps && 'lots' in caps.settings ? caps.settings.lots === true : await c.hasGroup('stock.group_production_lot');
   lines.push({ group: 'Core', label: 'Batch numbers (lots)', ok: lots, note: lots ? 'On' : 'Off. Turn on Inventory > Settings > Lots & Serial Numbers in Odoo.' });
   let expiry = mods ? mods.has('product_expiry') : false;
-  if (!mods) {
+  if (!mods && caps && ('expiry' in caps.apps || 'expiry' in caps.settings)) expiry = caps.apps.expiry === true || caps.settings.expiry === true;
+  else if (!mods) {
     const f = (await c.call('stock.lot', 'fields_get', [['expiration_date']], { attributes: ['type'] }).catch(() => null)) as Record<string, unknown> | null;
     expiry = !!f && 'expiration_date' in f;
   }
@@ -87,8 +109,9 @@ export async function checkOdoo(c: Client): Promise<CheckReport> {
   for (const f of FEATURE_ADDONS) {
     let ok = false;
     try {
-      if (f.groupXml) ok = await c.hasGroup(f.groupXml);
-      else ok = mods && f.module ? mods.has(f.module) : f.model ? await c.hasModel(f.model) : false;
+      if (f.groupXml === 'stock.group_stock_multi_locations' && caps && 'storageLocations' in caps.settings) ok = caps.settings.storageLocations === true;
+      else if (f.groupXml) ok = await c.hasGroup(f.groupXml);
+      else ok = await has(f.module, f.model);
     } catch {
       ok = false;
     }

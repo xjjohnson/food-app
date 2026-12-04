@@ -89,3 +89,26 @@ export function addonCall(label: string, model: string, method: string, args: un
 export function addonCreateOnce(label: string, model: string, vals: Record<string, unknown>, requestId = newRequestId()): NewChange {
   return { label, model: 'fs_crew.request.once', method: 'fs_crew_create_once', args: [requestId, model, vals] };
 }
+
+export interface Capabilities {
+  odooVersion: string;
+  /** Which Odoo apps are installed, by the add-on's names (inventory, manufacturing, sales, purchase, pointOfSale, accounting, website, surveys, expiry, ...). */
+  apps: Record<string, boolean>;
+  /** Which Odoo settings are on (storageLocations, lots, expiry, ...). */
+  settings: Record<string, boolean>;
+}
+
+const flags = (v: unknown): Record<string, boolean> =>
+  v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, x === true])) : {};
+
+/** What this Odoo has, read by one call to the add-on. null when the add-on does not offer it or Odoo would not say. Read only. */
+export async function loadCapabilities(c: Client): Promise<Capabilities | null> {
+  if (!addonHas('capabilities')) return null;
+  try {
+    const r = (await c.call('fs_crew.status', 'get_capabilities', [], {})) as Record<string, unknown> | null;
+    if (!r || typeof r !== 'object') return null;
+    return { odooVersion: str(r.odooVersion), apps: flags(r.apps), settings: flags(r.settings) };
+  } catch {
+    return null;
+  }
+}
