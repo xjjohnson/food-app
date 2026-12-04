@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
-import { AddonStatus, hasFeature, loadAddonStatus, NO_ADDON } from './addon';
+import { AddonStatus, hasFeature, loadAddonStatus, NO_ADDON, setActiveAddon } from './addon';
 import { useOdoo } from './useOdoo';
 
 const KEY = 'addon/status/v1';
@@ -49,6 +49,7 @@ export function AddonProvider({ children }: { children: ReactNode }) {
     };
   }, [client, db, offline]);
 
+  setActiveAddon(status);
   const api = useMemo<Api>(() => ({ status, has: (f) => hasFeature(status, f) }), [status]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

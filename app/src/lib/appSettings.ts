@@ -11,6 +11,7 @@
  *
  * Kept free of React; the client is passed in.
  */
+import { addonHas, newRequestId } from './addon';
 import type { OdooClient } from './odoo';
 import type { NewChange } from './queue';
 
@@ -22,6 +23,10 @@ export const PARAM_PREFIX = 'food_app.';
 const MOVED_KEY = `${PARAM_PREFIX}moved_from_contact`;
 
 export type Settings = Record<string, string>;
+
+/** In the add-on's settings every key of the app starts with this. */
+export const ADDON_PREFIX = 'food.';
+const SETTING_MODEL = 'fs_crew.app.setting';
 
 const strip = (html: string) =>
   html
@@ -60,8 +65,16 @@ async function loadParams(c: Client): Promise<{ id: number; key: string; value: 
   return rows.map((r) => ({ id: r.id, key: r.key, value: typeof r.value === 'string' ? r.value : '' }));
 }
 
-/** The settings. Before the move, the old contact's lines are read as well. {} when nothing can be read. */
-export async function loadSettings(c: Client): Promise<Settings> {
+/** What the add-on's settings hold for this app, without the prefix. Empty values are left out. */
+export async function loadAddonSettings(c: Client): Promise<Settings> {
+  const all = (await c.call(SETTING_MODEL, 'fs_crew_settings', [], {})) as Record<string, unknown> | null;
+  const out: Settings = {};
+  for (const [k, v] of Object.entries(all ?? {})) if (k.startsWith(ADDON_PREFIX) && typeof v === 'string' && v !== '') out[k.slice(ADDON_PREFIX.length)] = v;
+  return out;
+}
+
+/** The settings kept the older way: system parameters, and before them the old contact's lines. {} when nothing can be read. */
+export async function loadOldSettings(c: Client): Promise<Settings> {
   let params: { key: string; value: string }[] = [];
   try {
     params = await loadParams(c);
@@ -74,20 +87,37 @@ export async function loadSettings(c: Client): Promise<Settings> {
   return out;
 }
 
+/** The settings. With the add-on's settings on, what it holds wins and older lines not moved yet still show. */
+export async function loadSettings(c: Client): Promise<Settings> {
+  const old = await loadOldSettings(c);
+  if (!addonHas('settings')) return old;
+  try {
+    return { ...old, ...(await loadAddonSettings(c)) };
+  } catch {
+    return old;
+  }
+}
+
 /** Saves one setting in Odoo's system settings. An empty value removes it. Goes through the queue. */
 /** Kept so a save queued by an earlier version still goes through. Nothing new uses it. */
 export function settingChange(key: string, value: string): NewChange {
+  const addon = addonHas('settings');
   return {
     label: `Setting ${key} = ${value}`,
-    model: 'ir.config_parameter',
-    method: 'write',
+    model: addon ? SETTING_MODEL : 'ir.config_parameter',
+    method: addon ? 'fs_crew_save_setting' : 'write',
     args: [],
-    step: { kind: 'setting', key, value },
+    step: { kind: 'setting', key, value, ...(addon ? { via: 'addon' as const, requestId: newRequestId() } : {}) },
   };
 }
 
 /** Runs a setting step: finds the one line and changes it. Safe to run twice. */
-export async function runSetting(c: Client, key: string, value: string): Promise<void> {
+export async function runSetting(c: Client, key: string, value: string, via?: 'addon', requestId?: string): Promise<void> {
+  if (via === 'addon') {
+    // The add-on cannot delete a key: a cleared setting is saved empty, and empty reads as not set.
+    await c.call(SETTING_MODEL, 'fs_crew_save_setting', [`${ADDON_PREFIX}${key}`, value], requestId ? { request_id: requestId } : {});
+    return;
+  }
   const full = `${PARAM_PREFIX}${key}`;
   const [p] = (await c.call('ir.config_parameter', 'search_read', [[['key', '=', full]]], { fields: ['value'], limit: 1 })) as { id: number }[];
   if (!value) {
@@ -108,4 +138,50 @@ export async function movedFromContact(c: Client): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Keys the add-on should have before anyone but the Owner saves them (the others are made when the Owner first saves). */
+export const KNOWN_KEYS = ['pay_journals', 'cottage.rules'];
+
+export interface AddonMovePlan {
+  /** Older lines the add-on does not hold yet. */
+  toMove: { key: string; value: string }[];
+  /** Lines the add-on already holds (left alone, never overwritten). */
+  already: number;
+  /** Keys that will be made empty so helpers can save them later. */
+  toMake: string[];
+}
+
+/** What the owner's tap would do, counted first. Writes nothing. */
+export async function planAddonMove(c: Client): Promise<AddonMovePlan> {
+  const old = await loadOldSettings(c);
+  const mine = await loadAddonSettings(c);
+  const all = (await c.call(SETTING_MODEL, 'fs_crew_settings', [], {})) as Record<string, unknown> | null;
+  const have = (k: string) => Object.prototype.hasOwnProperty.call(all ?? {}, `${ADDON_PREFIX}${k}`);
+  const toMove = Object.entries(old).filter(([k]) => !(k in mine)).map(([key, value]) => ({ key, value }));
+  const toMake = KNOWN_KEYS.filter((k) => !have(k) && !(k in old));
+  return { toMove, already: Object.keys(mine).length, toMake };
+}
+
+/** Copies older lines into the add-on and makes the known keys. Never overwrites a value the add-on has. Safe to run twice. */
+export async function moveToAddon(c: Client): Promise<{ moved: number; failed: number }> {
+  const plan = await planAddonMove(c);
+  let moved = 0;
+  let failed = 0;
+  for (const { key, value } of plan.toMove) {
+    try {
+      await runSetting(c, key, value, 'addon', `move-${key}`);
+      moved++;
+    } catch {
+      failed++;
+    }
+  }
+  for (const key of plan.toMake) {
+    try {
+      await runSetting(c, key, '', 'addon', `make-${key}`);
+    } catch {
+      failed++;
+    }
+  }
+  return { moved, failed };
 }
