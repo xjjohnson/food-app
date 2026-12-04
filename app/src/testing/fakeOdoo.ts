@@ -344,6 +344,19 @@ export class FakeOdoo {
         throw { message: 'Odoo Server Error', data: { name: 'AttributeError', message: `The method ${method} does not exist on fs_crew.food.actions` } };
       });
     }
+    if (model === 'fs_crew.food.reports' && method === 'food_badge_counts') {
+      need();
+      this.addonCalls.push({ model, method, requestId: '' });
+      const n = (m: string, f: (r: Rec) => boolean) => (this.tables[m] ?? []).filter(f).length;
+      return {
+        batchesOpen: n('mrp.production', (r) => ['confirmed', 'progress', 'to_close'].includes(String(r.state))),
+        toPack: 0,
+        toDeliver: 0,
+        unpaidInvoices: n('account.move', (r) => r.move_type === 'out_invoice' && r.state === 'posted' && ['not_paid', 'partial'].includes(String(r.payment_state))),
+        toReceive: 0,
+        kitchenCheckToday: false,
+      };
+    }
     if (model === 'fs_crew.food.checklist.step' && method === 'food_checklist_template') {
       need();
       return (this.tables[model] ??= []).map((r) => ({ id: r.id, name: r.name }));

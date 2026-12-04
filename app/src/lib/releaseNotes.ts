@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.144',
+    changes: ['With the FS Crew add-on on your Odoo, the Today counts for batches to make and invoices not paid come from one call to the add-on. The numbers are the same. Traceability, the shopping list and the sold list keep using the app’s own reads for now, because the add-on’s versions do not show the same things yet.'],
+    test: ['The Today card and the red dots show the same batch and unpaid-invoice counts with and without the add-on.'],
+  },
+  {
     release: '0.1.143',
     changes: ['With the FS Crew add-on on your Odoo, these jobs are done by Odoo in one step instead of several steps from the phone: receive and bill bought ingredients, invoice and take payment at delivery, apply a stock count, move stock between places, and save a product, batch or lot photo. A resend never does it twice. Without the add-on nothing changes.'],
     test: ['With the add-on: buy ingredients with a bill and pay: one bill, paid, stock received. Deliver an order and choose Cash: one invoice, paid. Count a line: stock matches. Move stock to Market. Add a product photo. Turn Pretend offline on, do one, turn it off: it goes through once. Without the add-on all of these work as before.'],
