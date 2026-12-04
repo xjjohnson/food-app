@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.138',
+    changes: ['The app now checks, after sign-in, whether the optional FS Crew add-on is on your Odoo and what it can do. Nothing looks different yet. Developer, Add-on shows what it found.'],
+    test: ['Developer, Add-on: with the add-on installed it shows the version and its features; without it, it says Not installed. Everything else works as before either way.'],
+  },
+  {
     release: '0.1.137',
     changes: ['When a new app file (APK) is out, a bar shows "New app version" with a Download button. It downloads the APK from the repo\'s Latest APK release; open it and tap Install. Works as an update, so phones on an older APK get it too.'],
     test: ['On a phone with an older APK: open the app. The bar "New app version" shows. Tap Download, open the file, tap Install. After installing, the bar is gone.'],

@@ -67,6 +67,11 @@ export class FakeOdoo {
   productFields = ['expiration_time', 'free_qty'];
   templateFields = ['expiration_time', 'list_price'];
   private nextId = 100;
+  /**
+   * The FS Crew add-on's status answer, or null for an Odoo without it. Set
+   * `addon = fsCrewAddon(['settings', ...])` to switch features on.
+   */
+  addon: Record<string, unknown> | null = null;
   /** False to behave like an Odoo without the food_test_reset addon. */
   cleanupAddon = true;
   /** Cleanup mode (switched on by typing the database name) and what the last clean-up removed. */
@@ -235,6 +240,10 @@ export class FakeOdoo {
       throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'You are not allowed to access Employee.' } };
     }
     if (model === 'food.test.reset') return this.cleanup(user, method, args);
+    if (model === 'fs_crew.status') {
+      if (!this.addon) throw { message: 'Odoo Server Error', data: { name: 'KeyError', message: "Object fs_crew.status doesn't exist" } };
+      if (method === 'get_status') return this.addon;
+    }
     const table = model === 'hr.employee.public' ? this.tables['hr.employee']! : (this.tables[model] ??= []);
     switch (method) {
       case 'search_read':
@@ -517,3 +526,8 @@ export function bakery() {
 }
 
 export const URL = 'https://test.food.example.com';
+
+/** What the add-on's status call answers, with these features on. */
+export function fsCrewAddon(features: string[], extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return { addon: 'fs_crew', version: '0.11.1', compatible: 1, features: ['status', ...features], modules: { fs_crew: '0.11.1' }, restart_pending: false, ...extra };
+}

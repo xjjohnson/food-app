@@ -14,7 +14,7 @@ const DB = 'https://test.food.example.com|food-test';
 function shop(odoo: FakeOdoo) {
   const jelly = odoo.create('product.product', { name: 'Grape jelly' });
   const newer = odoo.create('stock.lot', { name: 'J-NEW', expiration_date: '2027-03-01 12:00:00' });
-  const older = odoo.create('stock.lot', { name: 'J-OLD', expiration_date: '2026-12-01 12:00:00' });
+  const older = odoo.create('stock.lot', { name: 'J-OLD', expiration_date: '2027-01-15 12:00:00' });
   odoo.create('stock.quant', { product_id: [jelly, 'Grape jelly'], lot_id: [newer, 'J-NEW'], quantity: 8, 'location_id.usage': 'internal' });
   odoo.create('stock.quant', { product_id: [jelly, 'Grape jelly'], lot_id: [older, 'J-OLD'], quantity: 4, 'location_id.usage': 'internal' });
   const pick = odoo.create('stock.picking', { name: 'WH/OUT/00001', origin: 'S00001', partner_id: [7, 'Pat Customer'], state: 'assigned', picking_type_code: 'outgoing', scheduled_date: '2026-11-26 10:00:00' });
@@ -32,7 +32,7 @@ describe('website orders lib', () => {
     const r = oldestFirst(
       [
         { lotId: 1, lot: 'NEW', useBy: '2027-03-01', qty: 8 },
-        { lotId: 2, lot: 'OLD', useBy: '2026-12-01', qty: 4 },
+        { lotId: 2, lot: 'OLD', useBy: '2027-01-15', qty: 4 },
         { lotId: 3, lot: 'NONE', useBy: '', qty: 50 },
       ],
       6,
@@ -123,7 +123,7 @@ describe('website orders screen', () => {
     await fireEvent.press(screen.getByTestId(`order-${pick.id}`));
     await settle();
     const move = odoo.tables['stock.move']![0]!;
-    expect(screen.getByTestId(`line-${move.id}`)).toHaveTextContent(/4 from batch J-OLD \(use by 2026-12-01\), 2 from batch J-NEW/);
+    expect(screen.getByTestId(`line-${move.id}`)).toHaveTextContent(/4 from batch J-OLD \(use by 2027-01-15\), 2 from batch J-NEW/);
     expect(screen.queryByTestId('how-pickup')).toBeNull();
     await fireEvent.press(screen.getByTestId('hand-over'));
     await settle();
@@ -134,7 +134,7 @@ describe('website orders screen', () => {
 
 describe('changing the batch to take', () => {
   const stock = [
-    { lotId: 1, lot: 'A', useBy: '2026-12-01', qty: 4 },
+    { lotId: 1, lot: 'A', useBy: '2027-01-15', qty: 4 },
     { lotId: 2, lot: 'B', useBy: '2027-03-01', qty: 8 },
   ];
   test('amounts per batch become picks, held to the shelf and the order', () => {
