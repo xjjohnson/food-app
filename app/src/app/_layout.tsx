@@ -11,6 +11,7 @@ import { BUILD_INFO } from '../lib/appVersion';
 import { runInnerBack } from '../lib/innerBack';
 import { describeError, log } from '../lib/log';
 import { restoreBeta } from '../lib/updateChannel';
+import { PushSync } from '../components/PushSync';
 import { AddonProvider } from '../lib/useAddon';
 import { BadgeProvider } from '../lib/useBadges';
 import { BrandProvider, useBrand } from '../lib/useBrand';
@@ -67,6 +68,7 @@ export default function RootLayout() {
             <RolesProvider>
               <QueueProvider>
                 <BadgeProvider>
+                  <PushSync />
                   <Shell />
                 </BadgeProvider>
               </QueueProvider>

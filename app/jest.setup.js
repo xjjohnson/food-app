@@ -57,5 +57,6 @@ jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   getDevicePushTokenAsync: jest.fn(async () => ({ data: 'fcm-token' })),
+  scheduleNotificationAsync: jest.fn(),
   AndroidImportance: { HIGH: 4 },
 }));
