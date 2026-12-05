@@ -16,7 +16,6 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
-import { addonHas } from './addon';
 import { m2oId, type OdooClient } from './odoo';
 
 type Client = Pick<OdooClient, 'call' | 'session' | 'hasGroup'>;
@@ -89,19 +88,7 @@ async function tagNames(c: Client, ids: number[]): Promise<string[]> {
  * through hr.employee.public when they can't read hr.employee, since staff
  * often can only see the public profile.
  */
-export async function readMyRoles(c: Client): Promise<MyRoles> {
-  const mine = await readTagRoles(c);
-  // The add-on's "who am I" can say the person is an Owner. The other roles come only from Employee tags.
-  if (addonHas('access') && !mine.roles.owner) {
-    try {
-      const me = (await c.call('res.users', 'fs_crew_my_access', [], {})) as { isOwner?: unknown; isAdmin?: unknown } | null;
-      if (me?.isOwner === true || me?.isAdmin === true) return { ...mine, roles: { ...mine.roles, owner: true } };
-    } catch {
-      // The add-on would not say: the tags decide.
-    }
-  }
-  return mine;
-}
+export const readMyRoles = (c: Client): Promise<MyRoles> => readTagRoles(c);
 
 async function readTagRoles(c: Client): Promise<MyRoles> {
   const admin = await c.hasGroup('base.group_system');
