@@ -292,7 +292,7 @@ function AddonCard() {
             detail={has('food_settings') ? 'Payment accounts, cottage rules and nutrition text come through the add-on.' : 'Needs add-on 1.1.0 or newer. Until then only an Odoo admin sees those settings.'}
             testID="addon-settings"
           />
-          <Row title="Who is an Owner" value={has('access') ? 'From the add-on and Employee tags' : 'From Employee tags'} detail="The other roles always come from Employee tags." testID="addon-roles" />
+          <Row title="Roles" value="From Employee tags" detail="An Odoo administrator is always an Owner. The add-on is not asked who is an Owner." testID="addon-roles" />
           <Body muted>Anything else the add-on lists is not used by this app.</Body>
         </>
       ) : (

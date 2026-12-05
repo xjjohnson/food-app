@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.151',
+    changes: ['The app no longer asks the add-on who is an Owner. An Odoo administrator is an Owner, and the other roles come from Employee tags, as before. Nothing changes for you.'],
+    test: ['Sign in as you (an Odoo admin): the Owner screens and Management show. Sign in as a helper: they do not. Developer, Add-on says Roles: From Employee tags.'],
+  },
+  {
     release: '0.1.150',
     changes: ['Developer is updated for the slimmer add-on: the Add-on card now says whether helpers can read settings and where Owner comes from, and this list covers what to test from 0.1.147 to 0.1.150. Recipe history (0.1.149) is also in this list. On a recipe, tap the three dots, then Recipe history, to see what was said and changed on it, newest first: your new version notes and why, and, if you install the free Odoo module Recipe change log (mrp_bom_tracking), each change to the ingredients and amounts. The Developer connection check lists that module as optional.'],
     test: [

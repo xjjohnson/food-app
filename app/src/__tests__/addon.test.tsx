@@ -78,7 +78,7 @@ describe('add-on status: Developer screen', () => {
     await open(odoo);
     expect(screen.getByTestId('addon-version')).toBeTruthy();
     expect(screen.getByTestId('addon-settings')).toHaveTextContent(/Yes/);
-    expect(screen.getByTestId('addon-roles')).toHaveTextContent(/From the add-on and Employee tags/);
+    expect(screen.getByTestId('addon-roles')).toHaveTextContent(/From Employee tags/);
   });
 
   test('says helpers cannot read settings when the add-on is too old for it', async () => {

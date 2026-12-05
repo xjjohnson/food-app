@@ -383,12 +383,6 @@ export class FakeOdoo {
     const why = this.refuse[`${model}.${method}`];
     if (why) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.UserError', message: why } };
     const user = this.users.find((u) => u.id === uid)!;
-    if (model === 'res.users' && ['fs_crew_my_access'].includes(method)) {
-      if (!this.addon) throw { message: 'Odoo Server Error', data: { name: 'AttributeError', message: `The method ${method} does not exist on res.users` } };
-      const keys = ['owner', 'food_production', 'food_inventory', 'food_sales', 'food_shipping'];
-      const rolesOf = (u: FakeUser) => keys.filter((k) => u.groups.includes(`fs_crew.group_${k}`));
-      if (method === 'fs_crew_my_access') return { userId: user.id, name: user.name, roles: rolesOf(user), isOwner: user.groups.includes('fs_crew.group_owner'), isAdmin: user.groups.includes('base.group_system'), can: {} };
-    }
     if (model === 'res.users') {
       if (method === 'has_group') return user.groups.includes(args[1] as string);
       if (method === 'read')
