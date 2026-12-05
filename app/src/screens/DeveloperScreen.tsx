@@ -11,7 +11,7 @@ import { onDevFlags, pretendOffline, rolePreview, setPretendOffline, setRolePrev
 import { log, logText } from '../lib/log';
 import { CheckReport, checkOdoo } from '../lib/odooCheck';
 import { areaTotal, armCleanup, CleanupPreview, disarmCleanup, INSTALL_STEPS, nameMatches, readCleanup, runCleanup, summary } from '../lib/cleanup';
-import { sendTestAlert } from '../lib/push';
+import { sendTestAlert, showLocalTest } from '../lib/push';
 import { checkAndFetchOta } from '../lib/otaUpdate';
 import { guessDb, OdooClient, OdooError } from '../lib/odoo';
 import { latestNote } from '../lib/releaseNotes';
@@ -291,7 +291,10 @@ function PushCard() {
     <Card title="Push alerts" testID="dev-push">
       <Body muted>Sends a test alert to this phone. Odoo's FS Crew add-on sends it. Later, new orders will use the same way.</Body>
       {has('push') ? (
-        <Button label="Send test alert" onPress={run} busy={busy} disabled={!client} testID="push-test" />
+        <>
+          <Button label="Send test alert" onPress={run} busy={busy} disabled={!client} testID="push-test" />
+          <Button label="Show a test on this phone only" kind="plain" onPress={async () => setMsg((await showLocalTest()).message)} testID="push-local" />
+        </>
       ) : (
         <Row title="Not available" detail="Needs the FS Crew add-on with push messages." testID="push-none" />
       )}

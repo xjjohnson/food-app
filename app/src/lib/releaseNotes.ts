@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.153',
+    changes: ['Push alerts, step 2. After you sign in, the phone signs up for alerts when your Odoo has the FS Crew add-on with push. Settings, Alerts has a switch to turn them off on this phone, and signing out takes the phone off the list. Developer, Push alerts also has a button that shows a test on this phone only, for people who are not Odoo administrators. The build now reads the Firebase file from the GOOGLE_SERVICES_JSON secret saved as base64.'],
+    test: ['Sign in: Settings shows an Alerts switch (only with the add-on push on). Turn it off and on. Sign out and sign in as someone else. Developer, Show a test on this phone only shows an alert.'],
+  },
+  {
     release: '0.1.152',
     changes: ['New: push alerts, step 1. Developer has a Push alerts card with a Send test alert button. The FS Crew add-on in Odoo sends the alert. This needs a new APK (not just an update), a Firebase file in the build and the Firebase key saved in Odoo. New-order alerts come next.'],
     test: ['Install the new APK, sign in as an Odoo administrator. Developer, Push alerts, Send test alert: allow notifications, and a test alert shows on the phone.'],

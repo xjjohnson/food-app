@@ -36,3 +36,21 @@ describe('sendTestAlert', () => {
     expect(pushProblem(new Error('Only an Odoo administrator can do this.'))).toMatch(/administrator/);
   });
 });
+
+import { pushEnabled, registerThisPhone, setPushEnabled, unregisterThisPhone } from '../lib/push';
+
+describe('alerts switch and sign-up', () => {
+  it('is on until switched off', async () => {
+    expect(await pushEnabled()).toBe(true);
+    await setPushEnabled(false);
+    expect(await pushEnabled()).toBe(false);
+    await setPushEnabled(true);
+  });
+  it('registers quietly and never raises', async () => {
+    const c = { call: jest.fn(async () => ({ id: 1 })) };
+    expect(await registerThisPhone(c as never, ok)).toBe(true);
+    const bad = { call: jest.fn(async () => { throw new Error('boom'); }) };
+    expect(await registerThisPhone(bad as never, ok)).toBe(false);
+    await expect(unregisterThisPhone(bad as never)).resolves.toBeUndefined();
+  });
+});

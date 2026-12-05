@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, ToastAndroid } from 'react-native';
-import { Body, Button, Card, Row, Screen, Segments, useUi } from '../components/ui';
+import { Body, Button, Card, Row, Screen, Segments, SwitchRow, useUi } from '../components/ui';
 import { Appearance3, APPEARANCES, loadAppearance, saveAppearance } from '../lib/appearance';
 import { BUILD_INFO, SHORT_VERSION, UPDATE_CHANNEL } from '../lib/appVersion';
 import { dbLabel } from '../lib/dbSwitch';
+import { pushEnabled, registerThisPhone, setPushEnabled, unregisterThisPhone } from '../lib/push';
 import { roleNames } from '../lib/roles';
+import { useAddon } from '../lib/useAddon';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { useRoles } from '../lib/useRoles';
@@ -17,6 +19,11 @@ export function SettingsScreen() {
   const { items } = useQueue();
   const s = useUi();
   const taps = useRef(0);
+  const { has } = useAddon();
+  const [alerts, setAlerts] = useState(true);
+  useEffect(() => {
+    pushEnabled().then(setAlerts);
+  }, []);
   const [look, setLook] = useState<Appearance3>('phone');
   useEffect(() => {
     loadAppearance().then(setLook);
@@ -44,6 +51,21 @@ export function SettingsScreen() {
           testID="look-seg"
         />
       </Card>
+      {has('push') ? (
+        <Card title="Alerts" testID="alerts-card">
+          <SwitchRow
+            title="Alerts on this phone"
+            detail="New orders and other news from Odoo."
+            value={alerts}
+            onChange={(on) => {
+              setAlerts(on);
+              void setPushEnabled(on);
+              if (client) void (on ? registerThisPhone(client) : unregisterThisPhone(client));
+            }}
+            testID="alerts-switch"
+          />
+        </Card>
+      ) : null}
       <Card title="App">
         <Pressable
           onPress={() => {
@@ -68,7 +90,9 @@ export function SettingsScreen() {
         <Button
           label="Sign out"
           kind="danger"
-          onPress={() => {
+          onPress={async () => {
+            // Take this phone off the alert list first, so the next person on it gets nothing meant for you.
+            if (client && has('push') && !offline) await Promise.race([unregisterThisPhone(client), new Promise((r) => setTimeout(r, 3000))]);
             signOut();
             router.replace('/');
           }}
