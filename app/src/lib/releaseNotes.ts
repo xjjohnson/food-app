@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.147',
+    changes: ['Helpers can now see the saved settings (payment accounts, cottage rules, nutrition text) when your Odoo has the FS Crew add-on 1.1.0 or newer. Before, only Odoo admins could read them. Without the add-on nothing changes. The old Copy settings to the add-on button is gone.'],
+    test: ['Update the FS Crew add-on in Odoo (Settings, FS Crew). Sign in as a helper: the cottage rules checklist shows and Pay on delivery lists the payment accounts the owner chose.'],
+  },
+  {
     release: '0.1.146',
     changes: ['The slimmer FS Crew add-on no longer has the food calls, so the app stops using them: batch ticks, delivered, feedback, recipe reasons, event notes, kitchen logs and the checklist list use Odoo notes and Surveys again. Settings, roles and the one-tap actions stay ready for when the add-on offers them again.'],
     test: ['Tick a batch step, mark an order Delivered after Packed, save a kitchen check and a recipe new version: all still work and show.'],

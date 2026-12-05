@@ -72,9 +72,8 @@ export class FakeOdoo {
    * `addon = fsCrewAddon(['settings', ...])` to switch features on.
    */
   addon: Record<string, unknown> | null = null;
-  /** The add-on's settings (key to text) and every save it took. */
-  addonSettings = new Map<string, string>();
-  addonSaves: { key: string; value: string; requestId: string }[] = [];
+  /** True to refuse System Parameters to anyone but an administrator, as real Odoo does. */
+  paramsAdminOnly = false;
   private addonRequests = new Map<string, unknown>();
   /** False to behave like an Odoo without the food_test_reset addon. */
   cleanupAddon = true;
@@ -406,28 +405,16 @@ export class FakeOdoo {
     if (model === 'hr.employee' && !user.groups.includes('hr.group_hr_user') && !user.groups.includes('base.group_system')) {
       throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'You are not allowed to access Employee.' } };
     }
+    // Like Odoo: with paramsAdminOnly on, System Parameters can only be read or written by an administrator.
+    if (this.paramsAdminOnly && model === 'ir.config_parameter' && !user.groups.includes('base.group_system')) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'You are not allowed to access System Parameter.' } };
     if (model === 'food.test.reset') return this.cleanup(user, method, args);
-    if (model === 'fs_crew.app.setting') {
-      if (!this.addon) throw { message: 'Odoo Server Error', data: { name: 'KeyError', message: "Object fs_crew.app.setting doesn't exist" } };
-      if (method === 'fs_crew_settings') return Object.fromEntries(this.addonSettings);
-      if (method === 'fs_crew_save_setting') {
-        const key = String(args[0]);
-        const rid = typeof kw.request_id === 'string' ? kw.request_id : '';
-        if (rid && this.addonRequests.has(rid)) return this.addonRequests.get(rid);
-        const owner = user.groups.includes('base.group_system') || user.groups.includes('fs_crew.group_owner');
-        if (!this.addonSettings.has(key) && !owner) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'Only an Owner can make a new setting.' } };
-        this.addonSettings.set(key, String(args[1] ?? ''));
-        this.addonSaves.push({ key, value: String(args[1] ?? ''), requestId: rid });
-        const out = { key, value: String(args[1] ?? '') };
-        if (rid) this.addonRequests.set(rid, out);
-        return out;
-      }
-    }
     const food = this.foodAddon(user, model, method, args, kw);
     if (food !== undefined) return food;
     if (model === 'fs_crew.status') {
       if (!this.addon) throw { message: 'Odoo Server Error', data: { name: 'KeyError', message: "Object fs_crew.status doesn't exist" } };
       if (method === 'get_status') return this.addon;
+      // Read only, for any signed-in person: the food_app.* system parameters.
+      if (method === 'fs_crew_food_settings') return Object.fromEntries((this.tables['ir.config_parameter'] ?? []).filter((p) => String(p.key).startsWith('food_app.')).map((p) => [String(p.key), String(p.value ?? '')]));
     }
     const table = model === 'hr.employee.public' ? this.tables['hr.employee']! : (this.tables[model] ??= []);
     switch (method) {
