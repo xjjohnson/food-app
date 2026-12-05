@@ -1,5 +1,5 @@
 import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
-import { TestsPage, VersionBox } from './MakingPages';
+import { HistoryBox, TestsPage, VersionBox } from './MakingPages';
 import { router } from 'expo-router';
 import { Text, TextInput, View } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
@@ -213,6 +213,7 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [versioning, setVersioning] = useState(false);
+  const [history, setHistory] = useState(false);
   const [details, setDetails] = useState(false);
   const [adding, setAdding] = useState<Section | null>(null);
   const [newIng, setNewIng] = useState<{ section: Section; created: string } | null>(null);
@@ -347,6 +348,7 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
     );
   }
 
+  if (history && id) return <HistoryBox recipe={{ id, name: draft.variantName || draft.templateName }} onBack={() => setHistory(false)} />;
   if (versioning && before && id) return <VersionBox recipe={{ id, name: draft.variantName || draft.templateName }} onBack={() => setVersioning(false)} onDone={onBack} />;
   if (id && !before)
     return (
@@ -409,6 +411,7 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
   const moreItems = [
     ...(id && draft.templateId && onProduct ? [{ label: 'Product page', onPress: () => onProduct(draft.templateId), testID: 'recipe-product-page' }] : []),
     ...(before && changes.length ? [{ label: 'Discard my changes', onPress: () => setDraft(before), testID: 'discard-recipe' }] : []),
+    ...(id ? [{ label: 'Recipe history', onPress: () => setHistory(true), testID: 'recipe-history' }] : []),
     ...(id && before && formRoles.owner && !kit ? [{ label: 'Save as new version', onPress: () => setVersioning(true), testID: 'new-version' }] : []),
   ];
   const sheets = (

@@ -3,7 +3,7 @@ import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments } from '../
 import { loadSettings } from '../lib/appSettings';
 import { useInnerBack } from '../lib/innerBack';
 import { ensureSurvey, loadSurveyTests, saveSurveyTest, type TestSurvey } from '../lib/testSurvey';
-import { bringKey, EVENT_SECTIONS, EventRow, loadEvents, loadTests, loadOtherPlanned, loadWeek, moveBatchChange, resultsKey, testBatchChange, testKey, TestBatch, versionChanges, weekDays, WeekBatch } from '../lib/making';
+import { bringKey, EVENT_SECTIONS, EventRow, HistoryEntry, loadRecipeHistory, loadEvents, loadTests, loadOtherPlanned, loadWeek, moveBatchChange, resultsKey, testBatchChange, testKey, TestBatch, versionChanges, weekDays, WeekBatch } from '../lib/making';
 import { fmtQty, loadRecipes, Recipe as RecipeRow } from '../lib/production';
 import { fromLine, toLine } from '../lib/records';
 import { loadRecipe } from '../lib/recipe';
@@ -244,6 +244,34 @@ export function VersionBox({ recipe, reason: first = '', onBack, onDone }: { rec
       {error ? <ErrorText>{error}</ErrorText> : null}
       {msg ? <Body>{msg}</Body> : null}
       <Button label="Save as new version" onPress={go} testID="version-save" />
+      <Button label="Back" kind="plain" onPress={onBack} />
+    </Screen>
+  );
+}
+
+/** What was said and changed on a recipe, newest first. Read only. */
+export function HistoryBox({ recipe, onBack }: { recipe: { id: number; name: string }; onBack: () => void }) {
+  const { client, offline } = useOdoo();
+  const [rows, setRows] = useState<HistoryEntry[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!client || offline) return;
+    loadRecipeHistory(client, recipe.id)
+      .then(setRows)
+      .catch((e) => setError(`Could not read the history. ${why(e)}`));
+  }, [client, offline, recipe.id]);
+  return (
+    <Screen title="Recipe history" testID="history-box">
+      <Body muted>{`${recipe.name}. New versions and why, and the changes Odoo's recipe log keeps (it needs the Recipe change log add-on in Odoo; without it only the app's notes show).`}</Body>
+      {offline ? <Body muted>Needs a signal.</Body> : null}
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {rows && !rows.length ? <Body muted>Nothing recorded yet.</Body> : null}
+      {rows?.map((e) => (
+        <Card key={e.id}>
+          <Body muted>{[e.when, e.by].filter(Boolean).join(' · ')}</Body>
+          <Body>{e.text}</Body>
+        </Card>
+      ))}
       <Button label="Back" kind="plain" onPress={onBack} />
     </Screen>
   );

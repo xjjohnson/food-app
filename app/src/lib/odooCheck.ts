@@ -32,6 +32,7 @@ export const FEATURE_ADDONS: { group: string; label: string; module?: string; mo
   { group: 'Selling', label: 'Email newsletter (Email Marketing)', module: 'mass_mailing', model: 'mailing.mailing', fix: 'Install Email Marketing in Odoo Apps.' },
   { group: 'Selling', label: 'Market and events (Events)', module: 'event', model: 'event.event', fix: 'Install Events in Odoo Apps.' },
   { group: 'Selling', label: 'Customer feedback (Surveys)', module: 'survey', model: 'survey.survey', fix: 'Install Surveys in Odoo Apps.' },
+  { group: 'Kitchen', label: 'Recipe change log (OCA mrp_bom_tracking)', module: 'mrp_bom_tracking', fix: 'Optional. Install the free OCA module mrp_bom_tracking so Odoo keeps what changed on a recipe.' },
   { group: 'Kitchen', label: 'Storage places (Storage Locations)', groupXml: 'stock.group_stock_multi_locations', fix: 'Turn on Inventory > Settings > Storage Locations in Odoo.' },
   { group: 'Extras', label: 'Mileage (Fleet)', module: 'fleet', model: 'fleet.vehicle.odometer', fix: 'Install Fleet in Odoo Apps.' },
 ];
