@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.148',
+    changes: ['Tidy-up, nothing you will see change: the app no longer tries the add-on one-tap actions (receive and bill, pay on delivery, count, move, photo) or its role list, since the slimmer add-on does not have them. Roles come from Employee tags, and the add-on can only say who is an Owner.'],
+    test: ['Buy ingredients with a bill, pay on delivery, count stock, move stock and add a photo: all still work. Check someone with the Owner role in Odoo is still an Owner in the app.'],
+  },
+  {
     release: '0.1.147',
     changes: ['Helpers can now see the saved settings (payment accounts, cottage rules, nutrition text) when your Odoo has the FS Crew add-on 1.1.0 or newer. Before, only Odoo admins could read them. Without the add-on nothing changes. The old Copy settings to the add-on button is gone.'],
     test: ['Update the FS Crew add-on in Odoo (Settings, FS Crew). Sign in as a helper: the cottage rules checklist shows and Pay on delivery lists the payment accounts the owner chose.'],

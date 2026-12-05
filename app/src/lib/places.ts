@@ -6,7 +6,6 @@
  *
  * Kept free of React; the client is passed in.
  */
-import { addonHas } from './addon';
 import { m2oId, type OdooClient } from './odoo';
 import type { NewChange } from './queue';
 
@@ -49,16 +48,12 @@ export function moveChange(from: PlaceStock, to: Place, qty: number, now = Date.
     model: 'stock.picking',
     method: 'transfer',
     args: [],
-    step: { kind: 'move', token, productId: from.productId, lotId: from.lotId, qty, fromId: from.placeId, toId: to.id, ...(addonHas('food_move_stock') ? { via: 'addon' as const } : {}) },
+    step: { kind: 'move', token, productId: from.productId, lotId: from.lotId, qty, fromId: from.placeId, toId: to.id },
   };
 }
 
 /** Runs a move step. Skipped if the transfer with this token is already done. */
-export async function runMove(c: Pick<OdooClient, 'call'>, s: { token: string; productId: number; lotId: number; qty: number; fromId: number; toId: number; via?: 'addon' }): Promise<void> {
-  if (s.via === 'addon') {
-    await c.call('fs_crew.food.actions', 'food_move_stock', [s.productId, s.qty, s.fromId, s.toId, s.lotId || null], { request_id: s.token });
-    return;
-  }
+export async function runMove(c: Pick<OdooClient, 'call'>, s: { token: string; productId: number; lotId: number; qty: number; fromId: number; toId: number }): Promise<void> {
   let [p] = (await c.call('stock.picking', 'search_read', [[['origin', '=', s.token]]], { fields: ['state'], limit: 1 })) as { id: number; state: string }[];
   if (p?.state === 'done') return;
   if (!p) {
