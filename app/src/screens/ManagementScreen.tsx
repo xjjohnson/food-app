@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AddonMovePlan, movedFromContact, moveToAddon, planAddonMove } from '../lib/appSettings';
+import { movedFromContact } from '../lib/appSettings';
 import { useAddon } from '../lib/useAddon';
 import { moveSettings } from '../lib/moveSettings';
 import { useQueue } from '../lib/useQueue';
@@ -139,60 +139,6 @@ function MoveSettingsCard() {
   );
 }
 
-/** Owner tap: copies the app's saved settings into the FS Crew add-on, so helpers can save them too. Counts first. */
-function AddonSettingsCard() {
-  const { client, offline } = useOdoo();
-  const { has } = useAddon();
-  const [plan, setPlan] = useState<AddonMovePlan | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
-  const on = has('settings');
-  const count = useCallback(async () => {
-    if (!client || offline || !on) return;
-    try {
-      setPlan(await planAddonMove(client));
-    } catch (e) {
-      setError(`Could not read the settings. ${why(e)}`);
-    }
-  }, [client, offline, on]);
-  useEffect(() => {
-    void count();
-  }, [count]);
-  if (!on) return null;
-  const n = plan ? plan.toMove.length + plan.toMake.length : 0;
-  return (
-    <Card title="Settings in the add-on" testID="addon-settings-card">
-      <Body muted>The FS Crew add-on can hold the app’s saved settings so helpers can save them too, not only Odoo admins. Tapping the button changes this in Odoo:</Body>
-      <Body>1. Copies each saved setting the add-on does not have yet into the add-on. Nothing the add-on already has is changed, and the old copies stay where they are.</Body>
-      <Body>2. Makes the settings the app always needs, empty, so helpers can save them later.</Body>
-      {plan ? <Row title="Count" detail={n ? `Will copy ${plan.toMove.length} and make ${plan.toMake.length}. The add-on already has ${plan.already}.` : `Nothing to copy. The add-on has ${plan.already}.`} testID="addon-settings-count" /> : null}
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      {note ? <Row title="Result" detail={note} testID="addon-settings-note" /> : null}
-      <Button
-        label="Copy settings to the add-on"
-        disabled={!client || offline || !plan || !n}
-        busy={busy}
-        testID="addon-settings-move"
-        onPress={async () => {
-          if (!client) return;
-          setBusy(true);
-          setError('');
-          try {
-            const r = await moveToAddon(client);
-            setNote(`Copied ${r.moved}.${r.failed ? ` ${r.failed} could not be saved; Odoo said no.` : ''}`);
-            await count();
-          } catch (e) {
-            setError(`Odoo would not do that. ${why(e)}`);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      />
-    </Card>
-  );
-}
-
 /** The owner's area: who does what, the company brand, and setup. Hidden from everyone else. */
 export function ManagementScreen() {
   const { client, offline } = useOdoo();
@@ -286,7 +232,6 @@ export function ManagementScreen() {
     return (
       <Screen title="Odoo setup" subtitle="Changes in Odoo, only when you tap" testID="mgmt-setup">
         <MarketStockCard />
-        <AddonSettingsCard />
         <MoveSettingsCard />
         {back}
       </Screen>
