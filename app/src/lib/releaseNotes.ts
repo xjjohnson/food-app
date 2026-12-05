@@ -11,6 +11,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.150',
+    changes: ['Developer is updated for the slimmer add-on: the Add-on card now says whether helpers can read settings and where Owner comes from, and this list covers what to test from 0.1.147 to 0.1.150. Recipe history (0.1.149) is also in this list. On a recipe, tap the three dots, then Recipe history, to see what was said and changed on it, newest first: your new version notes and why, and, if you install the free Odoo module Recipe change log (mrp_bom_tracking), each change to the ingredients and amounts. The Developer connection check lists that module as optional.'],
+    test: [
+      'Open a recipe, three dots, Recipe history: the Why notes from new versions show. Install mrp_bom_tracking on the test Odoo, change an amount in the app, then check the change shows in the history.',
+      'Update the FS Crew add-on in Odoo to 1.1.0 or newer (Settings, FS Crew). Sign in as a helper: the cottage rules checklist shows, and Pay on delivery lists the payment accounts the owner chose. Developer, Add-on says Helpers can read settings: Yes.',
+      'Someone with the Owner role in Odoo is still an Owner in the app; the other roles still follow their Employee tags.',
+      'Buy ingredients with a bill, pay on delivery, count stock, move stock and add a photo: all still work.',
+      'Developer, Connection check lists Recipe change log as optional (Found once mrp_bom_tracking is installed).',
+    ],
+  },
+  {
     release: '0.1.149',
     changes: ['New: Recipe history. On a recipe, tap the three dots, then Recipe history, to see what was said and changed on it, newest first: your new version notes and why, and, if you install the free Odoo module Recipe change log (mrp_bom_tracking), each change to the ingredients and amounts. The Developer connection check lists that module as optional.'],
     test: ['Open a recipe, three dots, Recipe history: the Why notes from new versions show. Install mrp_bom_tracking on the test Odoo, change an amount in the app, then check the change shows in the history.'],

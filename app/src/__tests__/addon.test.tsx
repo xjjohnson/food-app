@@ -72,11 +72,20 @@ describe('add-on status: Developer screen', () => {
     expect(screen.getByTestId('addon-none')).toBeTruthy();
   });
 
-  test('shows the version and features with the add-on', async () => {
+  test('shows the version, features and what the app uses with the add-on', async () => {
     const { odoo } = bakery();
-    odoo.addon = fsCrewAddon(['settings']);
+    odoo.addon = fsCrewAddon(['access', 'food_settings']);
     await open(odoo);
     expect(screen.getByTestId('addon-version')).toBeTruthy();
-    expect(screen.getByText('status, settings')).toBeTruthy();
+    expect(screen.getByTestId('addon-settings')).toHaveTextContent(/Yes/);
+    expect(screen.getByTestId('addon-roles')).toHaveTextContent(/From the add-on and Employee tags/);
+  });
+
+  test('says helpers cannot read settings when the add-on is too old for it', async () => {
+    const { odoo } = bakery();
+    odoo.addon = fsCrewAddon(['access']);
+    await open(odoo);
+    expect(screen.getByTestId('addon-settings')).toHaveTextContent(/No/);
+    expect(screen.getByTestId('addon-settings')).toHaveTextContent(/1\.1\.0/);
   });
 });
