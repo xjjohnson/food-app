@@ -11,6 +11,7 @@ import { onDevFlags, pretendOffline, rolePreview, setPretendOffline, setRolePrev
 import { log, logText } from '../lib/log';
 import { CheckReport, checkOdoo } from '../lib/odooCheck';
 import { areaTotal, armCleanup, CleanupPreview, disarmCleanup, INSTALL_STEPS, nameMatches, readCleanup, runCleanup, summary } from '../lib/cleanup';
+import { sendTestAlert } from '../lib/push';
 import { checkAndFetchOta } from '../lib/otaUpdate';
 import { guessDb, OdooClient, OdooError } from '../lib/odoo';
 import { latestNote } from '../lib/releaseNotes';
@@ -272,6 +273,32 @@ function QueueCard() {
 }
 
 /* ------------------------------------------------------- Clean up test data */
+
+/** Step 1 of push alerts: send a test alert to this phone through the add-on. */
+function PushCard() {
+  const { client } = useOdoo();
+  const { has } = useAddon();
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    if (!client) return;
+    setBusy(true);
+    setMsg('');
+    setMsg((await sendTestAlert(client)).message);
+    setBusy(false);
+  };
+  return (
+    <Card title="Push alerts" testID="dev-push">
+      <Body muted>Sends a test alert to this phone. Odoo's FS Crew add-on sends it. Later, new orders will use the same way.</Body>
+      {has('push') ? (
+        <Button label="Send test alert" onPress={run} busy={busy} disabled={!client} testID="push-test" />
+      ) : (
+        <Row title="Not available" detail="Needs the FS Crew add-on with push messages." testID="push-none" />
+      )}
+      {msg ? <Row title={msg} testID="push-result" /> : null}
+    </Card>
+  );
+}
 
 /** Owner only. Odoo's own addon does the deleting; this asks, shows counts, and asks twice. */
 /** What the optional FS Crew add-on on this Odoo can do. Read only. */
@@ -548,6 +575,7 @@ export function DeveloperScreen() {
       <CheckCard />
       <QueueCard />
       <SwitchesCard />
+      <PushCard />
       <AddonCard />
       <CleanupCard />
       <UpdatesCard />

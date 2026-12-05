@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.152',
+    changes: ['New: push alerts, step 1. Developer has a Push alerts card with a Send test alert button. The FS Crew add-on in Odoo sends the alert. This needs a new APK (not just an update), a Firebase file in the build and the Firebase key saved in Odoo. New-order alerts come next.'],
+    test: ['Install the new APK, sign in as an Odoo administrator. Developer, Push alerts, Send test alert: allow notifications, and a test alert shows on the phone.'],
+  },
+  {
     release: '0.1.151',
     changes: ['The app no longer asks the add-on who is an Owner. An Odoo administrator is an Owner, and the other roles come from Employee tags, as before. Nothing changes for you.'],
     test: ['Sign in as you (an Odoo admin): the Owner screens and Management show. Sign in as a helper: they do not. Developer, Add-on says Roles: From Employee tags.'],
