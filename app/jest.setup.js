@@ -48,3 +48,14 @@ jest.mock('./src/lib/shareFile', () => {
   const shared = [];
   return { shareText: async (name, text) => void shared.push({ name, text }), __shared: shared };
 });
+
+// Push needs a real phone; tests use stand-ins.
+jest.mock('expo-device', () => ({ isDevice: true }));
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(),
+  getPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  getDevicePushTokenAsync: jest.fn(async () => ({ data: 'fcm-token' })),
+  AndroidImportance: { HIGH: 4 },
+}));

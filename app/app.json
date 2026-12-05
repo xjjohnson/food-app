@@ -3,7 +3,7 @@
     "name": "Food app",
     "slug": "food-app",
     "scheme": "foodapp",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -30,7 +30,7 @@
       "fallbackToCacheTimeout": 0
     },
     "extra": {
-      "release": "0.1.151"
+      "release": "0.1.152"
     },
     "plugins": [
       "expo-router",
@@ -43,6 +43,7 @@
         }
       ],
       "expo-image-picker",
+      "expo-notifications",
       "expo-secure-store",
       "./plugins/withReleaseSigning"
     ]
