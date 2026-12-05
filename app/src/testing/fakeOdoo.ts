@@ -383,16 +383,11 @@ export class FakeOdoo {
     const why = this.refuse[`${model}.${method}`];
     if (why) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.UserError', message: why } };
     const user = this.users.find((u) => u.id === uid)!;
-    if (model === 'res.users' && ['fs_crew_my_access', 'fs_crew_roles_of', 'fs_crew_set_roles'].includes(method)) {
+    if (model === 'res.users' && ['fs_crew_my_access'].includes(method)) {
       if (!this.addon) throw { message: 'Odoo Server Error', data: { name: 'AttributeError', message: `The method ${method} does not exist on res.users` } };
       const keys = ['owner', 'food_production', 'food_inventory', 'food_sales', 'food_shipping'];
       const rolesOf = (u: FakeUser) => keys.filter((k) => u.groups.includes(`fs_crew.group_${k}`));
       if (method === 'fs_crew_my_access') return { userId: user.id, name: user.name, roles: rolesOf(user), isOwner: user.groups.includes('fs_crew.group_owner'), isAdmin: user.groups.includes('base.group_system'), can: {} };
-      const target = this.users.find((u) => u.id === args[0])!;
-      if (method === 'fs_crew_roles_of') return rolesOf(target);
-      if (!user.groups.includes('base.group_system') && !user.groups.includes('fs_crew.group_owner')) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'Only an Owner can set roles.' } };
-      target.groups = [...target.groups.filter((g) => !keys.some((k) => g === `fs_crew.group_${k}`)), ...(args[1] as string[]).map((k) => `fs_crew.group_${k}`)];
-      return true;
     }
     if (model === 'res.users') {
       if (method === 'has_group') return user.groups.includes(args[1] as string);

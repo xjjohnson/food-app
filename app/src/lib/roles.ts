@@ -68,21 +68,7 @@ export function roleNames(roles: Roles): string {
   return ROLES.filter((r) => roles[r.id]).map((r) => r.label).join(', ');
 }
 
-/** The add-on's role keys: Owner is its core role, the rest are the food roles. */
-export const ADDON_ROLE_KEYS: Record<RoleId, string> = { owner: 'owner', production: 'food_production', inventory: 'food_inventory', sales: 'food_sales', shipping: 'food_shipping' };
-
-/** Roles from the add-on's list (keys as text, or rows with a `key`). */
-export function rolesFromAddon(list: unknown, admin: boolean): Roles {
-  const keys = (Array.isArray(list) ? list : []).map((x) => (typeof x === 'string' ? x : x && typeof x === 'object' ? String((x as { key?: unknown }).key ?? '') : ''));
-  const out: Roles = { ...NO_ROLES };
-  for (const id of ROLE_IDS) if (keys.includes(ADDON_ROLE_KEYS[id])) out[id] = true;
-  if (admin) out.owner = true;
-  return out;
-}
-
 export interface MyRoles {
-  /** 'addon' when the roles were read from the FS Crew add-on, otherwise from Employee tags. */
-  source?: 'addon';
   roles: Roles;
   /** An Odoo administrator: always Owner. */
   admin: boolean;
@@ -104,18 +90,21 @@ async function tagNames(c: Client, ids: number[]): Promise<string[]> {
  * often can only see the public profile.
  */
 export async function readMyRoles(c: Client): Promise<MyRoles> {
-  const admin = await c.hasGroup('base.group_system');
-  if (addonHas('access')) {
+  const mine = await readTagRoles(c);
+  // The add-on's "who am I" can say the person is an Owner. The other roles come only from Employee tags.
+  if (addonHas('access') && !mine.roles.owner) {
     try {
-      const me = (await c.call('res.users', 'fs_crew_my_access', [], {})) as { roles?: unknown; isOwner?: unknown; isAdmin?: unknown } | null;
-      const roles = rolesFromAddon(me?.roles, admin || me?.isAdmin === true);
-      if (me?.isOwner === true) roles.owner = true;
-      // With nobody given a role in the add-on yet, the Employee tags still decide.
-      if (hasAnyRole(roles)) return { source: 'addon', roles, admin, hasEmployee: true, employeesApp: true };
+      const me = (await c.call('res.users', 'fs_crew_my_access', [], {})) as { isOwner?: unknown; isAdmin?: unknown } | null;
+      if (me?.isOwner === true || me?.isAdmin === true) return { ...mine, roles: { ...mine.roles, owner: true } };
     } catch {
-      // The add-on would not say: use the Employee tags.
+      // The add-on would not say: the tags decide.
     }
   }
+  return mine;
+}
+
+async function readTagRoles(c: Client): Promise<MyRoles> {
+  const admin = await c.hasGroup('base.group_system');
   for (const model of ['hr.employee', 'hr.employee.public']) {
     try {
       const rows = (await c.call(model, 'search_read', [[['user_id', '=', c.session.uid]]], { fields: ['category_ids', 'company_id'], limit: 5 })) as { category_ids?: unknown; company_id?: unknown }[];
@@ -161,15 +150,6 @@ export async function listPeople(c: Client): Promise<Person[]> {
       roles: rolesFromTags((Array.isArray(r.category_ids) ? (r.category_ids as number[]) : []).map((id) => tagName.get(id) ?? ''), false),
     }))
     .filter((p) => p.name);
-  if (addonHas('set_roles'))
-    for (const p of people) {
-      if (!p.userId) continue;
-      try {
-        p.roles = rolesFromAddon(await c.call('res.users', 'fs_crew_roles_of', [p.userId], {}), false);
-      } catch {
-        // Keep what their tags say.
-      }
-    }
   return people;
 }
 
@@ -191,16 +171,6 @@ async function tagFor(c: Client, role: RoleId, create: boolean): Promise<number[
  * as saved. Returns the roles Odoo now shows.
  */
 export async function saveRoles(c: Client, employeeId: number, want: Roles): Promise<Roles> {
-  if (addonHas('set_roles')) {
-    const [emp] = (await c.call('hr.employee', 'read', [[employeeId]], { fields: ['user_id'] })) as { user_id?: unknown }[];
-    const userId = m2oId(emp?.user_id);
-    if (userId) {
-      await c.call('res.users', 'fs_crew_set_roles', [userId, ROLE_IDS.filter((r) => want[r]).map((r) => ADDON_ROLE_KEYS[r])], {});
-      const got = rolesFromAddon(await c.call('res.users', 'fs_crew_roles_of', [userId], {}), false);
-      for (const r of ROLES) if (got[r.id] !== want[r.id]) throw new Error(`Odoo did not keep the ${r.label} change.`);
-      return got;
-    }
-  }
   const [row] = (await c.call('hr.employee', 'read', [[employeeId]], { fields: ['category_ids'] })) as { category_ids?: unknown }[];
   const held = new Set(Array.isArray(row?.category_ids) ? (row!.category_ids as number[]) : []);
   const names = await tagNames(c, [...held]);

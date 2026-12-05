@@ -4,7 +4,6 @@
  * and so on) or Not paid yet. The amounts and tax are Odoo's; the app only
  * picks the account and says it was paid.
  */
-import { addonHas, newRequestId } from './addon';
 import { loadSettings } from './appSettings';
 import { loadJournals, type Journal } from './ingredients';
 import type { OdooClient } from './odoo';
@@ -23,13 +22,12 @@ export function payMethods(journals: Journal[]): PayMethod[] {
 
 /** Makes the invoice for the order (if there is none) and posts it. With a journal, it also marks it paid. Safe to send twice. */
 export function salePayChange(orderId: number, name: string, journalId: number | null, journalName: string, date: string): NewChange {
-  const addon = addonHas('food_deliver_and_pay');
   return {
     label: journalId ? `Invoice and payment for ${name} (${journalName})` : `Invoice for ${name}`,
     model: 'sale.order',
     method: 'action_confirm',
     args: [],
-    step: { kind: 'salepay', orderId, date, journalId, ...(addon ? { via: 'addon' as const, requestId: newRequestId() } : {}) },
+    step: { kind: 'salepay', orderId, date, journalId },
   };
 }
 
