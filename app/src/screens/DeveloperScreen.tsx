@@ -276,7 +276,7 @@ function QueueCard() {
 /** Owner only. Odoo's own addon does the deleting; this asks, shows counts, and asks twice. */
 /** What the optional FS Crew add-on on this Odoo can do. Read only. */
 function AddonCard() {
-  const { status } = useAddon();
+  const { status, has } = useAddon();
   return (
     <Card title="Add-on" testID="dev-addon">
       <Body muted>The optional FS Crew add-on in Odoo. The app works without it and uses a feature only when the add-on lists it.</Body>
@@ -286,6 +286,14 @@ function AddonCard() {
           {status.tooNew ? <Body>This add-on needs a newer app. Its features are not used until the app is updated.</Body> : null}
           {status.restartPending ? <Body>The add-on is waiting for Odoo to restart to finish an update.</Body> : null}
           <Row title="Features on" value={String(status.features.length)} detail={status.features.join(', ') || 'None'} testID="addon-features" />
+          <Row
+            title="Helpers can read settings"
+            value={has('food_settings') ? 'Yes' : 'No'}
+            detail={has('food_settings') ? 'Payment accounts, cottage rules and nutrition text come through the add-on.' : 'Needs add-on 1.1.0 or newer. Until then only an Odoo admin sees those settings.'}
+            testID="addon-settings"
+          />
+          <Row title="Who is an Owner" value={has('access') ? 'From the add-on and Employee tags' : 'From Employee tags'} detail="The other roles always come from Employee tags." testID="addon-roles" />
+          <Body muted>Anything else the add-on lists is not used by this app.</Body>
         </>
       ) : (
         <Row title="Not installed" detail="The app uses its own ways of saving." testID="addon-none" />
