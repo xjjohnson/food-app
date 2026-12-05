@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.149',
+    changes: ['New: Recipe history. On a recipe, tap the three dots, then Recipe history, to see what was said and changed on it, newest first: your new version notes and why, and, if you install the free Odoo module Recipe change log (mrp_bom_tracking), each change to the ingredients and amounts. The Developer connection check lists that module as optional.'],
+    test: ['Open a recipe, three dots, Recipe history: the Why notes from new versions show. Install mrp_bom_tracking on the test Odoo, change an amount in the app, then check the change shows in the history.'],
+  },
+  {
     release: '0.1.148',
     changes: ['Tidy-up, nothing you will see change: the app no longer tries the add-on one-tap actions (receive and bill, pay on delivery, count, move, photo) or its role list, since the slimmer add-on does not have them. Roles come from Employee tags, and the add-on can only say who is an Owner.'],
     test: ['Buy ingredients with a bill, pay on delivery, count stock, move stock and add a photo: all still work. Check someone with the Owner role in Odoo is still an Owner in the app.'],

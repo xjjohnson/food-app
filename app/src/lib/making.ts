@@ -107,6 +107,40 @@ export async function loadVersions(c: Client, templateId: number): Promise<Versi
   return rows.map((r) => ({ id: r.id as number, code: typeof r.code === 'string' ? r.code : '', active: r.active !== false })).sort((a, z) => z.id - a.id);
 }
 
+export interface HistoryEntry {
+  id: number;
+  when: string;
+  by: string;
+  text: string;
+}
+
+/** Plain text from a chatter message: tags and the app's own hidden tag removed. */
+export const historyText = (html: string) =>
+  html
+    .replace(/\[food-app-[^\]]*\]/g, '')
+    .replace(/<\/(p|div|li|tr)>|<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*/g, '\n')
+    .trim();
+
+/** What was said and changed on a recipe, newest first: the app's "Replaced by ... why" notes, and the changes Odoo's recipe log (the OCA module mrp_bom_tracking) writes there. Read only. */
+export async function loadRecipeHistory(c: Client, bomId: number, limit = 30): Promise<HistoryEntry[]> {
+  const rows = (await c.call('mail.message', 'search_read', [[['model', '=', 'mrp.bom'], ['res_id', '=', bomId]]], { fields: ['body', 'date', 'author_id'], order: 'id desc', limit })) as Record<string, unknown>[];
+  return rows
+    .map((r) => ({
+      id: r.id as number,
+      when: typeof r.date === 'string' ? r.date.slice(0, 16) : '',
+      by: Array.isArray(r.author_id) ? String(r.author_id[1] ?? '') : '',
+      text: historyText(typeof r.body === 'string' ? r.body : ''),
+    }))
+    .filter((e) => e.text);
+}
+
 // ---- Recipe tests ----
 
 export interface TestBatch {
