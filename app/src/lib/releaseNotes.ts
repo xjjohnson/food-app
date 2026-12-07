@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.159',
+    changes: ['Owner only: a "Compute cost from recipe" button next to Cost on a product. It asks Odoo to set the cost from the recipe (same as Odoo’s Compute Price from BoM button).'],
+    test: ['Products, open a product that has a recipe, Overview, Owner only: tap Compute cost from recipe. Cost should match what Odoo shows after its own button.'],
+  },
+  {
     release: '0.1.158',
     changes: ['Products to sell now lists every product (it stopped at the first 100 by name, so Cookies showed 9 instead of about 20).'],
     test: ['Sell, Products to sell: the Cookies count and list match Odoo Products filtered to Cookies, including copies made with Duplicate.'],

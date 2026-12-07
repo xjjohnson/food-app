@@ -58,3 +58,19 @@ export function costingLines(rows: CategoryCosting[]): { label: string; ok: bool
       };
     });
 }
+
+/**
+ * "Compute Price from BoM": Odoo's own button, run for each size of a product.
+ * Odoo works out the cost from the recipe; the app works out nothing. Odoo
+ * versions name the method differently, so the second name is the fallback.
+ * Needs signal, and Odoo skips a size that has no recipe.
+ */
+export async function computeCostFromRecipe(c: Client, variantIds: number[]): Promise<void> {
+  if (!variantIds.length) return;
+  try {
+    await c.call('product.product', 'action_bom_cost', [variantIds]);
+  } catch (e) {
+    if (!/action_bom_cost|has no attribute|not exist|Private methods/i.test(String((e as Error)?.message ?? e))) throw e;
+    await c.call('product.product', 'button_bom_cost', [variantIds]);
+  }
+}
