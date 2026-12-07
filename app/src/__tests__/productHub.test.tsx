@@ -44,6 +44,13 @@ describe('product management', () => {
     expect((await loadProductList(c, 'all', '')).some((p) => p.name === 'Grape jelly')).toBe(true);
   });
 
+  test('the list is not cut off at 100 products', async () => {
+    const { odoo } = bakery();
+    for (let i = 0; i < 120; i++) odoo.create('product.template', { name: `Zed ${String(i).padStart(3, '0')}`, list_price: 1, sale_ok: true });
+    const c = await client(odoo, 'justin@example.com');
+    expect((await loadProductList(c, 'sold', '')).filter((p) => p.name.startsWith('Zed ')).length).toBe(120);
+  });
+
   test('the owner opens Products from Management, then a product with its tabs and cost', async () => {
     const { odoo } = bakery();
     const id = odoo.create('product.template', { name: 'Grape jelly', list_price: 8, standard_price: 3, sale_ok: true });
