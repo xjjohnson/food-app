@@ -18,7 +18,7 @@ type Client = Pick<OdooClient, 'call'>;
 
 const nameOf = (v: unknown): string => (Array.isArray(v) && typeof v[1] === 'string' ? v[1] : '');
 const num = (v: unknown) => Number(v ?? 0) || 0;
-const token = (now: number) => `food-app-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+import { recipeCode } from './codes';
 
 export type BomType = 'normal' | 'phantom';
 
@@ -141,7 +141,7 @@ const lineValues = (l: RecipeLine, seq: number, share: boolean) => ({
 
 /** A new recipe: one change that makes it with all its lines. */
 export function newRecipeChange(r: Recipe, now = Date.now()): NewChange {
-  const code = r.code.trim() || token(now);
+  const code = r.code.trim() || recipeCode(r.templateName || r.variantName, now);
   return {
     label: `New recipe: ${r.variantName || r.templateName}`,
     model: 'mrp.bom',

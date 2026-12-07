@@ -1,3 +1,4 @@
+import { freeProductCode } from '../lib/codes';
 import { categoryCostMethod } from '../lib/costing';
 import { HistoryCard } from './HistoryCard';
 import { useInnerBack } from '../lib/innerBack';
@@ -137,6 +138,12 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
     setBusy(true);
     setError('');
     try {
+      // A new product with no Internal reference gets a short one made from its name, like PBC-01.
+      if (!recordId && model === 'product.template' && client && !offline && !String(vals.default_code ?? '').trim()) {
+        const nm = String(vals.name ?? '').trim();
+        if (nm) vals.default_code = await freeProductCode(client, nm).catch(() => undefined);
+        if (!vals.default_code) delete vals.default_code;
+      }
       const uniq = vals[uniqueField];
       const change: NewChange = recordId
         ? { label: `${noun} ${label}`, model, method: 'write', args: [[recordId], vals] }
