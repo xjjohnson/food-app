@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.156',
+    changes: ['A new product with no Internal reference now gets a short one made from its name (like PBC-01), the next free number, archived products counted. A new recipe with no Reference gets a readable one (like PBC-2026-12-06-k4) instead of food-app-….'],
+    test: ['Products, New product: leave Internal reference blank and save. It should save with a code like PBC-01.', 'Make a new recipe and look at its Reference in Odoo.'],
+  },
+  {
     release: '0.1.155',
     changes: ['A product with only one variant (no sizes) now shows one plain Recipe on its Recipes tab, and finds a recipe Odoo has for the product. Add recipe makes it for that product. Units with the same name in Odoo now say what they hold.'],
     test: ['Recipe edit, Unit picker: if Odoo has two units with the same name, each now says what it holds. Merge or archive the extra one in Odoo, Inventory, Configuration, Units of Measure.', 'Products, Peanut Butter Cookies, Recipes tab: the recipe from Odoo shows. On a product with no recipe, Add recipe starts one.'],
