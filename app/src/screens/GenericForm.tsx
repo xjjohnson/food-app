@@ -147,10 +147,29 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
       if (onCreated && typeof madeId === 'number') setTimeout(() => onCreated(madeId), 600);
       else setTimeout(onBack, 1000);
     } catch (e) {
-      setError(`Odoo said no: ${why(e)}`);
+      setError(await sayNo(e));
     } finally {
       setBusy(false);
     }
+  };
+
+  /** Plain words for a refusal. A repeated code names the product that already has it. */
+  const sayNo = async (e: unknown): Promise<string> => {
+    const msg = `Odoo said no: ${why(e)}`;
+    if (!client || model !== 'product.template' || !/default code|barcode/i.test(why(e))) return msg;
+    try {
+      const mine = (name: string) => String(vals[name] ?? '').trim();
+      for (const [field, label] of [['default_code', 'Internal reference'], ['barcode', 'Barcode']] as const) {
+        const code = mine(field);
+        if (!code) continue;
+        const rows = (await client.call('product.product', 'search_read', [[[field, '=', code]]], { fields: ['display_name', 'active'], limit: 1, context: { active_test: false } })) as { display_name: string; active: boolean }[];
+        if (rows[0]) return `${label} ${code} is already used by ${rows[0].display_name}${rows[0].active ? '' : ' (archived)'}. Pick another code.`;
+      }
+      if (!mine('default_code') && !mine('barcode')) return `${msg} You left both codes blank, so Odoo may have a rule that wants a code on every product. Type an Internal reference and save again.`;
+    } catch {
+      // keep Odoo's own words
+    }
+    return msg;
   };
 
   const inner = (
