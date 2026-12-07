@@ -1,3 +1,4 @@
+import { loadUnits as loadUnitRows, unitDetail } from './units';
 /**
  * The ingredient list: see, add and change ingredients (products Odoo can
  * buy), with their unit, cost, purchase taxes and vendor price lines.
@@ -37,8 +38,16 @@ export interface IngredientRow {
 export const loadCategories = async (c: Client): Promise<Named[]> =>
   ((await c.call('product.category', 'search_read', [[]], { fields: ['complete_name'], order: 'complete_name asc', limit: 100 })) as { id: number; complete_name?: string; name?: string }[]).map((r) => ({ id: r.id, name: r.complete_name ?? r.name ?? '' }));
 
-export const loadUnits = async (c: Client): Promise<Named[]> =>
-  ((await c.call('uom.uom', 'search_read', [[]], { fields: ['name'], order: 'name asc', limit: 100 })) as { id: number; name: string }[]).map((r) => ({ id: r.id, name: r.name }));
+/** Odoo's units. When two units share a name (Odoo really has both), each says what it holds so they can be told apart. */
+export const loadUnits = async (c: Client): Promise<Named[]> => {
+  const rows = await loadUnitRows(c);
+  const count = new Map<string, number>();
+  for (const r of rows) count.set(r.name.toLowerCase(), (count.get(r.name.toLowerCase()) ?? 0) + 1);
+  return rows.map((r) => {
+    const d = (count.get(r.name.toLowerCase()) ?? 0) > 1 ? unitDetail(r) || `Odoo unit ${r.id}` : '';
+    return { id: r.id, name: d ? `${r.name} (${d})` : r.name };
+  });
+};
 
 export const loadPurchaseTaxes = async (c: Client): Promise<Named[]> => {
   try {

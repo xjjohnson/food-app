@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.155',
+    changes: ['A product with only one variant (no sizes) now shows one plain Recipe on its Recipes tab, and finds a recipe Odoo has for the product. Add recipe makes it for that product. Units with the same name in Odoo now say what they hold.'],
+    test: ['Recipe edit, Unit picker: if Odoo has two units with the same name, each now says what it holds. Merge or archive the extra one in Odoo, Inventory, Configuration, Units of Measure.', 'Products, Peanut Butter Cookies, Recipes tab: the recipe from Odoo shows. On a product with no recipe, Add recipe starts one.'],
+  },
+  {
     release: '0.1.154',
     changes: ['If Odoo refuses a new product because the Internal reference or Barcode is already used, the message now names the product that has it (and says if it is archived).'],
     test: ['Products, New product: type an Internal reference that another product already has and save. It should name that product.'],

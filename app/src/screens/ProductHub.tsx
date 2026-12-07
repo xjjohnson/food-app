@@ -102,6 +102,9 @@ export function ProductHub({
   const recipe = recipes[0];
   const main = recipes.find((r) => r.main);
   const sizes = realSizes(variants);
+  // A product with one variant has one plain recipe: no main recipe and Sizes split.
+  const single = variants.length === 1;
+  const only = single ? (recipes.find((r) => !r.main && r.productId === variants[0]!.id) ?? main) : undefined;
   if (copying && main)
     return <CopyToSizes main={main} variants={variants} recipes={recipes} only={copying.only} onBack={() => setCopying(null)} onDone={() => { setCopying(null); onChanged?.(); }} />;
   return (
@@ -163,7 +166,19 @@ export function ProductHub({
         </>
       ) : null}
 
-      {tab === 'recipes' ? (
+      {tab === 'recipes' && single ? (
+        <Card title="Recipe" testID="hub-recipes">
+          {only ? (
+            <Row title={only.name} detail={`Makes ${qtyWords(only.makes, only.unit)} · ${only.lines.length} part${only.lines.length === 1 ? '' : 's'}`} onPress={() => (onRecipe ? onRecipe(only.id) : router.push(`/area/production?go=recipe:${only.id}`))} testID={`hub-recipe-${only.id}`} />
+          ) : (
+            <>
+              <Body muted>No recipe yet.</Body>
+              <Row title="Add recipe" detail="Start a new recipe" onPress={() => router.push(`/area/production?go=newrecipe:${variants[0]!.id}:0`)} testID="hub-add-recipe" />
+            </>
+          )}
+        </Card>
+      ) : null}
+      {tab === 'recipes' && !single ? (
         <>
           <Card title="Main recipe" testID="hub-recipes">
             {main ? (

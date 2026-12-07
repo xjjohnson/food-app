@@ -56,7 +56,7 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
       setVariants(vs);
       setLots(await loadLots(client, vs.map((v) => v.id)));
       const rs = await loadRecipes(client).catch(() => [] as Recipe[]);
-      const mine = rs.filter((r) => vs.some((v) => v.id === r.productId));
+      const mine = rs.filter((r) => vs.some((v) => v.id === r.productId) || r.templateId === t);
       setRecipeList(mine);
       setRecipe(mine[0] ?? null);
     })().catch(() => setTmplId(0));
