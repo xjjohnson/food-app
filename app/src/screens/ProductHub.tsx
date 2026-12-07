@@ -15,6 +15,7 @@ import { useRoles } from '../lib/useRoles';
 import { GenericForm } from './GenericForm';
 import { CopyToSizes, realSizes, sizeLabel } from './CopyToSizes';
 import { useInnerBack } from '../lib/innerBack';
+import { DuplicateProduct } from './DuplicateProduct';
 
 type Tab = 'overview' | 'recipes' | 'stock' | 'batches' | 'edit';
 const TABS: { id: Tab; label: string }[] = [
@@ -62,6 +63,7 @@ export function ProductHub({
   const [made, setMade] = useState<MadeBatch[]>([]);
   const [error, setError] = useState('');
   const [copying, setCopying] = useState<null | { only?: number }>(null);
+  const [duplicating, setDuplicating] = useState(false);
   useInnerBack(copying ? () => setCopying(null) : null);
   const ids = variants.map((v) => v.id).join(',');
 
@@ -105,6 +107,7 @@ export function ProductHub({
   // A product with one variant has one plain recipe: no main recipe and Sizes split.
   const single = variants.length === 1;
   const only = single ? (recipes.find((r) => !r.main && r.productId === variants[0]!.id) ?? main) : undefined;
+  if (duplicating) return <DuplicateProduct templateId={templateId} name={sum?.name ?? 'Product'} onBack={() => setDuplicating(false)} onDone={() => { setDuplicating(false); onChanged?.(); }} />;
   if (copying && main)
     return <CopyToSizes main={main} variants={variants} recipes={recipes} only={copying.only} onBack={() => setCopying(null)} onDone={() => { setCopying(null); onChanged?.(); }} />;
   return (
@@ -131,6 +134,9 @@ export function ProductHub({
               <Button label="Make batch" kind="plain" testID="hub-make" onPress={() => router.push(`/area/production?go=start:${recipe.id}`)} />
             </View>
           ) : null}
+          <View style={{ flex: 1 }}>
+            <Button label="Duplicate" kind="plain" testID="hub-duplicate" disabled={!sum} onPress={() => setDuplicating(true)} />
+          </View>
         </View>
       </Card>
       {tab === 'edit' ? null : <Segments options={TABS} value={tab} onChange={setTab} testID="hub-tabs" />}

@@ -66,6 +66,31 @@ describe('product management', () => {
     expect(screen.getByTestId('discard-form')).toBeTruthy();
   });
 
+  test('Duplicate asks for a new name and copies the product with a fresh code and no barcode', async () => {
+    const { odoo } = bakery();
+    const id = odoo.create('product.template', { name: 'Oat cookie', list_price: 3, sale_ok: true, default_code: 'OC-01', barcode: '123' });
+    odooRef = odoo;
+    await signedInAs('justin@example.com');
+    await renderRouter('src/app', { initialUrl: '/management' });
+    await settle();
+    await fireEvent.press(screen.getByTestId('open-products'));
+    await settle();
+    await waitFor(() => expect(screen.getByTestId(`product-${id}`)).toBeTruthy());
+    await fireEvent.press(screen.getByTestId(`product-${id}`));
+    await settle();
+    await fireEvent.press(screen.getByTestId('hub-duplicate'));
+    await settle();
+    await fireEvent.changeText(screen.getByTestId('dup-name'), 'Oat raisin cookie');
+    await fireEvent.press(screen.getByTestId('dup-go'));
+    await settle();
+    const made = odoo.tables['product.template']!.find((t) => t.name === 'Oat raisin cookie');
+    expect(made).toBeTruthy();
+    expect(made!.list_price).toBe(3);
+    expect(made!.barcode).toBe(false);
+    expect(made!.default_code).toBe('ORC-01');
+    expect(odoo.tables['product.template']!.find((t) => t.id === id)!.default_code).toBe('OC-01');
+  });
+
   test('a helper cannot open Management or the Products list', async () => {
     const { odoo } = bakery();
     odooRef = odoo;
