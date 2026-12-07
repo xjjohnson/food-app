@@ -66,7 +66,7 @@ export async function loadProductList(c: Client, filter: ProductFilter, text: st
   const rows = (await c.call('product.template', 'search_read', [hasPos || filter !== 'pos' ? productDomain(filter, text) : [['id', '=', 0]]], {
     fields: ['name', 'categ_id', 'list_price', 'qty_available', 'uom_id', 'is_storable', 'sale_ok', ...(hasPos ? ['available_in_pos'] : [])],
     order: 'name asc',
-    limit: 100,
+    limit: 2000,
     context: { active_test: filter !== 'archived' },
   })) as Record<string, unknown>[];
   return rows.map((r) => ({

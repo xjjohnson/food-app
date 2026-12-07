@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.158',
+    changes: ['Products to sell now lists every product (it stopped at the first 100 by name, so Cookies showed 9 instead of about 20).'],
+    test: ['Sell, Products to sell: the Cookies count and list match Odoo Products filtered to Cookies, including copies made with Duplicate.'],
+  },
+  {
     release: '0.1.156',
     changes: ['A new product with no Internal reference now gets a short one made from its name (like PBC-01), the next free number, archived products counted. A new recipe with no Reference gets a readable one (like PBC-2026-12-06-k4) instead of food-app-….'],
     test: ['Products, New product: leave Internal reference blank and save. It should save with a code like PBC-01.', 'Make a new recipe and look at its Reference in Odoo.'],
