@@ -497,6 +497,12 @@ export class FakeOdoo {
         }
         return true;
       }
+      case 'action_bom_cost':
+        for (const id of args[0] as number[]) {
+          const r = table.find((x) => x.id === id);
+          if (r) r.standard_price = 4.5;
+        }
+        return true;
       case 'action_send_mail':
         return true;
       case 'action_launch':

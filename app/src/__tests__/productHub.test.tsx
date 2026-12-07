@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { addExistingValue, addLine, addNewValue, loadAttributeLines, removeLine, removeValue, setExtraPrice } from '../lib/attributes';
 import { groupByCategory, loadProductList, loadPurchaseHistory, loadSummary, loadUsedIn, productDomain, sellableCategoryNames } from '../lib/productHub';
+import { computeCostFromRecipe } from '../lib/costing';
 import { newCategoryChange } from '../lib/ingredientList';
 import { loadProductImage, productImageChange, runProductImage } from '../lib/photos';
 import { setDbKind } from '../lib/dbSwitch';
@@ -208,5 +209,19 @@ describe('product photo', () => {
     const kept = await keepPhoto('camera.jpg');
     await runProductImage(c, { templateId: id, uri: kept });
     expect(odoo.calls.some((x) => x.method === 'write' && JSON.stringify(x.args).includes('image_1920'))).toBe(true);
+  });
+});
+
+describe('compute cost from recipe', () => {
+  test('asks Odoo to compute it for each size, with a fallback name', async () => {
+    const { odoo } = bakery();
+    const id = odoo.create('product.product', { name: 'Grape jelly', standard_price: 1 });
+    const c = await client(odoo, 'justin@example.com');
+    await computeCostFromRecipe(c, [id]);
+    expect(odoo.calls.some((x) => x.method === 'action_bom_cost')).toBe(true);
+    expect((odoo.tables['product.product'] ?? []).find((r) => r.id === id)?.standard_price).toBe(4.5);
+    odoo.calls.length = 0;
+    await computeCostFromRecipe(c, []);
+    expect(odoo.calls).toHaveLength(0);
   });
 });

@@ -4,6 +4,7 @@ import { Image, Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Row, Screen, SectionLabel, Segments } from '../components/ui';
 import { keepPhoto } from '../lib/photoFiles';
 import { loadProductImage, productImageChange } from '../lib/photos';
+import { computeCostFromRecipe } from '../lib/costing';
 import { useQueue } from '../lib/useQueue';
 import { CameraSheet } from './PhotosCard';
 import { fmtQty, qtyWords, type Recipe } from '../lib/production';
@@ -102,6 +103,21 @@ export function ProductHub({
   };
 
   const recipe = recipes[0];
+  const [costBusy, setCostBusy] = useState(false);
+  const [costMsg, setCostMsg] = useState('');
+  const computeCost = async () => {
+    setCostBusy(true);
+    setCostMsg('');
+    try {
+      await computeCostFromRecipe(client!, variants.map((v) => v.id));
+      load();
+      setCostMsg('Cost updated from the recipe.');
+    } catch (e) {
+      setCostMsg(e instanceof Error && e.message ? e.message : 'Odoo could not work out the cost. Check the recipe has parts with costs.');
+    } finally {
+      setCostBusy(false);
+    }
+  };
   const main = recipes.find((r) => r.main);
   const sizes = realSizes(variants);
   // A product with one variant has one plain recipe: no main recipe and Sizes split.
@@ -166,6 +182,10 @@ export function ProductHub({
               <Card title="Money">
                 <Row title="Cost" value={sum?.cost == null ? '—' : money(sum.cost)} />
                 <Body muted>Cost is what Odoo has on the product. The app works out no margin.</Body>
+                {recipes.length > 0 && !offline ? (
+                  <Button label={costBusy ? 'Working…' : 'Compute cost from recipe'} kind="plain" disabled={costBusy} onPress={computeCost} testID="hub-compute-cost" />
+                ) : null}
+                {costMsg ? <Body muted>{costMsg}</Body> : null}
               </Card>
             </View>
           ) : null}
