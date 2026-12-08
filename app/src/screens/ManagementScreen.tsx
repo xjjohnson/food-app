@@ -9,6 +9,7 @@ import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, Switch
 import { useInnerBack } from '../lib/innerBack';
 import { PayAccountsPage } from './PayAccountsPage';
 import { ProductsScreen } from './ProductsScreen';
+import { CategoriesScreen } from './CategoriesScreen';
 import { UnitsScreen } from './UnitsScreen';
 import { OptionsScreen } from './OptionsScreen';
 import { WebsiteScreen } from './WebsiteScreen';
@@ -18,7 +19,7 @@ import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 
-type Page = 'products' | 'options' | 'units' | 'website' | 'pos' | 'sales' | 'people' | 'brand' | 'setup' | 'odoo' | 'payaccts';
+type Page = 'products' | 'categories' | 'options' | 'units' | 'website' | 'pos' | 'sales' | 'people' | 'brand' | 'setup' | 'odoo' | 'payaccts';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -176,6 +177,7 @@ export function ManagementScreen() {
     );
 
   if (page === 'products') return <ProductsScreen onBack={() => setPage(null)} />;
+  if (page === 'categories') return <CategoriesScreen onBack={() => setPage(null)} />;
   if (page === 'units') return <UnitsScreen onBack={() => setPage(null)} />;
   if (page === 'pos') return <WebsiteScreen channel="pos" onBack={() => setPage(null)} />;
   if (page === 'sales') return <WebsiteScreen channel="sales" onBack={() => setPage(null)} />;
@@ -252,6 +254,7 @@ export function ManagementScreen() {
     <Screen title="Management" subtitle="Owner only" testID="management-screen">
       <SectionLabel>Products</SectionLabel>
       <Row title="Products" detail="Every product with its recipes, stock and batches" onPress={() => setPage('products')} testID="open-products" />
+      <Row title="Product categories" detail="Add a category for the products you sell" onPress={() => setPage('categories')} testID="open-categories" />
       <Row title="Options" detail="Sizes and types, like Can Size and Jar type, with default prices" onPress={() => setPage('options')} testID="open-options" />
       <SectionLabel>People and look</SectionLabel>
       <Row title="Units" detail="Odoo’s units and packagings, like lb, oz and case" onPress={() => setPage('units')} testID="open-units" />
