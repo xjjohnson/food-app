@@ -6,6 +6,7 @@ import { fmtQty } from '../lib/production';
 import { groupByCategory, loadProductList, PRODUCT_FILTERS, SELL_FILTERS, sellableCategoryNames, type ProductFilter, type ProductItem } from '../lib/productHub';
 import { loadCategories } from '../lib/ingredientList';
 import { useOdoo } from '../lib/useOdoo';
+import { useQueue } from '../lib/useQueue';
 import { useRoles } from '../lib/useRoles';
 import { ProductForm } from './ProductForm';
 
@@ -28,6 +29,7 @@ function Tags({ p }: { p: ProductItem }) {
 export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellOnly?: boolean }) {
   const { client, offline } = useOdoo();
   const { roles } = useRoles();
+  const { items: queued, last } = useQueue();
   const [filter, setFilter] = useState<ProductFilter>(sellOnly ? 'sold' : 'all');
   const [text, setText] = useState('');
   const [rows, setRows] = useState<ProductItem[] | null>(null);
@@ -47,7 +49,8 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
         .catch((e) => setError(`Couldn’t read the products from Odoo. ${e instanceof Error ? e.message : String(e)}`));
     }, 250);
     return () => clearTimeout(t);
-  }, [client, offline, filter, text, open]);
+    // Reads again whenever a save lands or waits, so a new or copied product shows at once.
+  }, [client, offline, filter, text, open, last, queued.length]);
 
   useEffect(() => {
     if (!sellOnly || !client || offline) return;

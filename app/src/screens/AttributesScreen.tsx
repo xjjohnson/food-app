@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments, Sheet, useUi } from '../components/ui';
-import { addLineWith, addValues, hasOwnPrice, loadAttributes, loadAttributeValues, loadAttributeLines, newAttribute, removeLine, removeValue, sameName, setExtraPrice, sizeCount, type AttrLine, type AttrValue, type Named } from '../lib/attributes';
+import { addLineWith, addValues, clearTemplateCode, codeChangesAfterAdd, readCodePlan, restoreTemplateCode, hasOwnPrice, loadAttributes, loadAttributeValues, loadAttributeLines, newAttribute, removeLine, removeValue, sameName, setExtraPrice, sizeCount, type AttrLine, type AttrValue, type Named } from '../lib/attributes';
 import { useInnerBack } from '../lib/innerBack';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
@@ -145,6 +145,32 @@ export function AttributesScreen({ templateId, productName, onBack, onChanged }:
     }
   };
 
+  /** Adding a size: the product's code is moved onto the sizes first, so each size has its own code. */
+  const runAdd = async (change: Parameters<typeof save>[0]) => {
+    if (!client || offline) return run(change);
+    let plan = null as Awaited<ReturnType<typeof readCodePlan>>;
+    try {
+      plan = await readCodePlan(client, templateId);
+      if (plan) await save(clearTemplateCode(templateId, productName));
+    } catch (e) {
+      setError(`Odoo said no: ${why(e)}`);
+      return null;
+    }
+    const r = await run(change);
+    if (!plan) return r;
+    try {
+      if (!r) await save(restoreTemplateCode(templateId, productName, plan.base));
+      else if (r.status !== 'queued') for (const ch of await codeChangesAfterAdd(client, templateId, plan, productName)) await save(ch);
+      if (r) {
+        onChanged();
+        await load();
+      }
+    } catch (e) {
+      setError(`Added, but the codes need a look: ${why(e)}`);
+    }
+    return r;
+  };
+
   const chosen = (list: Named[]) => list.filter((k) => ticked.includes(k.id));
 
   const makeAttribute = async () => {
@@ -208,7 +234,7 @@ export function AttributesScreen({ templateId, productName, onBack, onChanged }:
         </Card>
         {count ? <Body muted>Odoo will make {sizes} size{sizes === 1 ? '' : 's'}. Sizes you have now stay.</Body> : null}
         {error ? <ErrorText>{error}</ErrorText> : null}
-        <Button label={`Add option with ${count} value${count === 1 ? '' : 's'}`} busy={busy} disabled={!count} onPress={() => run(addLineWith(templateId, productName, picked, chosen(known), fresh))} testID="attr-first-save" />
+        <Button label={`Add option with ${count} value${count === 1 ? '' : 's'}`} busy={busy} disabled={!count} onPress={() => runAdd(addLineWith(templateId, productName, picked, chosen(known), fresh))} testID="attr-first-save" />
         <Button label="Back" kind="plain" onPress={() => setPicked(null)} />
       </Screen>
     );
@@ -283,7 +309,7 @@ export function AttributesScreen({ templateId, productName, onBack, onChanged }:
         <Sheet title={`Add to ${addSheet.line.attribute}`} onClose={() => setSheet(null)} testID="attr-add-value">
           <ValuePicker known={known} taken={addSheet.line.valueIds} ticked={ticked} setTicked={setTicked} fresh={fresh} setFresh={setFresh} noun={addSheet.line.attribute.toLowerCase()} />
           {error ? <ErrorText>{error}</ErrorText> : null}
-          <Button label={`Add ${count} value${count === 1 ? '' : 's'}`} busy={busy} disabled={!count} onPress={() => run(addValues(productName, addSheet.line, chosen(known), fresh))} testID="attr-new-save" />
+          <Button label={`Add ${count} value${count === 1 ? '' : 's'}`} busy={busy} disabled={!count} onPress={() => runAdd(addValues(productName, addSheet.line, chosen(known), fresh))} testID="attr-new-save" />
         </Sheet>
       ) : null}
     </Screen>

@@ -302,3 +302,70 @@ export const newCategory = (cf: CategoryField, name: string): NewChange => ({
   args: [{ name: name.trim() }],
   already: { model: cf.relation, domain: [['name', '=', name.trim()]] },
 });
+
+// ---- Variant codes: each size needs its own Internal reference ----
+
+/** Short code piece from value names: "regular" gives "REG", "Large", "Red" gives "LAR-RED". */
+export function codeSuffix(names: string[]): string {
+  const parts = names.map((n) => n.replace(/[^A-Za-z0-9]+/g, '').slice(0, 3).toUpperCase()).filter(Boolean);
+  return parts.join('-') || 'V';
+}
+
+/** Codes for variants that have none: the first size keeps the product's code, new ones get CODE-SUFFIX (a number is added if that is taken). */
+export function planVariantCodes(base: string, rows: { id: number; code: string; names: string[] }[], keep: number[], taken: string[]): { id: number; code: string }[] {
+  const used = new Set([...taken, ...rows.map((r) => r.code)].map((c) => c.toLowerCase()));
+  const out: { id: number; code: string }[] = [];
+  for (const r of rows) {
+    if (r.code) continue;
+    let code = keep.includes(r.id) && !used.has(base.toLowerCase()) ? base : `${base}-${codeSuffix(r.names)}`;
+    for (let n = 2; used.has(code.toLowerCase()); n++) code = `${base}-${codeSuffix(r.names)}${n}`;
+    used.add(code.toLowerCase());
+    out.push({ id: r.id, code });
+  }
+  return out;
+}
+
+export interface CodePlan {
+  base: string;
+  /** Variant ids that existed before the add (the first keeps the product's code). */
+  keep: number[];
+}
+
+/** The product's single code and its current sizes, or null when there is nothing to move. */
+export async function readCodePlan(c: Client, templateId: number): Promise<CodePlan | null> {
+  const rows = (await c.call('product.product', 'search_read', [[['product_tmpl_id', '=', templateId]]], { fields: ['default_code'], context: { active_test: false } })) as Record<string, unknown>[];
+  const base = rows.map((r) => (typeof r.default_code === 'string' ? r.default_code.trim() : '')).find(Boolean) ?? '';
+  if (!base) return null;
+  return { base, keep: rows.map((r) => r.id as number).slice(0, 1) };
+}
+
+/** After the add: every size with no code gets one. Returns the writes to send. */
+export async function codeChangesAfterAdd(c: Client, templateId: number, plan: CodePlan, product: string): Promise<NewChange[]> {
+  const rows = (await c.call('product.product', 'search_read', [[['product_tmpl_id', '=', templateId]]], { fields: ['default_code', 'product_template_variant_value_ids'], context: { active_test: false } })) as Record<string, unknown>[];
+  const ptavIds = rows.flatMap((r) => (r.product_template_variant_value_ids as number[]) ?? []);
+  const ptavs = ptavIds.length ? ((await c.call('product.template.attribute.value', 'read', [ptavIds], { fields: ['name'] })) as Record<string, unknown>[]) : [];
+  const nm = new Map(ptavs.map((p) => [p.id as number, String(p.name ?? '')]));
+  const taken = (await c.call('product.product', 'search_read', [[['default_code', '=ilike', `${plan.base}%`]]], { fields: ['default_code'], limit: 500, context: { active_test: false } })) as { default_code?: unknown }[];
+  const list = rows.map((r) => ({ id: r.id as number, code: typeof r.default_code === 'string' ? r.default_code : '', names: ((r.product_template_variant_value_ids as number[]) ?? []).map((i) => nm.get(i) ?? '') }));
+  return planVariantCodes(plan.base, list, plan.keep, taken.map((t) => String(t.default_code ?? ''))).map((p) => ({
+    label: `${product}: code ${p.code}`,
+    model: 'product.product',
+    method: 'write',
+    args: [[p.id], { default_code: p.code }],
+  }));
+}
+
+/** Clears the product's own code (it is copied onto every new size, and Odoo allows each code once). */
+export const clearTemplateCode = (templateId: number, product: string): NewChange => ({
+  label: `${product}: move code to sizes`,
+  model: 'product.template',
+  method: 'write',
+  args: [[templateId], { default_code: false }],
+});
+
+export const restoreTemplateCode = (templateId: number, product: string, code: string): NewChange => ({
+  label: `${product}: put code back`,
+  model: 'product.template',
+  method: 'write',
+  args: [[templateId], { default_code: code }],
+});
