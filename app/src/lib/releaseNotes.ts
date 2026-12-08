@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.161',
+    changes: ['A new or copied product now shows in Products to sell right away. Adding a value in Sizes and types no longer fails with "same default code": each size gets its own code (like GRP-01-REG).'],
+    test: ['Add or duplicate a product, go back to Sell, Products to sell: it is there without Refresh. On Garlic Ranch Pretzel, Sizes and types, add regular to Spicy: it saves, and each size has its own code.'],
+  },
+  {
     release: '0.1.160',
     changes: ['Products to sell now hides categories with no products, and the empty card and extra Back button are gone. Add category moved to Management, Product categories.'],
     test: ['Sell, Products to sell: only categories with products show. Management, Product categories: add one, then it shows in the list.'],
