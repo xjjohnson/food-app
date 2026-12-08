@@ -3,10 +3,9 @@ import { Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments } from '../components/ui';
 import { useInnerBack } from '../lib/innerBack';
 import { fmtQty } from '../lib/production';
-import { categoryLabel, groupByCategory, loadProductList, PRODUCT_FILTERS, SELL_FILTERS, sellableCategoryNames, type ProductFilter, type ProductItem } from '../lib/productHub';
-import { loadCategories, newCategoryChange } from '../lib/ingredientList';
+import { groupByCategory, loadProductList, PRODUCT_FILTERS, SELL_FILTERS, sellableCategoryNames, type ProductFilter, type ProductItem } from '../lib/productHub';
+import { loadCategories } from '../lib/ingredientList';
 import { useOdoo } from '../lib/useOdoo';
-import { useQueue } from '../lib/useQueue';
 import { useRoles } from '../lib/useRoles';
 import { ProductForm } from './ProductForm';
 
@@ -34,15 +33,9 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
   const [rows, setRows] = useState<ProductItem[] | null>(null);
   const [open, setOpen] = useState<number | 'new' | null>(null);
   const [error, setError] = useState('');
-  const { save } = useQueue();
   // Sell list only: categories open one at a time, and a person can add one.
   const [openCats, setOpenCats] = useState<string[]>([]);
   const [cats, setCats] = useState<{ id: number; name: string }[]>([]);
-  const [made, setMade] = useState<string[]>([]);
-  const [adding, setAdding] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [catNote, setCatNote] = useState('');
-  const [catTick, setCatTick] = useState(0);
   useInnerBack(open !== null ? () => setOpen(null) : null);
 
   useEffect(() => {
@@ -59,28 +52,10 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
   useEffect(() => {
     if (!sellOnly || !client || offline) return;
     loadCategories(client).then(setCats).catch(() => undefined);
-  }, [sellOnly, client, offline, catTick]);
-
-  const addCategory = async () => {
-    const n = newName.trim();
-    if (!n) return;
-    setCatNote('');
-    const parent = cats.find((c) => /^all$/i.test(c.name.trim()))?.id ?? null;
-    try {
-      await save(newCategoryChange(n, parent));
-      setMade((m) => [...m, n]);
-      setOpenCats((o) => [...o, categoryLabel(n)]);
-      setNewName('');
-      setAdding(false);
-      setCatNote(offline ? 'Saved on the phone. It goes to Odoo when there is signal.' : 'Category added.');
-      setCatTick((t) => t + 1);
-    } catch (e) {
-      setCatNote(`Couldn’t add it. ${e instanceof Error ? e.message : String(e)}`);
-    }
-  };
+  }, [sellOnly, client, offline]);
 
   const toggle = (name: string) => setOpenCats((o) => (o.includes(name) ? o.filter((x) => x !== name) : [...o, name]));
-  const groups = sellOnly && filter === 'sold' && !text.trim() && rows ? groupByCategory(rows, [...sellableCategoryNames(cats.map((c) => c.name)), ...made]) : null;
+  const groups = sellOnly && filter === 'sold' && !text.trim() && rows ? groupByCategory(rows, [...sellableCategoryNames(cats.map((c) => c.name))]) : null;
 
   if (!roles.owner && !sellOnly)
     return (
@@ -100,7 +75,7 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
       {error ? <ErrorText>{error}</ErrorText> : null}
       {groups ? (
         <>
-          {groups.map((g) => {
+          {groups.filter((g) => g.items.length > 0).map((g) => {
             const isOpen = openCats.includes(g.name);
             return (
               <Card key={g.name} testID={`category-${g.name}`}>
@@ -110,24 +85,15 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
                       <Row key={p.id} title={p.name} detail={p.tracked ? `${fmtQty(p.onHand)} ${p.unit} on hand` : undefined} value={`$${p.price.toFixed(2)}`} right={<Tags p={p} />} onPress={() => setOpen(p.id)} testID={`product-${p.id}`} />
                     ))
                   : null}
-                {isOpen && !g.items.length ? <Body muted>Nothing here yet. Open a product and pick this category.</Body> : null}
               </Card>
             );
           })}
-          {adding ? (
-            <Card testID="category-add-card">
-              <Field label="New category name" value={newName} onChangeText={setNewName} testID="category-name" />
-              <Button label="Add category" onPress={addCategory} disabled={!newName.trim()} testID="category-save" />
-              <Button label="Cancel" kind="plain" onPress={() => { setAdding(false); setNewName(''); }} />
-            </Card>
-          ) : (
-            <Button label="Add category" kind="plain" onPress={() => setAdding(true)} testID="category-add" />
-          )}
-          {catNote ? <Body muted>{catNote}</Body> : null}
+          {!groups.some((g) => g.items.length) ? <Body muted>No products to show.</Body> : null}
         </>
       ) : null}
+      {groups ? null : (
       <Card testID="product-list">
-        {(groups ? [] : rows)?.map((p) => (
+        {rows?.map((p) => (
           <Row
             key={p.id}
             title={p.name}
@@ -138,10 +104,11 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
             testID={`product-${p.id}`}
           />
         ))}
-        {!groups && rows && !rows.length ? <Body muted>No products match.</Body> : null}
+        {rows && !rows.length ? <Body muted>No products match.</Body> : null}
         {!rows && !error ? <Body muted>Reading from Odoo…</Body> : null}
       </Card>
-      <Button label="Back" kind="plain" onPress={onBack} />
+      )}
+      {sellOnly ? null : <Button label="Back" kind="plain" onPress={onBack} />}
     </Screen>
   );
 }

@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.160',
+    changes: ['Products to sell now hides categories with no products, and the empty card and extra Back button are gone. Add category moved to Management, Product categories.'],
+    test: ['Sell, Products to sell: only categories with products show. Management, Product categories: add one, then it shows in the list.'],
+  },
+  {
     release: '0.1.159',
     changes: ['Owner only: a "Compute cost from recipe" button next to Cost on a product. It asks Odoo to set the cost from the recipe (same as Odoo’s Compute Price from BoM button).'],
     test: ['Products, open a product that has a recipe, Overview, Owner only: tap Compute cost from recipe. Cost should match what Odoo shows after its own button.'],
