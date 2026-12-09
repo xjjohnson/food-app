@@ -71,9 +71,13 @@ export function HomeScreen() {
     const item = today.find((x) => x.id === t.id);
     return item ? [{ item, label: t.label, hot: t.hot }] : [];
   });
-  const nonZero = today.filter((t) => t.count > 0);
-  const shown = showAll ? today : nonZero;
-  const hidden = today.filter((t) => t.count === 0);
+  // The big tiles already show their own counts, so the list below leaves them out.
+  const tileIds = new Set(TILES.map((t) => t.id));
+  const rest = today.filter((t) => !tileIds.has(t.id));
+  const nonZero = rest.filter((t) => t.count > 0);
+  const shown = showAll ? rest : nonZero;
+  const hidden = rest.filter((t) => t.count === 0);
+  const anyWaiting = today.some((t) => t.count > 0);
 
   return (
     <Screen
@@ -154,12 +158,12 @@ export function HomeScreen() {
           {hidden.length || showAll ? (
             <Pressable onPress={() => setShowAll(!showAll)} accessibilityRole="button" testID="today-show-all">
               <Text style={[s.muted, { textAlign: 'center' }]}>
-                {showAll ? 'Hide the empty ones' : `All clear: ${hidden.map((t) => SHORT[t.id] ?? t.title.toLowerCase()).join(', ')}. `}
+                {showAll ? 'Hide the empty ones' : `${anyWaiting ? 'Nothing waiting' : 'All clear'}: ${hidden.map((t) => SHORT[t.id] ?? t.title.toLowerCase()).join(', ')}. `}
                 {showAll ? null : <Text style={{ color: colors.accent, fontWeight: '700' }}>Show all</Text>}
               </Text>
             </Pressable>
           ) : null}
-          {!shown.length && !hidden.length ? <Body muted>All clear.</Body> : null}
+          {!anyWaiting && !hidden.length ? <Body muted>All clear.</Body> : null}
         </>
       ) : null}
 

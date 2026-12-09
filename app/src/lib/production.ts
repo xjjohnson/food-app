@@ -114,7 +114,7 @@ export function stateLabel(s: BatchState | string): string {
 const ODOO_WORDS: Record<string, string> = { draft: 'Draft', confirmed: 'Confirmed', progress: 'In Progress', to_close: 'To Close', done: 'Done', cancel: 'Cancelled' };
 
 /** "Planned (Odoo: Confirmed)": our word first, Odoo's word in small print beside it. */
-export const stateWithOdoo = (s: BatchState | string): string => `${stateLabel(s)} (Odoo: ${ODOO_WORDS[s] ?? s})`;
+export const stateWithOdoo = (s: BatchState | string): string => stateLabel(s);
 
 /**
  * When a batch is counted in packs ("Pack of 6") but the product is stocked in

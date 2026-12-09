@@ -73,8 +73,29 @@ export interface Contact {
   email: string;
 }
 
+/** Contacts that are not customers or suppliers: the company itself, the people who sign in, and the old "Food app settings" contact. */
+export async function hiddenContactIds(c: Client): Promise<number[]> {
+  const ids = new Set<number>();
+  const take = (rows: unknown, key: string) => {
+    for (const r of (Array.isArray(rows) ? rows : []) as Record<string, unknown>[]) {
+      const v = r[key];
+      if (Array.isArray(v) && typeof v[0] === 'number') ids.add(v[0]);
+    }
+  };
+  try { take(await c.call('res.company', 'search_read', [[]], { fields: ['partner_id'], limit: 50 }), 'partner_id'); } catch { /* not allowed: show them */ }
+  try { take(await c.call('res.users', 'search_read', [[['share', '=', false]]], { fields: ['partner_id'], limit: 200 }), 'partner_id'); } catch { /* same */ }
+  try {
+    for (const r of (await c.call('res.partner', 'search_read', [[['name', '=', 'Food app settings']]], { fields: ['id'], limit: 5 })) as { id: number }[]) ids.add(r.id);
+  } catch { /* same */ }
+  return [...ids];
+}
+
 export async function searchContacts(c: Client, text: string): Promise<Contact[]> {
-  const rows = (await c.call('res.partner', 'search_read', [text.trim() ? [['name', 'ilike', text.trim()]] : []], { fields: ['name', 'phone', 'email'], order: 'name asc', limit: 30 })) as Record<string, unknown>[];
+  const hidden = await hiddenContactIds(c);
+  const domain: unknown[] = [];
+  if (text.trim()) domain.push(['name', 'ilike', text.trim()]);
+  if (hidden.length) domain.push(['id', 'not in', hidden]);
+  const rows = (await c.call('res.partner', 'search_read', [domain], { fields: ['name', 'phone', 'email'], order: 'name asc', limit: 30 })) as Record<string, unknown>[];
   return rows.map((r) => ({ id: r.id as number, name: String(r.name), phone: typeof r.phone === 'string' ? r.phone : '', email: typeof r.email === 'string' ? r.email : '' }));
 }
 

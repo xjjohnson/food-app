@@ -121,7 +121,7 @@ export function OrdersScreen({ go }: { go?: string } = {}) {
       {fromPhone ? <Body muted>No signal. Showing what the phone saw last.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {!orders ? <Body muted>{busy ? 'Loading…' : 'Nothing to show yet. Connect to Odoo to load orders.'}</Body> : null}
-      {orders && !orders.length ? <Body muted>No website orders waiting to be packed.</Body> : null}
+      {orders && !orders.length ? <Body muted>Nothing to pack right now. Orders from the online shop show here as soon as they are ready to pack. Tap Refresh to look again.</Body> : null}
       {waiting && orders?.length && !orders.some((o) => !readyToPack(o)) ? <Body muted>Nothing needs product right now.</Body> : null}
       {(waiting ? orders?.filter((o) => !readyToPack(o)) : orders)?.map((o) => (
         <ListRow key={o.id} title={o.customer || o.origin || o.name} detail={`${o.origin || o.name} · ${o.pickup ? 'Pickup' : 'Delivery'}${o.date ? ` · ${o.date}` : ''}`} tag={{ label: o.short && o.state === 'assigned' ? 'Needs product' : stateWords(o.state), tone: readyToPack(o) ? 'good' : 'warn' }} onPress={() => setOpen(o)} testID={`order-${o.id}`} />

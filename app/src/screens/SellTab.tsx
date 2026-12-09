@@ -1,5 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { useCachedLoad } from '../lib/useCachedLoad';
 import { DeliveryBoardScreen } from './DeliveryBoardScreen';
 import { Row, Screen, SectionLabel, StatusButtons } from '../components/ui';
 import { CustomerStatus, loadCustomerStatus, loadOrderStatus, OrderStatus } from '../lib/sellStatus';
@@ -12,8 +13,11 @@ export function SellTab() {
   const { roles } = useRoles();
   const { client, offline } = useOdoo();
   const has = (id: string) => tabAreas('sell', roles).some((a) => a.id === id);
-  const [orders, setOrders] = useState<OrderStatus | null>(null);
-  const [people, setPeople] = useState<CustomerStatus | null>(null);
+  // The last saved numbers show at once; Odoo's fresh ones replace them.
+  const ordersLoad = useCachedLoad<OrderStatus>('sell/order-status', () => loadOrderStatus(client!), [client], { enabled: !!client && !offline && has('orders') });
+  const peopleLoad = useCachedLoad<CustomerStatus>('sell/customer-status', () => loadCustomerStatus(client!), [client], { enabled: !!client && !offline && has('invoices') });
+  const orders = ordersLoad.data;
+  const people = peopleLoad.data;
   // The colored buttons point the inline board at a side; a new key reloads it there.
   const [pick, setPick] = useState<{ n: number; start?: string }>({ n: 0 });
   const open = (area: string, go?: string) => router.push(`/area/${area}${go ? `?go=${go}` : ''}` as never);
@@ -21,9 +25,8 @@ export function SellTab() {
   // The counts are read again each time this tab comes into view.
   useFocusEffect(
     useCallback(() => {
-      if (!client || offline) return;
-      if (has('orders')) loadOrderStatus(client).then(setOrders).catch(() => undefined);
-      if (has('invoices')) loadCustomerStatus(client).then(setPeople).catch(() => undefined);
+      ordersLoad.reload();
+      peopleLoad.reload();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [client, offline, roles]),
   );

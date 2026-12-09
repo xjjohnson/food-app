@@ -22,6 +22,12 @@ const toNum = (t: string) => Number(t.replace(',', '.'));
 
 type Page = { p: 'menu' } | { p: 'bought' } | { p: 'history' } | { p: 'shop' } | { p: 'list' } | { p: 'low' } | { p: 'order'; item: LowItem } | { p: 'levels'; item?: LowItem } | { p: 'receipts' } | { p: 'checkin'; receipt: Receipt } | { p: 'rule'; id: number } | { p: 'pos' } | { p: 'po'; id?: number; lines?: boolean; fresh?: boolean };
 
+/** Odoo writes names as "[code] Name". The name goes first and the code is small grey text. */
+const splitCode = (n: string) => {
+  const m = /^\[([^\]]*)\]\s*(.*)$/.exec(n);
+  return m ? { code: m[1]!, name: m[2] || n } : { code: '', name: n };
+};
+
 /** The page Back goes to from each page. */
 function upFrom(p: Page): Page {
   switch (p.p) {
@@ -248,7 +254,7 @@ function Levels({ item, onBack }: { item?: LowItem; onBack: () => void }) {
   useEffect(() => {
     if (!client || offline || product) return;
     const t = setTimeout(() => {
-      searchProducts(client, text)
+      searchProducts(client, text, false, true)
         .then(setFound)
         .catch((e) => setError(why(e)));
     }, 250);
@@ -260,7 +266,7 @@ function Levels({ item, onBack }: { item?: LowItem; onBack: () => void }) {
       <Screen title="Set levels" testID="levels-screen">
         <Field label="Find a product" value={text} onChangeText={setText} testID="levels-search" />
         {found.map((p) => (
-          <Row key={p.id} title={p.name} onPress={() => setProduct(p)} testID={`levels-product-${p.id}`} />
+          <Row key={p.id} title={splitCode(p.name).name} detail={splitCode(p.name).code || undefined} onPress={() => setProduct({ id: p.id, name: splitCode(p.name).name })} testID={`levels-product-${p.id}`} />
         ))}
         {error ? <ErrorText>{error}</ErrorText> : null}
         <Button label="Back" kind="plain" onPress={onBack} />
