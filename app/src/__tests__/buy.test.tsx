@@ -25,15 +25,11 @@ async function open(odoo: FakeOdoo, role: string) {
 }
 
 describe('the Buy tab', () => {
-  test('shows the short card list and no purchase orders or delivery check-in', async () => {
+  test('shows the card list, with Check in a delivery and Purchase orders under Plan', async () => {
     const { odoo } = bakery();
     await open(odoo, 'Inventory');
-    for (const id of ['buy-bought', 'buy-low', 'buy-shop', 'buy-list', 'buy-suppliers', 'buy-history']) {
+    for (const id of ['buy-bought', 'buy-low', 'buy-shop', 'buy-list', 'buy-suppliers', 'buy-history', 'buy-pos', 'buy-receipts']) {
       expect(screen.getByTestId(id)).toBeTruthy();
     }
-    expect(screen.queryByTestId('buy-pos')).toBeNull();
-    expect(screen.queryByTestId('buy-receipts')).toBeNull();
-    expect(screen.queryByText('Purchase orders')).toBeNull();
-    expect(screen.queryByText('Check in a delivery')).toBeNull();
   });
 });

@@ -8,7 +8,7 @@ import { canSee } from '../lib/roles';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 
-/** The Buy tab: record a purchase first, then Plan, Your lists and Look back. Purchase orders and Check in a delivery are not shown (rarely used); their pages still open from deep links. */
+/** The Buy tab: record a purchase first, then Plan, Your lists and Look back. Purchase orders and Check in a delivery sit under Plan. */
 export function BuyScreen() {
   const { roles } = useRoles();
   const { client, offline } = useOdoo();
@@ -31,6 +31,8 @@ export function BuyScreen() {
       <SectionLabel>Plan</SectionLabel>
       <Card>
         <Row title="Running low" detail="What to order, and the levels that mean low" onPress={() => go('low')} testID="buy-low" />
+        <Row title="Check in a delivery" detail="Record what arrived, with batch numbers and use-by dates" onPress={() => go('receipts')} testID="buy-receipts" />
+        <Row title="Purchase orders" detail="Orders to suppliers: open, email, receive, send back" onPress={() => go('pos')} testID="buy-pos" />
         <Row title="Shopping list" detail="What planned batches need, by supplier" badge={shopCount} onPress={() => go('shop')} testID="buy-shop" />
       </Card>
       <SectionLabel>Your lists</SectionLabel>
