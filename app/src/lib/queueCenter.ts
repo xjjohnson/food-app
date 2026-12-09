@@ -12,6 +12,7 @@ const STEP_WORDS: Record<string, string> = {
   saleinvoice: 'Make the invoice',
   setting: 'Save the app setting',
   photo: 'Attach the photo',
+  extraimage: 'Add the picture to the product',
   note: 'Add a note',
   move: 'Move the stock',
   count: 'Save the count',

@@ -71,6 +71,54 @@ export async function runProductImage(c: Client, s: { templateId: number; uri: s
   await dropPhoto(s.uri);
 }
 
+/** One more picture for a product's gallery (Odoo's product.image, shown on the website). The file waits on the phone. */
+export function extraImageChange(templateId: number, uri: string, productName: string, now = Date.now()): NewChange {
+  // Its own file name, so a send that is repeated finds the picture already there and saves it once.
+  const name = `Picture ${new Date(now).toISOString().slice(0, 19).replace('T', ' ')} ${now.toString(36)}`;
+  return {
+    label: `Another picture of ${productName}`,
+    model: 'product.image',
+    method: 'create',
+    args: [],
+    step: { kind: 'extraimage', templateId, uri, name },
+  };
+}
+
+/** Adds the picture to the product's gallery once. */
+export async function runExtraImage(c: Client, s: { templateId: number; uri: string; name: string }): Promise<void> {
+  const have = (await c.call('product.image', 'search', [[['product_tmpl_id', '=', s.templateId], ['name', '=', s.name]]], { limit: 1 })) as number[];
+  if (have.length) {
+    await dropPhoto(s.uri);
+    return;
+  }
+  const data = await readPhoto(s.uri);
+  if (!data) throw new Error('The photo file is no longer on this phone, so it could not be sent. Take it again.');
+  await c.call('product.image', 'create', [{ name: s.name, image_1920: data, product_tmpl_id: s.templateId }], {});
+  await dropPhoto(s.uri);
+}
+
+export interface ExtraImage {
+  id: number;
+  name: string;
+  /** Small picture as base64 text. */
+  data: string;
+}
+
+/** The product's gallery pictures (not its main picture). Empty when this Odoo has no gallery. */
+export async function loadExtraImages(c: Client, templateId: number): Promise<ExtraImage[]> {
+  try {
+    const rows = (await c.call('product.image', 'search_read', [[['product_tmpl_id', '=', templateId]]], { fields: ['name', 'image_128'], order: 'id asc', limit: 20 })) as Record<string, unknown>[];
+    return rows.map((r) => ({ id: r.id as number, name: String(r.name ?? ''), data: typeof r.image_128 === 'string' ? r.image_128 : '' }));
+  } catch {
+    return [];
+  }
+}
+
+/** Takes one picture out of the gallery. Needs signal. */
+export async function removeExtraImage(c: Client, id: number): Promise<void> {
+  await c.call('product.image', 'unlink', [[id]], {});
+}
+
 /** The product's picture, small, as base64 text; '' when it has none. */
 export async function loadProductImage(c: Client, templateId: number): Promise<string> {
   const [r] = (await c.call('product.template', 'read', [[templateId]], { fields: ['image_256'] })) as Record<string, unknown>[];
