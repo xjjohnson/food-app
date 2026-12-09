@@ -148,7 +148,12 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" | base64 --decode > google-services.json
+            # Accept raw JSON, or base64 that may have picked up spaces or line breaks.
+            if printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]' | grep -q '^{'; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]' | base64 --decode -i > google-services.json
+            fi
           else
             echo "::warning::GOOGLE_SERVICES_JSON secret not set, so this APK cannot get push alerts."
           fi
