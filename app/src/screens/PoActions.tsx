@@ -1,10 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Body, Button, Card, ErrorText } from '../components/ui';
+import { Alert } from 'react-native';
+import { Body, Button, Card, ErrorText, Field } from '../components/ui';
 import { payMethods } from '../lib/deliveryPay';
 import { loadJournals, type Journal } from '../lib/ingredients';
 import { loadPoState, orderBillChange, type PoState } from '../lib/poBill';
+import { loadReturnable, returnToSupplier, type Returnable } from '../lib/supplierReturn';
 import { useOdoo } from '../lib/useOdoo';
+import { useRoles } from '../lib/useRoles';
 import { useQueue } from '../lib/useQueue';
 import { PhotosCard } from './PhotosCard';
 
@@ -24,6 +27,12 @@ export function PoActions({ id, onCheckIn }: { id: number; onCheckIn: () => void
   const [journals, setJournals] = useState<Journal[]>([]);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  const { roles } = useRoles();
+  const [backing, setBacking] = useState<Returnable[] | null>(null);
+  const [backQty, setBackQty] = useState<Record<number, string>>({});
+  const [backBusy, setBackBusy] = useState(false);
+  const [backNote, setBackNote] = useState('');
+  const [backError, setBackError] = useState('');
   const read = () => {
     if (!client || offline) return;
     loadPoState(client, id).then(setPo).catch(() => undefined);
@@ -75,6 +84,29 @@ export function PoActions({ id, onCheckIn }: { id: number; onCheckIn: () => void
     );
   if (po.state !== 'purchase' && po.state !== 'done') return null;
 
+  const sendBack = async () => {
+    if (!client || !backing) return;
+    setBackBusy(true);
+    setBackError('');
+    try {
+      const byDelivery = new Map<number, { moveId: number; qty: number }[]>();
+      for (const l of backing) {
+        const q = Number((backQty[l.moveId] ?? '').replace(',', '.'));
+        if (!(q > 0)) continue;
+        byDelivery.set(l.pickingId, [...(byDelivery.get(l.pickingId) ?? []), { moveId: l.moveId, qty: Math.min(q, l.qty) }]);
+      }
+      if (!byDelivery.size) throw new Error('Type how many to send back.');
+      for (const [pickingId, wanted] of byDelivery) await returnToSupplier(client, pickingId, wanted);
+      setBackNote('Sent back. Odoo made the return and took it out of stock. Make the supplier’s credit note in Odoo.');
+      setBacking(null);
+      read();
+    } catch (e) {
+      setBackError(`Odoo said no: ${why(e)}`);
+    } finally {
+      setBackBusy(false);
+    }
+  };
+
   const methods = payMethods(journals);
   const unpaid = po.bills.filter((b) => !b.paid);
   const allPaid = po.bills.length > 0 && !unpaid.length;
@@ -82,7 +114,7 @@ export function PoActions({ id, onCheckIn }: { id: number; onCheckIn: () => void
     <>
       {po.openReceipts > 0 ? (
         <Card title="Delivery">
-          <Body muted>Waiting for the delivery. Check it in when it arrives.</Body>
+          <Body muted>{po.doneReceipts > 0 ? 'Part of this order has arrived. Odoo is still waiting for the rest. Check it in when it arrives.' : 'Waiting for the delivery. Check it in when it arrives.'}</Body>
           <Button label="Check in the delivery" onPress={onCheckIn} testID="po-checkin" />
         </Card>
       ) : null}
@@ -109,6 +141,50 @@ export function PoActions({ id, onCheckIn }: { id: number; onCheckIn: () => void
         ) : (
           <PhotosCard model="purchase.order" resId={id} recordName={`order ${po.name}`} title="Photo of the bill" about="Bill photo" button="Take a photo of the bill" testID="po-bill-photos" />
         )
+      ) : null}
+      {po.doneReceipts > 0 && (roles.owner || roles.inventory) ? (
+        <Card title="Send something back" testID="po-return-card">
+          {backError ? <ErrorText>{backError}</ErrorText> : null}
+          {backing ? (
+            <>
+              <Body muted>How many to send back to the supplier (leave blank for none). Needs signal.</Body>
+              {backing.map((l) => (
+                <Field key={l.moveId} label={`${l.name} (received ${l.qty})`} value={backQty[l.moveId] ?? ''} onChangeText={(v) => setBackQty({ ...backQty, [l.moveId]: v })} keyboardType="decimal-pad" testID={`return-qty-${l.moveId}`} />
+              ))}
+              <Button
+                label="Send back"
+                kind="danger"
+                busy={backBusy}
+                testID="return-go"
+                onPress={() => Alert.alert('Send these back in Odoo?', 'Odoo makes a return for the supplier and takes the goods out of your stock.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Send back', style: 'destructive', onPress: sendBack }])}
+              />
+              <Button label="Cancel" kind="plain" onPress={() => setBacking(null)} />
+            </>
+          ) : (
+            <>
+              <Body muted>Something wrong with what came? Return it to the supplier through Odoo.</Body>
+              {backNote ? <Body>{backNote}</Body> : null}
+              <Button
+                label="Return goods to the supplier"
+                kind="plain"
+                disabled={!client || offline}
+                testID="po-return"
+                onPress={async () => {
+                  if (!client) return;
+                  setBackError('');
+                  setBackNote('');
+                  try {
+                    const lines = await loadReturnable(client, id);
+                    if (!lines.length) setBackError('Odoo shows nothing received on this order to send back.');
+                    else setBacking(lines);
+                  } catch (e) {
+                    setBackError(`Couldn’t read the delivery from Odoo. ${why(e)}`);
+                  }
+                }}
+              />
+            </>
+          )}
+        </Card>
       ) : null}
       {error && po.openReceipts > 0 ? <ErrorText>{error}</ErrorText> : null}
     </>

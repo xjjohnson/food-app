@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.167',
+    changes: ['Partly arrived orders: the order page now says part has arrived and the rest is still expected. When you check in less than was ordered, a "Don’t wait for the rest" switch tells Odoo not to keep the rest waiting. New "Return goods to the supplier" on a received order (owner and Inventory): pick how many to send back; Odoo makes the return and takes it out of stock. The supplier’s credit note is still made in Odoo.'],
+    test: ['On the test database: make and confirm a purchase order with two ingredients. Check in the delivery with less than ordered for one ingredient. The order page should say part has arrived, and a new delivery for the rest should be waiting.', 'Make another order and check it in short, with Don’t wait for the rest on: no new delivery for the rest appears in Odoo.', 'On a received order tap Return goods to the supplier, type 1 for one line, tap Send back and confirm. In Odoo, Inventory, Deliveries shows a return, done, and the stock on hand dropped by 1.'],
+  },
+  {
     release: '0.1.166',
     changes: ['A finished batch now has an "Undo this batch" button (owner and Production), for a batch logged by mistake. It uses Odoo’s own Unbuild: the finished product comes out of stock and the ingredients go back in. It asks first, needs signal, and says plainly if the product is already sold or used.'],
     test: ['On the test database: finish a small batch (or use an old test one). Open it: under the batch number there is a "Made by mistake?" card.', 'Tap Undo this batch, then Keep it: nothing changes. Tap again and choose Undo batch: it says done, and in Odoo, Manufacturing, Unbuild Orders shows one for that batch, with the stock back where it was.', 'Open the same batch again: it says it was undone, with no button. Sign in as someone without the Production or Owner role: no undo card.'],
