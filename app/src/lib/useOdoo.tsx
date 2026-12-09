@@ -4,6 +4,7 @@ import { clearCache } from './dataCache';
 import { claimIfUnowned, dataMatches, dbId, resumeSwitch, SECRET_KEY } from './dbSwitch';
 import { deviceSnapshots } from './dbSnapshots';
 import { log } from './log';
+import { forDb, loadQueue } from './queue';
 import { Fetch, ODOO_STORAGE_KEY, OdooClient, OdooError, OdooLogin, OdooSession } from './odoo';
 import { deviceSecrets, SecretStore } from './secrets';
 
@@ -23,6 +24,8 @@ export interface OdooApi {
   error: string | null;
   signIn: (login: OdooLogin, secret: string) => Promise<boolean>;
   signOut: () => void;
+  /** Odoo stopped accepting the key: back to the sign-in screen, waiting changes kept. */
+  keyExpired: () => void;
   /** Signs in again with the saved key, for example when signal comes back. */
   refresh: () => Promise<boolean>;
 }
@@ -78,6 +81,7 @@ export function OdooProvider({ children, fetchFn, secrets: givenSecrets }: { chi
       }
       try {
         const c = await OdooClient.signIn(doFetch, login, secret);
+        c.onKeyExpired = () => keyExpiredRef.current();
         if (n !== attempt.current) return false;
         const keep: Saved = { url: c.session.url, db: c.session.db, login: c.session.login, session: c.session };
         setSaved(keep);
@@ -94,7 +98,11 @@ export function OdooProvider({ children, fetchFn, secrets: givenSecrets }: { chi
         if (cached && e instanceof OdooError && e.kind === 'network') {
           // No signal right now: keep working as the saved person. Calls go through once signal is back.
           const same = current.current && current.current.session.uid === cached.uid && dbId(current.current.session) === dbId(cached);
-          if (!same) setClient(new OdooClient(doFetch, cached, secret));
+          if (!same) {
+            const kept = new OdooClient(doFetch, cached, secret);
+            kept.onKeyExpired = () => keyExpiredRef.current();
+            setClient(kept);
+          }
           setOffline(true);
           setStatus('signedIn');
           return false;
@@ -132,6 +140,24 @@ export function OdooProvider({ children, fetchFn, secrets: givenSecrets }: { chi
     };
   }, [secrets, signIn]);
 
+  // The waiting changes stay on the phone; the saved address, database and email stay so only the key is typed again.
+  const keyExpired = useCallback(() => {
+    if (statusRef.current !== 'signedIn') return;
+    attempt.current++;
+    setClient(null);
+    setOffline(false);
+    setStatus('signedOut');
+    secrets.remove(SECRET_KEY);
+    void (async () => {
+      const mine = saved ? forDb(await loadQueue(AsyncStorage), dbId(saved)).length : 0;
+      setError(`Odoo no longer accepts your key. Sign in again with a new key.${mine ? ` Your ${mine} waiting ${mine === 1 ? 'change is' : 'changes are'} kept and will be sent after you sign in.` : ''}`);
+    })();
+  }, [secrets, saved]);
+  const keyExpiredRef = useRef(keyExpired);
+  keyExpiredRef.current = keyExpired;
+  const statusRef = useRef(status);
+  statusRef.current = status;
+
   const signOut = useCallback(() => {
     attempt.current++;
     setClient(null);
@@ -151,8 +177,8 @@ export function OdooProvider({ children, fetchFn, secrets: givenSecrets }: { chi
 
   const db = client ? dbId(client.session) : '';
   const api = useMemo<OdooApi>(
-    () => ({ status, client, offline, db, saved, error, signIn: (l, s) => signIn(l, s), signOut, refresh }),
-    [status, client, offline, db, saved, error, signIn, signOut, refresh],
+    () => ({ status, client, offline, db, saved, error, signIn: (l, s) => signIn(l, s), signOut, keyExpired, refresh }),
+    [status, client, offline, db, saved, error, signIn, signOut, keyExpired, refresh],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

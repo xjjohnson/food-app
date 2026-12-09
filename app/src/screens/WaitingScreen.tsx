@@ -11,12 +11,18 @@ const when = (t: number) => new Date(t).toLocaleString();
 export function WaitingScreen() {
   const { offline } = useOdoo();
   const { roles } = useRoles();
-  const { items, sending, sendNow, retry, remove, last } = useQueue();
+  const { items, sending, sendNow, retry, sendAsMe, remove, last } = useQueue();
   return (
     <Screen title="Waiting to send" testID="waiting-screen">
       <Card>
         <Body>{items.length ? 'These were saved on this phone and go to Odoo, oldest first, as soon as there is signal.' : 'Nothing is waiting. Everything is in Odoo.'}</Body>
         {offline ? <Body muted>No signal right now. The app keeps trying every minute.</Body> : null}
+        {last?.heldForOther ? (
+          <>
+            <ErrorText>Some changes were made by another person on this phone, so they are on hold.</ErrorText>
+            <Button label={`Send “${last.heldForOther.label}” as me`} onPress={() => sendAsMe(last.heldForOther!.id)} testID="send-as-me" />
+          </>
+        ) : null}
         {last?.offline ? <Body muted>The last try couldn’t reach Odoo.</Body> : null}
         {items.length ? <Button label="Send now" busy={sending} onPress={() => sendNow()} testID="send-now" /> : null}
       </Card>
