@@ -10,7 +10,7 @@
  * Kept free of React; the client is passed in, so tests use a fake.
  */
 import { m2oId, type OdooClient } from './odoo';
-import type { NewChange } from './queue';
+import type { Expect, NewChange } from './queue';
 
 type Client = Pick<OdooClient, 'call'>;
 
@@ -107,10 +107,20 @@ export async function relNames(c: Client, relation: string, ids: number[]): Prom
   });
 }
 
+/** Where a draft keeps Odoo's "last changed" stamp of the record it was read from (never sent back as a field). */
+export const WRITE_DATE_KEY = '__write_date';
+
+/** The check to send with an edit: only save if the record is still as it was when opened. Undefined when its stamp is unknown. */
+export function expectFor(model: string, id: number, before: Draft | null): Expect | undefined {
+  const d = before?.[WRITE_DATE_KEY];
+  return typeof d === 'string' && d ? { model, id, writeDate: d } : undefined;
+}
+
 /** Reads the record and turns each field into a draft value. */
 export async function loadDraft(c: Client, model: string, id: number, defs: FieldDef[]): Promise<Draft> {
-  const [r] = (await c.call(model, 'read', [[id]], { fields: defs.map((d) => d.name) })) as Record<string, unknown>[];
+  const [r] = (await c.call(model, 'read', [[id]], { fields: [...defs.map((d) => d.name), 'write_date'] })) as Record<string, unknown>[];
   const out: Draft = {};
+  if (typeof r?.write_date === 'string') out[WRITE_DATE_KEY] = r.write_date;
   for (const d of defs) {
     const v = r?.[d.name];
     if (d.kind === 'bool') out[d.name] = v === true;
@@ -178,7 +188,8 @@ export function changedValues(defs: FieldDef[], before: Draft, draft: Draft, cre
 
 export function formChanges(model: string, id: number, label: string, defs: FieldDef[], before: Draft, draft: Draft): NewChange[] {
   const vals = changedValues(defs, before, draft);
-  return Object.keys(vals).length ? [{ label, model, method: 'write', args: [[id], vals] }] : [];
+  const expect = expectFor(model, id, before);
+  return Object.keys(vals).length ? [{ label, model, method: 'write', args: [[id], vals], ...(expect ? { expect } : {}) }] : [];
 }
 
 /** Problems that stop a save, in plain words. */

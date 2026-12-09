@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { adoptChange, forDb, loadQueue, NewChange, QueuedChange, removeChange, retryChange, saveOrQueue, SaveOutcome, sendQueue, SendResult } from './queue';
+import { adoptChange, forDb, loadQueue, NewChange, QueuedChange, removeChange, retryChange, saveOrQueue, sendMineAnyway, SaveOutcome, sendQueue, SendResult } from './queue';
 import { useAppForeground } from './useAppForeground';
 import { useOdoo } from './useOdoo';
 
@@ -18,6 +18,8 @@ interface QueueApi {
   retry: (id: string) => Promise<void>;
   /** Send a change another person made, as the person signed in now. */
   sendAsMe: (id: string) => Promise<void>;
+  /** The record changed in Odoo; send this one over it. */
+  sendMine: (id: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
 }
 
@@ -104,6 +106,15 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     [client, reload, sendNow],
   );
 
+  const sendMine = useCallback(
+    async (id: string) => {
+      await sendMineAnyway(AsyncStorage, id);
+      await reload();
+      sendNow();
+    },
+    [reload, sendNow],
+  );
+
   const retry = useCallback(
     async (id: string) => {
       await retryChange(AsyncStorage, id);
@@ -121,7 +132,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     [reload],
   );
 
-  const api = useMemo(() => ({ items, sending, last, save, sendNow, retry, sendAsMe, remove }), [items, sending, last, save, sendNow, retry, sendAsMe, remove]);
+  const api = useMemo(() => ({ items, sending, last, save, sendNow, retry, sendAsMe, sendMine, remove }), [items, sending, last, save, sendNow, retry, sendAsMe, sendMine, remove]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
 

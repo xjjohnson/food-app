@@ -42,6 +42,8 @@ export interface RecipeLine {
 
 export interface Recipe {
   id: number | null;
+  /** Odoo's last-changed stamp of the recipe when it was read, so a save can tell if someone else changed it. */
+  writeDate?: string;
   /** The product (template) and the variant, if the recipe is for one variant. */
   templateId: number;
   templateName: string;
@@ -60,7 +62,7 @@ let seq = 0;
 export const newKey = () => `n${++seq}`;
 
 export async function loadRecipe(c: Client, bomId: number): Promise<Recipe | null> {
-  const [b] = (await c.call('mrp.bom', 'read', [[bomId]], { fields: ['product_tmpl_id', 'product_id', 'product_qty', 'product_uom_id', 'code', 'type', 'bom_line_ids', 'byproduct_ids'] })) as Record<string, unknown>[];
+  const [b] = (await c.call('mrp.bom', 'read', [[bomId]], { fields: ['write_date', 'product_tmpl_id', 'product_id', 'product_qty', 'product_uom_id', 'code', 'type', 'bom_line_ids', 'byproduct_ids'] })) as Record<string, unknown>[];
   if (!b) return null;
   const lineIds = (b.bom_line_ids as number[]) ?? [];
   const lines = lineIds.length ? ((await c.call('mrp.bom.line', 'read', [lineIds], { fields: ['product_id', 'product_qty', 'product_uom_id', 'sequence'] })) as Record<string, unknown>[]) : [];
@@ -85,6 +87,7 @@ export async function loadRecipe(c: Client, bomId: number): Promise<Recipe | nul
   });
   return {
     id: bomId,
+    ...(typeof b.write_date === 'string' ? { writeDate: b.write_date } : {}),
     templateId: m2oId(b.product_tmpl_id),
     templateName: nameOf(b.product_tmpl_id),
     variantId: m2oId(b.product_id),
@@ -210,6 +213,8 @@ export function recipeChanges(before: Recipe, draft: Recipe): NewChange[] {
   };
   group('mrp.bom.line', before.lines, draft.lines, false, '');
   group('mrp.bom.byproduct', before.byproducts, draft.byproducts, true, 'by-product');
+  // The first change carries the check; if the recipe moved on in Odoo, none of them are sent.
+  if (out.length && before.writeDate) out[0] = { ...out[0]!, expect: { model: 'mrp.bom', id, writeDate: before.writeDate } };
   return out;
 }
 

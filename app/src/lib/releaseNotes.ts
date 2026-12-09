@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.163',
+    changes: ['Editing a product, ingredient, recipe or contact now notices if someone else changed it in Odoo after you opened it. Instead of silently overwriting their change you get a message. On the product and contact forms there is a "Save mine anyway" button; a change waiting to send shows the same choice on the Waiting screen.'],
+    test: ['On the test database: open a contact in the app and change the phone number but do not save. In Odoo, change that contact’s notes and save. Back in the app tap Save: it should say someone changed it, with a Save mine anyway button.', 'Turn on airplane mode, edit a product and save (it waits). In Odoo change that product. Turn signal back on, More, Waiting to send: it says it was changed in Odoo, with Send mine anyway and Remove.', 'Edit something nobody else touched: it saves as before.'],
+  },
+  {
     release: '0.1.162',
     changes: ['If Odoo stops accepting your key (revoked or expired) while you are saving, the change is now kept and sent after you sign in again, instead of being lost. The sign-in screen says how many changes are waiting. Changes made by another person on the phone are held, with a button to send them as you. Plain http:// addresses are refused (except on a home network).'],
     test: ['On the test database: in Odoo, Preferences, Account Security, delete your API key. In the app, save something (for example a note on a product). You should land on Sign in with a message that your key stopped working and your change is kept.', 'Make a new API key in Odoo and sign in. More, Waiting to send: the change goes through and shows in Odoo.', 'Sign-in: type an address starting with http:// (not on your home network). It should say to use https://.'],

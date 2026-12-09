@@ -37,6 +37,26 @@ export interface ThenCall {
   onlyWhen?: unknown[];
 }
 
+/** The record an edit was made from, and when Odoo last changed it (its `write_date`). */
+export interface Expect {
+  model: string;
+  id: number;
+  writeDate: string;
+}
+
+export const CONFLICT_WORDS = 'This was changed in Odoo after you opened it. Send yours anyway (it replaces their change), or remove yours.';
+
+/** Shown on a screen that has no "save anyway" button. */
+export const CONFLICT_SCREEN = 'Someone changed this in Odoo after you opened it. Go back and open it again to see their change, then make yours again.';
+
+/** Throws a conflict when the record changed since the person opened it. Nothing is checked without a date. */
+async function checkExpect(c: Client, e: Expect | undefined): Promise<void> {
+  if (!e || !e.writeDate) return;
+  const [r] = (await c.call(e.model, 'read', [[e.id]], { fields: ['write_date'] })) as { write_date?: unknown }[];
+  // A record that is gone is left to Odoo to refuse in its own words.
+  if (r && typeof r.write_date === 'string' && r.write_date !== e.writeDate) throw new OdooError(CONFLICT_WORDS, 'conflict');
+}
+
 export interface QueuedChange {
   v: number;
   id: string;
@@ -54,6 +74,10 @@ export interface QueuedChange {
   then?: ThenCall;
   /** A purchase step (receive the delivery, make the paid bill) run instead of a plain call. */
   step?: Step;
+  /** An edit: send only if the record is still as it was when the person opened it. */
+  expect?: Expect;
+  /** True when the check failed: the record changed in Odoo. Waits for the person's choice. */
+  conflict?: boolean;
   /** Who made it (Odoo user id) and when. */
   by: number;
   createdAt: number;
@@ -100,6 +124,7 @@ export interface NewChange {
   already?: { model: string; domain: unknown[] };
   then?: ThenCall;
   step?: Step;
+  expect?: Expect;
 }
 
 export async function enqueue(storage: Storage, db: string, by: number, change: NewChange, now = Date.now()): Promise<QueuedChange> {
@@ -135,6 +160,7 @@ async function execute(c: Client, item: NewChange, checkAlready: boolean): Promi
       return null;
     }
   }
+  await checkExpect(c, item.expect);
   const result = await c.call(item.model, item.method, item.args, item.kwargs ?? {});
   if (item.then) {
     const ids = typeof result === 'number' ? [result] : item.method === 'write' && Array.isArray(item.args[0]) ? (item.args[0] as number[]) : [];
@@ -178,8 +204,9 @@ export async function sendQueue(c: Client, storage: Storage, db: string, now = D
     } catch (e) {
       const offline = e instanceof OdooError && e.kind === 'network';
       const loginNeeded = e instanceof OdooError && e.kind === 'login';
+      const conflict = e instanceof OdooError && e.kind === 'conflict';
       q = (await loadQueue(storage)).map((x) =>
-        x.id === item.id ? { ...x, tries: x.tries + 1, lastTryAt: now, ...(offline || loginNeeded ? {} : { state: 'stuck' as const, error: e instanceof Error ? e.message : String(e) }) } : x,
+        x.id === item.id ? { ...x, tries: x.tries + 1, lastTryAt: now, ...(offline || loginNeeded ? {} : { state: 'stuck' as const, error: e instanceof Error ? e.message : String(e), ...(conflict ? { conflict: true } : {}) }) } : x,
       );
       await saveQueue(storage, q);
       if (offline) return out({ offline: true });
@@ -207,6 +234,12 @@ export async function retryChange(storage: Storage, id: string): Promise<void> {
 export async function adoptChange(storage: Storage, id: string, uid: number): Promise<void> {
   const q = await loadQueue(storage);
   await saveQueue(storage, q.map((x) => (x.id === id ? { ...x, by: uid } : x)));
+}
+
+/** The person chose to send theirs over the changed record: the check is dropped and it goes in line again. */
+export async function sendMineAnyway(storage: Storage, id: string): Promise<void> {
+  const q = await loadQueue(storage);
+  await saveQueue(storage, q.map((x) => (x.id === id ? { ...x, v: QUEUE_VERSION, expect: undefined, conflict: undefined, state: 'waiting' as const, error: undefined } : x)));
 }
 
 /** Drops a change for good: it is never sent. */

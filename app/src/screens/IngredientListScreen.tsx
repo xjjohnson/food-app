@@ -1,3 +1,5 @@
+import { OdooError } from '../lib/odoo';
+import { CONFLICT_SCREEN } from '../lib/queue';
 import { useInnerBack } from '../lib/innerBack';
 import { useCallback, useEffect, useState } from 'react';
 import { router } from 'expo-router';
@@ -201,7 +203,7 @@ export function IngredientForm({ id, defaultCategory, onBack, onCreated }: { id:
       await load();
       return true;
     } catch (e) {
-      setError(`Odoo said no: ${why(e)}`);
+      setError(e instanceof OdooError && e.kind === 'conflict' ? CONFLICT_SCREEN : `Odoo said no: ${why(e)}`);
       return false;
     }
   };
@@ -245,7 +247,7 @@ export function IngredientForm({ id, defaultCategory, onBack, onCreated }: { id:
       />
     );
 
-  const values = { name, categoryId: category?.id ?? null, cost: toNum(cost), taxIds, reference, barcode, costLocked: avg };
+  const values = { name, categoryId: category?.id ?? null, cost: toNum(cost), taxIds, reference, barcode, costLocked: avg, writeDate: ing?.writeDate };
   const ready = name.trim().length > 0 && okMoney(cost) && (id ? !!ing : true);
   return (
     <Screen title={id ? name || 'Ingredient' : 'New ingredient'} testID="ingredient-form">

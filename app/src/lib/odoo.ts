@@ -33,11 +33,11 @@ export interface OdooSession extends OdooLogin {
 
 export type Fetch = (url: string, init: { method: 'POST'; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
-/** network: no signal or wrong address. login: Odoo said no. server: Odoo refused the change. */
+/** network: no signal or wrong address. login: Odoo said no. server: Odoo refused the change. conflict: the record changed in Odoo after the person opened it. */
 export class OdooError extends Error {
   constructor(
     message: string,
-    readonly kind: 'network' | 'login' | 'server',
+    readonly kind: 'network' | 'login' | 'server' | 'conflict',
   ) {
     super(message);
   }
