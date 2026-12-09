@@ -8,7 +8,8 @@
  * Kept free of React. The network call is passed in, so tests use a fake
  * server.
  */
-import { flakyDrop, pretendOffline, SLOW_MS, weakSignal } from './devFlags';
+import { flakyDrop, forceOldConnection, pretendOffline, SLOW_MS, weakSignal } from './devFlags';
+import { toJson2 } from './json2';
 import { log } from './log';
 
 export const ODOO_STORAGE_KEY = 'odoo/v1';
@@ -31,7 +32,7 @@ export interface OdooSession extends OdooLogin {
   serverVersion: string;
 }
 
-export type Fetch = (url: string, init: { method: 'POST'; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+export type Fetch = (url: string, init: { method: 'POST' | 'GET'; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
 /** network: no signal or wrong address. login: Odoo said no. server: Odoo refused the change. conflict: the record changed in Odoo after the person opened it. */
 export class OdooError extends Error {
@@ -127,6 +128,61 @@ async function rpcOnce(fetchFn: Fetch, url: string, service: string, method: str
   return data.result;
 }
 
+/** Odoo has no /json/2 route (an older server, or a proxy that doesn't pass it): use the old way instead. */
+class Json2Missing extends Error {}
+
+/** Asks Odoo the newer way: POST /json/2/<model>/<method>, API key in the header, named arguments. */
+async function json2Once(fetchFn: Fetch, url: string, db: string, key: string, path: string, body: Record<string, unknown>): Promise<unknown> {
+  let res;
+  try {
+    if (pretendOffline()) throw new Error('Pretend offline is on (Developer screen).');
+    if (weakSignal() === 'slow') await new Promise((r) => setTimeout(r, SLOW_MS));
+    if (flakyDrop()) throw new Error('Weak signal test: this call was dropped (Developer screen).');
+    res = await fetchFn(`${url}/json/2/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8', Authorization: `bearer ${key}`, 'X-Odoo-Database': db },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new OdooError("Couldn't reach Odoo. Check the address and the phone's internet.", 'network');
+  }
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  const err = data && typeof data === 'object' && !Array.isArray(data) && 'message' in data ? (data as { name?: string; message?: string }) : null;
+  if (res.ok) {
+    if (data === null) throw new OdooError("That address doesn't look like an Odoo server.", 'network');
+    return data;
+  }
+  if (res.status === 401) throw new OdooError('Wrong email, password or API key.', 'login');
+  if (err) {
+    const msg = String(err.message || 'Odoo error');
+    if (/AccessDenied|Access Denied/i.test(`${err.name} ${msg}`)) throw new OdooError('Wrong email, password or API key.', 'login');
+    if (/database.*does not exist|KeyError|no such database/i.test(msg)) throw new OdooError("That database name isn't on this Odoo.", 'login');
+    throw new OdooError(msg, 'server');
+  }
+  // An answer that isn't Odoo's own error format: no such route on this server.
+  if (res.status === 404 || res.status === 405) throw new Json2Missing();
+  throw new OdooError(`Odoo answered with an error (${res.status}). Check the address.`, 'network');
+}
+
+async function json2(fetchFn: Fetch, url: string, db: string, key: string, path: string, body: Record<string, unknown>): Promise<unknown> {
+  const started = Date.now();
+  try {
+    const result = await json2Once(fetchFn, url, db, key, path, body);
+    const ms = Date.now() - started;
+    const quickRead = /\/(search_read|read|search_count|search|fields_get|has_group|name_search|name_get)$/.test(path);
+    if (!quickRead || ms >= SLOW_CALL_MS) log.info('odoo', `${path.replace('/', '.')} ok ${ms} ms${ms >= SLOW_CALL_MS ? ' (slow)' : ''}`);
+    return result;
+  } catch (e) {
+    if (!(e instanceof Json2Missing)) log.error('odoo', `${path.replace('/', '.')} failed after ${Date.now() - started} ms: ${e instanceof Error ? e.message : String(e)}`);
+    throw e;
+  }
+}
+
 /** Odoo wants datetimes as "2026-11-12 14:00:00" in UTC. */
 export function toOdooTime(ms: number): string {
   return new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
@@ -139,11 +195,20 @@ export class OdooClient {
   /** Set by the app: called once Odoo has really stopped accepting this person's key. */
   onKeyExpired?: () => void;
 
+  /**
+   * Which way calls go. 'json2' is Odoo 19's newer way (the old /jsonrpc is going away in Odoo 20).
+   * 'auto' tries the new way and settles on the old one if this Odoo or this key can't use it.
+   */
+  mode: 'auto' | 'json2' | 'jsonrpc';
+
   constructor(
     private readonly fetchFn: Fetch,
     readonly session: OdooSession,
     private readonly secret: string,
-  ) {}
+    mode: 'auto' | 'json2' | 'jsonrpc' = 'auto',
+  ) {
+    this.mode = mode;
+  }
 
   /** Signs in and reads who the person is and which company they belong to. */
   static async signIn(fetchFn: Fetch, login: OdooLogin, secret: string): Promise<OdooClient> {
@@ -152,25 +217,56 @@ export class OdooClient {
     const email = login.login.trim();
     if (!url || !db || !email || !secret) throw new OdooError('Fill in the address, database, email and password or API key.', 'login');
     if (isInsecureUrl(url)) throw new OdooError('Use an address that starts with https:// so your key stays private.', 'login');
-    const uid = await rpc(fetchFn, url, 'common', 'authenticate', [db, email, secret, {}]);
-    if (typeof uid !== 'number' || uid <= 0) throw new OdooError('Wrong email, password or API key.', 'login');
+    type Me = { id?: number; name?: unknown; company_id?: unknown; partner_id?: unknown };
+    let uid = 0;
+    let me: Me | undefined;
+    let mode: 'json2' | 'jsonrpc' = 'jsonrpc';
+    if (!forceOldConnection()) {
+      try {
+        // The newer way: the key alone says who is asking, so find the person by their email.
+        const rows = (await json2(fetchFn, url, db, secret, 'res.users/search_read', { domain: [['login', '=ilike', email]], fields: ['name', 'company_id', 'partner_id'], limit: 1 })) as Me[];
+        if (Array.isArray(rows) && typeof rows[0]?.id === 'number') {
+          me = rows[0];
+          uid = me.id!;
+          mode = 'json2';
+        }
+      } catch (e) {
+        // No route on this Odoo, or the key is really a password: the old sign-in decides. Anything else is real.
+        const fallThrough = e instanceof Json2Missing || (e instanceof OdooError && e.kind === 'login');
+        if (!fallThrough) throw e;
+      }
+    }
+    if (mode === 'jsonrpc') {
+      const id = await rpc(fetchFn, url, 'common', 'authenticate', [db, email, secret, {}]);
+      if (typeof id !== 'number' || id <= 0) throw new OdooError('Wrong email, password or API key.', 'login');
+      uid = id;
+    }
     let serverVersion = '';
     try {
-      const v = (await rpc(fetchFn, url, 'common', 'version', [])) as { server_version?: unknown } | null;
-      if (typeof v?.server_version === 'string') serverVersion = v.server_version;
+      if (mode === 'json2') {
+        const res = await fetchFn(`${url}/web/version`, { method: 'GET', headers: {} });
+        const v = (await res.json()) as { version?: unknown; server_version?: unknown } | null;
+        serverVersion = typeof v?.version === 'string' ? v.version : typeof v?.server_version === 'string' ? v.server_version : '';
+      }
+      if (!serverVersion) {
+        const v = (await rpc(fetchFn, url, 'common', 'version', [])) as { server_version?: unknown } | null;
+        if (typeof v?.server_version === 'string') serverVersion = v.server_version;
+      }
     } catch {
       // Not knowing the version is not a reason to refuse the sign-in.
     }
     const base: OdooSession = { url, db, login: email, uid, name: email, companyId: 0, partnerId: 0, serverVersion };
-    const probe = new OdooClient(fetchFn, base, secret);
-    const [me] = (await probe.call('res.users', 'read', [[uid]], { fields: ['name', 'company_id', 'partner_id'] })) as { name?: unknown; company_id?: unknown; partner_id?: unknown }[];
-    return new OdooClient(fetchFn, { ...base, name: typeof me?.name === 'string' ? me.name : email, companyId: m2oId(me?.company_id), partnerId: m2oId(me?.partner_id) }, secret);
+    if (!me) {
+      const probe = new OdooClient(fetchFn, base, secret, 'jsonrpc');
+      [me] = (await probe.call('res.users', 'read', [[uid]], { fields: ['name', 'company_id', 'partner_id'] })) as Me[];
+    }
+    return new OdooClient(fetchFn, { ...base, name: typeof me?.name === 'string' ? me.name : email, companyId: m2oId(me?.company_id), partnerId: m2oId(me?.partner_id) }, secret, mode);
   }
 
   /** Any model method: call('mrp.production', 'search_read', [domain], { fields }). */
   async call(model: string, method: string, args: unknown[] = [], kwargs: Record<string, unknown> = {}): Promise<unknown> {
     try {
-      return await rpc(this.fetchFn, this.session.url, 'object', 'execute_kw', [this.session.db, this.session.uid, this.secret, model, method, args, kwargs]);
+      return await this.send(model, method, args, kwargs);
     } catch (e) {
       if (e instanceof OdooError && e.kind === 'login' && this.onKeyExpired) {
         // Odoo says "access denied": is the key dead, or is this just something this person may not do?
@@ -182,8 +278,36 @@ export class OdooClient {
     }
   }
 
+  /** One call, the new way when it can be, the old way when it can't. */
+  private async send(model: string, method: string, args: unknown[], kwargs: Record<string, unknown>): Promise<unknown> {
+    const { url, db, uid } = this.session;
+    if (this.mode !== 'jsonrpc' && !forceOldConnection()) {
+      const t = toJson2(model, method, args, kwargs);
+      if (t) {
+        try {
+          const r = await json2(this.fetchFn, url, db, this.secret, t.path, t.body);
+          return t.unwrapFirst && Array.isArray(r) ? r[0] : r;
+        } catch (e) {
+          if (e instanceof Json2Missing) this.mode = 'jsonrpc';
+          // Not sure yet which way works: a refused key may be a password, which only the old way takes.
+          else if (this.mode === 'auto' && e instanceof OdooError && e.kind === 'login') this.mode = 'jsonrpc';
+          else throw e;
+        }
+      }
+    }
+    return rpc(this.fetchFn, url, 'object', 'execute_kw', [db, uid, this.secret, model, method, args, kwargs]);
+  }
+
   /** true: the key still signs in. false: Odoo refuses it. null: couldn't ask (no signal). */
   private async keyStillWorks(): Promise<boolean | null> {
+    if (this.mode === 'json2' && !forceOldConnection()) {
+      try {
+        await json2(this.fetchFn, this.session.url, this.session.db, this.secret, 'res.users/search_read', { domain: [['id', '=', this.session.uid]], fields: ['id'], limit: 1 });
+        return true;
+      } catch (e) {
+        return e instanceof OdooError ? (e.kind === 'login' ? false : e.kind === 'server' ? true : null) : null;
+      }
+    }
     try {
       const uid = await rpc(this.fetchFn, this.session.url, 'common', 'authenticate', [this.session.db, this.session.login, this.secret, {}]);
       return typeof uid === 'number' && uid > 0;

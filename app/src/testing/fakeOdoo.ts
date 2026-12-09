@@ -4,6 +4,7 @@
  * search_count, create, write, has_group, message_post, fields_get), over
  * plain in-memory tables. `offline = true` makes every call fail like no signal.
  */
+import { MODEL_ARGS, RECORD_ARGS } from '../lib/json2';
 import type { Fetch } from '../lib/odoo';
 
 type Rec = Record<string, unknown> & { id: number };
@@ -385,6 +386,11 @@ export class FakeOdoo {
     const user = this.users.find((u) => u.id === uid)!;
     if (model === 'res.users') {
       if (method === 'has_group') return user.groups.includes(args[1] as string);
+      if (method === 'search_read') {
+        const dom = ((args[0] as [string, string, unknown][]) ?? [])[0];
+        const found = this.users.filter((x) => (dom?.[0] === 'id' ? x.id === dom[2] : dom?.[0] === 'login' ? x.login.toLowerCase() === String(dom[2]).toLowerCase() : false));
+        return found.slice(0, 1).map((u) => ({ id: u.id, name: u.name, login: u.login, company_id: [u.company, 'Hivemind Bakery'], partner_id: [u.partner, u.name] }));
+      }
       if (method === 'read')
         return (args[0] as number[]).map((id) => {
           const u = this.users.find((x) => x.id === id)!;
@@ -659,9 +665,52 @@ export class FakeOdoo {
     throw { message: 'Odoo Server Error', data: { name: 'AttributeError', message: `The method ${method} does not exist on ${model}` } };
   }
 
-  fetch: Fetch = async (_url, init) => {
+  /** Off: this Odoo has no /json/2 route (an older server), so the app falls back to /jsonrpc. On: it answers /json/2 like Odoo 19 (each user needs their own key). */
+  json2 = false;
+  /** When set, only these keys work on /json/2 (the others are passwords, which only the old way takes). */
+  json2Keys: Set<string> | null = null;
+  /** Every /json/2 path asked, for tests. */
+  json2Calls: string[] = [];
+
+  /** Odoo 19's /json/2: the API key picks the user, arguments are named. Turned back into the old call the fake already understands. */
+  private json2Fetch(url: string, init: { headers: Record<string, string>; body?: string }) {
+    const reply = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body });
+    const m = url.match(/\/json\/2\/([^/]+)\/([^/]+)$/);
+    if (!m) return { ok: false, status: 404, json: async () => Promise.reject(new Error('not json')) };
+    const [, model, method] = m as unknown as [string, string, string];
+    this.json2Calls.push(`${model}/${method}`);
+    const key = /^bearer (.+)$/i.exec(init.headers.Authorization ?? '')?.[1];
+    const u = this.users.find((x) => x.key === key && (!this.json2Keys || this.json2Keys.has(x.key)));
+    if (!u) return reply(401, { name: 'odoo.exceptions.AccessDenied', message: 'Invalid apikey' });
+    if (init.headers['X-Odoo-Database'] !== this.db) return reply(404, { name: 'builtins.KeyError', message: 'database does not exist' });
+    const body = JSON.parse(init.body ?? '{}') as Record<string, unknown>;
+    const { ids, context, ...named } = body as { ids?: number[]; context?: unknown } & Record<string, unknown>;
+    const kwargs: Record<string, unknown> = context ? { context } : {};
+    let args: unknown[] = [];
+    try {
+      const names = (MODEL_ARGS as Record<string, string[]>)[method] ?? (RECORD_ARGS as Record<string, string[]>)[method] ?? [];
+      const positional: unknown[] = [];
+      for (const n of names) if (n in named) positional.push(named[n]);
+      for (const [k, v] of Object.entries(named)) if (!names.includes(k)) kwargs[k] = v;
+      args = ids ? [ids, ...positional] : positional;
+      if (method === 'create') args = [Array.isArray(named.vals_list) ? (named.vals_list as unknown[])[0] : named.vals_list];
+      if (method === 'read' && 'fields' in named) {
+        kwargs.fields = named.fields;
+        args = [ids];
+      }
+      let result = this.model(u.id, model, method, args, kwargs);
+      if (method === 'create') result = [result];
+      return reply(200, result);
+    } catch (e) {
+      return reply(400, { name: 'odoo.exceptions.UserError', message: String((e as { data?: { message?: string }; message?: string })?.data?.message ?? (e as Error)?.message ?? e) });
+    }
+  }
+
+  fetch: Fetch = async (url, init) => {
     if (this.offline) throw new TypeError('Network request failed');
-    const { params } = JSON.parse(init.body) as { params: { service: string; method: string; args: unknown[] } };
+    if (url.includes('/json/2/')) return this.json2 ? this.json2Fetch(url, init) : { ok: false, status: 404, json: async () => Promise.reject(new Error('not json')) };
+    if (url.endsWith('/web/version')) return { ok: true, status: 200, json: async () => ({ version: this.version }) };
+    const { params } = JSON.parse(init.body ?? '{}') as { params: { service: string; method: string; args: unknown[] } };
     const reply = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
     try {
       if (params.service === 'common' && params.method === 'version') return reply({ result: { server_version: this.version } });

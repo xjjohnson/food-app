@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dbLabel, DbKind, kindOf } from '../lib/dbSwitch';
-import { onDevFlags, pretendOffline, rolePreview, weakSignal } from '../lib/devFlags';
+import { onDevFlags, pretendOffline, rolePreview, weakSignal, forceOldConnection } from '../lib/devFlags';
 import { ROLES } from '../lib/roles';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
@@ -54,6 +54,7 @@ export function testModeLabels(): string[] {
   const s = weakSignal();
   if (s !== 'normal') out.push(s === 'slow' ? 'Slow signal' : 'Signal drops');
   if (pretendOffline()) out.push('Pretend offline');
+  if (forceOldConnection()) out.push('Old connection');
   return out;
 }
 

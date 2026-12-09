@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.164',
+    changes: ['The app now talks to Odoo 19 the newer way (/json/2) when it can, because the old way (/jsonrpc) is going away in Odoo 20. It signs in with an API key alone. If your Odoo or your sign-in (for example a password) can’t use the new way, the app quietly keeps using the old way, so nothing stops working. The Developer screen shows which way is in use and has a switch to force the old way.'],
+    test: ['Sign out and sign in on the test database with an API key (Odoo: your picture, My Preferences, Account Security, New API Key). It should sign in as before.', 'More, Developer, Testing switches: it says "Now using: new way (/json/2)". Use the app for a minute (open Products, a recipe, Orders): everything loads and saves as before.', 'Turn on "Use the old connection" and open a few screens: they still work, and a TEST MODE label shows. Turn it off again.', 'Sign in with your password instead of a key: it still works and the Developer screen says "old way".'],
+  },
+  {
     release: '0.1.163',
     changes: ['Editing a product, ingredient, recipe or contact now notices if someone else changed it in Odoo after you opened it. Instead of silently overwriting their change you get a message. On the product and contact forms there is a "Save mine anyway" button; a change waiting to send shows the same choice on the Waiting screen.'],
     test: ['On the test database: open a contact in the app and change the phone number but do not save. In Odoo, change that contact’s notes and save. Back in the app tap Save: it should say someone changed it, with a Save mine anyway button.', 'Turn on airplane mode, edit a product and save (it waits). In Odoo change that product. Turn signal back on, More, Waiting to send: it says it was changed in Odoo, with Send mine anyway and Remove.', 'Edit something nobody else touched: it saves as before.'],
