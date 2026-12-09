@@ -7,6 +7,7 @@ import { loadProductImage, productImageChange } from '../lib/photos';
 import { computeCostFromRecipe } from '../lib/costing';
 import { useQueue } from '../lib/useQueue';
 import { CameraSheet } from './PhotosCard';
+import { ExtraPictures } from './ExtraPictures';
 import { fmtQty, qtyWords, type Recipe } from '../lib/production';
 import { loadMadeBatches, loadStockInfo, loadSummary, STATE_WORDS, type HubSummary, type MadeBatch, type StockInfo } from '../lib/productHub';
 import { PRODUCT_SECTIONS, withoutCosts, type LotRow, type VariantRow } from '../lib/productForm';
@@ -155,6 +156,7 @@ export function ProductHub({
           </View>
         </View>
       </Card>
+      {tab === 'overview' ? <ExtraPictures templateId={templateId} name={sum?.name ?? 'product'} /> : null}
       {tab === 'edit' ? null : <Segments options={TABS} value={tab} onChange={setTab} testID="hub-tabs" />}
       {error ? <Body>{error}</Body> : null}
 

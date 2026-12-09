@@ -14,7 +14,7 @@
 import { lineValues, loadReceiptLines } from './ingredients';
 import { runSetting } from './appSettings';
 import { runMove } from './places';
-import { runPhoto, runProductImage } from './photos';
+import { runPhoto, runProductImage, runExtraImage } from './photos';
 import { runSaleInvoice } from './sell';
 import { runExpense, type ExpenseStep } from './expense';
 import { runCount } from './stock';
@@ -50,6 +50,7 @@ export type Step =
   | { kind: 'photo'; model: string; resId: number; name: string; uri: string }
   /** The picture on a product itself (what the shop and Point of Sale show). `uri` is the file waiting on the phone. */
   | { kind: 'productimage'; templateId: number; uri: string }
+  | { kind: 'extraimage'; templateId: number; uri: string; name: string }
   | { kind: 'count'; quantId: number; counted: number; expected: number }
   | { kind: 'move'; token: string; productId: number; lotId: number; qty: number; fromId: number; toId: number }
   | {
@@ -172,6 +173,7 @@ export async function runStep(c: Client, step: Step): Promise<void> {
   if (step.kind === 'expense') return runExpense(c, step);
   if (step.kind === 'photo') return runPhoto(c, step);
   if (step.kind === 'productimage') return runProductImage(c, step);
+  if (step.kind === 'extraimage') return runExtraImage(c, step);
   if (step.kind === 'note') return note(c, step);
   if (step.kind === 'pay') return pay(c, step);
   if (step.kind === 'receive') return receive(c, step);
