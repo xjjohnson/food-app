@@ -95,3 +95,10 @@ everyone, run the Android APK workflow by hand on main with "production".
 
 Until both are set the APK builds without an update address and never updates
 by itself; the workflow says so with a warning.
+
+## Web version (for testing only)
+The same app runs in a browser so it can be tested by script. Not hosted anywhere.
+- Build: `npm run web:export` (writes `dist-web/`, ignored by git).
+- Run against the test Odoo: `node scripts/web-test-server.js dist-web $ODOO_TEST_URL 8081`, then open `http://localhost:8081`. The little server passes Odoo calls through so the browser isn't blocked by cross-site rules. Sign in with address `http://localhost:8081`.
+- The web build doesn't save the password (no keystore), so sign in again after a reload. Push, camera and over-the-air updates are phone-only.
+- Use the test database only, never the live one.

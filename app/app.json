@@ -46,6 +46,10 @@
       "expo-notifications",
       "expo-secure-store",
       "./plugins/withReleaseSigning"
-    ]
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
   }
 }
