@@ -105,3 +105,16 @@ describe('talking to Odoo 19 the new way', () => {
     await expect(c.call('res.partner', 'search_count', [[]])).rejects.toMatchObject({ kind: 'network' });
   });
 });
+
+describe('a JSON null answer', () => {
+  test('is a good empty result, not "not an Odoo server"', async () => {
+    const fetchFn = async (url: string) => ({ ok: true, status: 200, json: async () => (url.includes('/json/2/') ? null : { result: [] }) });
+    const c = new OdooClient(fetchFn as never, { url: 'https://x.example', db: 'd', login: 'a@b.c', uid: 2, name: 'a', companyId: 1, partnerId: 1, serverVersion: '' }, 'key', 'json2');
+    await expect(c.call('stock.quant', 'action_apply_inventory', [[1]], {})).resolves.toBeNull();
+  });
+  test('an unreadable answer is still "not an Odoo server"', async () => {
+    const fetchFn = async () => ({ ok: true, status: 200, json: async () => Promise.reject(new Error('html')) });
+    const c = new OdooClient(fetchFn as never, { url: 'https://x.example', db: 'd', login: 'a@b.c', uid: 2, name: 'a', companyId: 1, partnerId: 1, serverVersion: '' }, 'key', 'json2');
+    await expect(c.call('stock.quant', 'action_apply_inventory', [[1]], {})).rejects.toThrow(/doesn't look like an Odoo server/);
+  });
+});

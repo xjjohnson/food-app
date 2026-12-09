@@ -33,7 +33,7 @@ const GROUP: Record<string, string> = {
   locations: 'stock.group_stock_multi_locations',
 };
 const FIELD: Record<string, string> = {
-  lots: 'group_production_lot',
+  lots: 'group_stock_production_lot',
   expiry: 'module_product_expiry',
   workorders: 'group_mrp_routings',
   locations: 'group_stock_multi_locations',

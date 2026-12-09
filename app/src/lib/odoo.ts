@@ -147,14 +147,17 @@ async function json2Once(fetchFn: Fetch, url: string, db: string, key: string, p
     throw new OdooError("Couldn't reach Odoo. Check the address and the phone's internet.", 'network');
   }
   let data: unknown = null;
+  let readable = true;
   try {
     data = await res.json();
   } catch {
     data = null;
+    readable = false;
   }
   const err = data && typeof data === 'object' && !Array.isArray(data) && 'message' in data ? (data as { name?: string; message?: string }) : null;
   if (res.ok) {
-    if (data === null) throw new OdooError("That address doesn't look like an Odoo server.", 'network');
+    // A real JSON null is a good answer: Odoo methods that give nothing back (stock count, cost from recipe) answer null.
+    if (!readable) throw new OdooError("That address doesn't look like an Odoo server.", 'network');
     return data;
   }
   if (res.status === 401) throw new OdooError('Wrong email, password or API key.', 'login');

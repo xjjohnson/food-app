@@ -63,7 +63,7 @@ describe('quotes and orders', () => {
     const { q } = orders(odoo);
     odoo.calls.length = 0;
     await emailQuote(await client(odoo), q);
-    expect(odoo.calls.map((x) => `${x.model}.${x.method}`).filter((x) => x.startsWith('sale'))).toEqual(['sale.order.send.create', 'sale.order.send.action_send_mail']);
+    expect(odoo.calls.map((x) => `${x.model}.${x.method}`).filter((x) => x.startsWith('sale'))).toEqual(['sale.order.action_quotation_send']);
   });
 });
 
