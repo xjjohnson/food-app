@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.173',
+    changes: ['The Buy tab now has Check in a delivery and Purchase orders under Plan, so Email order and Send something back are one tap away.'],
+    test: ['Buy: tap Check in a delivery, then Back, then Purchase orders. Both open and Back returns to the Buy tab.'],
+  },
+  {
     release: '0.1.172',
     changes: [
       'Customers and suppliers no longer list your own company, the people who sign in, or the old "Food app settings" contact. (You can archive "Food app settings" in Odoo Contacts.)',
