@@ -461,6 +461,18 @@ export class FakeOdoo {
       // Read only, for any signed-in person: the food_app.* system parameters.
       if (method === 'fs_crew_food_settings') return Object.fromEntries((this.tables['ir.config_parameter'] ?? []).filter((p) => String(p.key).startsWith('food_app.')).map((p) => [String(p.key), String(p.value ?? '')]));
     }
+    // Like Odoo: the public employee profile has no tags field, and the tags can be found from the person's user.
+    if (model === 'hr.employee.public' && Array.isArray(kw.fields) && (kw.fields as string[]).includes('category_ids')) {
+      throw { message: 'Odoo Server Error', data: { name: 'builtins.ValueError', message: "Invalid field 'category_ids' on 'hr.employee.public'" } };
+    }
+    if (model === 'hr.employee.category' && method === 'search_read') {
+      const cond = ((args[0] as unknown[]) ?? []).find((d) => Array.isArray(d) && d[0] === 'employee_ids.user_id') as [string, string, number] | undefined;
+      if (cond) {
+        const mine = (this.tables['hr.employee'] ?? []).filter((e) => (Array.isArray(e.user_id) ? e.user_id[0] : e.user_id) === cond[2]);
+        const ids = new Set(mine.flatMap((e) => (e.category_ids as number[]) ?? []));
+        return (this.tables['hr.employee.category'] ?? []).filter((t) => ids.has(t.id as number)).map((t) => this.pick(t, kw.fields as string[]));
+      }
+    }
     const table = model === 'hr.employee.public' ? this.tables['hr.employee']! : (this.tables[model] ??= []);
     switch (method) {
       case 'search_read':

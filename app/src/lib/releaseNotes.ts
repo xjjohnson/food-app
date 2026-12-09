@@ -11,6 +11,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.174',
+    changes: [
+      'Staff with a role (Baker, Seller, and so on) now see their role and their tabs. Before, only the owner got past "No role yet".',
+      'Finishing a batch now takes the ingredients off the shelf and puts their cost on the batch. Before, Odoo 19 cancelled any ingredient you did not change, so stock never went down.',
+      'Customers and suppliers also hide the delivery and invoice addresses that sit under your company and the people who sign in.',
+    ],
+    test: ['Sign in as someone who is not an Odoo administrator but has a role tag on their Employee: the role and tabs show, not "No role yet".', 'More, Customers and suppliers: "Johnson\'s Home Pantry" is not listed twice.', 'Make a batch and finish it without changing any amounts: the ingredient stock on the shelf goes down by the recipe amount.'],
+  },
+  {
     release: '0.1.173',
     changes: ['The Buy tab now has Check in a delivery and Purchase orders under Plan, so Email order and Send something back are one tap away.'],
     test: ['Buy: tap Check in a delivery, then Back, then Purchase orders. Both open and Back returns to the Buy tab.'],

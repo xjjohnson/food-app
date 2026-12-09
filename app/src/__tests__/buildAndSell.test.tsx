@@ -84,7 +84,8 @@ describe('finishing a batch with real amounts', () => {
     const d = (await loadBatchDetail(c, mo.id))!;
     const move = d.ingredients[0]!;
     const same = finishBatchChanges({ id: mo.id, name: String(mo.name), productId: cookie, qty: 10 }, 'B', '2026-12-09', 10, null, [{ moveId: move.id, name: 'Flour', planned: 3, actual: 3 }]);
-    expect(same.map((x) => x.model)).toEqual(['mrp.production', 'mrp.production']);
+    // The planned amount is written too: Odoo 19 cancels an ingredient that was never marked as used.
+    expect(same.map((x) => x.model)).toEqual(['stock.move', 'mrp.production', 'mrp.production']);
     const changes = finishBatchChanges({ id: mo.id, name: String(mo.name), productId: cookie, qty: 10 }, 'B', '2026-12-09', 10, null, [{ moveId: move.id, name: 'Flour', planned: 3, actual: 3.5 }]);
     expect(changes.map((x) => x.model)).toEqual(['stock.move', 'mrp.production', 'mrp.production']);
     for (const ch of changes) await saveOrQueue(c, AsyncStorage, DB, 1, ch);
