@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.166',
+    changes: ['A finished batch now has an "Undo this batch" button (owner and Production), for a batch logged by mistake. It uses Odoo’s own Unbuild: the finished product comes out of stock and the ingredients go back in. It asks first, needs signal, and says plainly if the product is already sold or used.'],
+    test: ['On the test database: finish a small batch (or use an old test one). Open it: under the batch number there is a "Made by mistake?" card.', 'Tap Undo this batch, then Keep it: nothing changes. Tap again and choose Undo batch: it says done, and in Odoo, Manufacturing, Unbuild Orders shows one for that batch, with the stock back where it was.', 'Open the same batch again: it says it was undone, with no button. Sign in as someone without the Production or Owner role: no undo card.'],
+  },
+  {
     release: '0.1.165',
     changes: ['Owner only: Management, Odoo setup now has an "Odoo settings" card that can turn on Batch numbers, Use-by dates, Oldest use-by first (the removal rule), Recipe steps (Work Orders) and Storage places in Odoo. Each button says what it will change and asks you to confirm first.'],
     test: ['On the test database as the owner: More, Management, Odoo setup. The Odoo settings card lists five settings, each On or Off.', 'Tap Turn on for one that is Off (Recipe steps is a safe one). It shows what it will change; tap Cancel: nothing changes. Tap it again and choose Turn on: it says it is on, and Odoo Manufacturing, Settings, Work Orders is now ticked.', 'Oldest use-by first says to turn on Use-by dates first until Use-by dates is on.', 'Sign in as a helper who is not an Odoo admin: Management and these buttons are not shown.'],
