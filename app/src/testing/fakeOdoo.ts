@@ -397,6 +397,22 @@ export class FakeOdoo {
           return { id, name: u.name, login: u.login, company_id: [u.company, 'Hivemind Bakery'], partner_id: [u.partner, u.name] };
         });
     }
+    if (model === 'stock.return.picking') {
+      if (method === 'create') {
+        const pid = (args[0] as { picking_id: number }).picking_id;
+        const wiz = this.create(model, { picking_id: pid });
+        for (const m of (this.tables['stock.move'] ?? []).filter((x) => x.picking_id === pid))
+          this.create('stock.return.picking.line', { wizard_id: wiz, move_id: [m.id as number, 'move'], quantity: Number(m.quantity ?? 0) });
+        return wiz;
+      }
+      if (method === 'action_create_returns') {
+        const wiz = (this.tables[model] ?? []).find((r) => r.id === (args[0] as number[])[0])!;
+        const lines = (this.tables['stock.return.picking.line'] ?? []).filter((l) => l.wizard_id === wiz.id && Number(l.quantity) > 0);
+        const ret = this.create('stock.picking', { name: `WH/RET/${wiz.id}`, state: 'assigned', picking_type_code: 'outgoing', origin: `Return of ${wiz.picking_id}` });
+        this.returned.push({ pickingId: ret, from: wiz.picking_id as number, lines: lines.map((l) => ({ move: (l.move_id as number[])[0]!, qty: Number(l.quantity) })) });
+        return { type: 'ir.actions.act_window', res_model: 'stock.picking', res_id: ret };
+      }
+    }
     if (model === 'res.config.settings') {
       if (!user.groups.includes('base.group_system')) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'Only an administrator can change settings.' } };
       if (method === 'create') return this.create(model, { ...(args[0] as Record<string, unknown>) });
@@ -688,6 +704,8 @@ export class FakeOdoo {
 
   /** Off: this Odoo has no /json/2 route (an older server), so the app falls back to /jsonrpc. On: it answers /json/2 like Odoo 19 (each user needs their own key). */
   json2 = false;
+  /** Returns made through the Return wizard, for tests. */
+  returned: { pickingId: number; from: number; lines: { move: number; qty: number }[] }[] = [];
   /** Unbuild answers with Odoo's "not enough stock" question screen. */
   unbuildShort = false;
   /** When set, only these keys work on /json/2 (the others are passwords, which only the old way takes). */

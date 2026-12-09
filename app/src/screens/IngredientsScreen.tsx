@@ -1,6 +1,6 @@
 import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
 import { useEffect, useState } from 'react';
-import { Body, Button, Card, ErrorText, Field, Row, Screen } from '../components/ui';
+import { Body, Button, Card, ErrorText, Field, Row, Screen, SwitchRow } from '../components/ui';
 import { GenericForm } from './GenericForm';
 import { SubRecordsEditor, unitAfterProduct } from './SubRecordsEditor';
 import { PO_LINES } from '../lib/subRecords';
@@ -445,6 +445,7 @@ function CheckIn({ receipt, onBack }: { receipt: Receipt; onBack: () => void }) 
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [closeShort, setCloseShort] = useState(false);
 
   useEffect(() => {
     if (!client || offline) return;
@@ -503,6 +504,12 @@ function CheckIn({ receipt, onBack }: { receipt: Receipt; onBack: () => void }) 
           ) : null}
         </Card>
       ))}
+      {arrived.some((a) => a.qty > 0 && a.qty < a.line.ordered) ? (
+        <Card title="Less than ordered">
+          <Body muted>Odoo keeps the rest of this order waiting as a new delivery. Switch this on if the rest is not coming.</Body>
+          <SwitchRow title="Don’t wait for the rest" value={closeShort} onChange={setCloseShort} testID="close-short" />
+        </Card>
+      ) : null}
       {bad ? <ErrorText>Check the amounts. Batch products need a batch number, and dates look like 2027-01-31.</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
       <Button
@@ -515,7 +522,7 @@ function CheckIn({ receipt, onBack }: { receipt: Receipt; onBack: () => void }) 
           setError('');
           try {
             let queued = false;
-            for (const ch of checkInChanges(receipt, arrived.filter((a) => a.qty > 0))) if ((await save(ch)).status === 'queued') queued = true;
+            for (const ch of checkInChanges(receipt, arrived.filter((a) => a.qty > 0), closeShort && arrived.some((a) => a.qty > 0 && a.qty < a.line.ordered))) if ((await save(ch)).status === 'queued') queued = true;
             setNote(queued ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Checked in.');
             setTimeout(onBack, 1200);
           } catch (e) {

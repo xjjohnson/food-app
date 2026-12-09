@@ -271,10 +271,12 @@ export function lineValues(a: Arrived): Record<string, unknown> {
 /**
  * The changes that check a delivery in: put what arrived (with the supplier's
  * batch number and use-by date, where the product has them) on each line, then
- * validate. If less arrived than was ordered, Odoo keeps the rest waiting.
+ * validate. If less arrived than was ordered, Odoo keeps the rest waiting
+ * (a new delivery for what is still to come), unless `closeShort` says not to
+ * wait for the rest.
  * Skipped if the delivery is already done in Odoo.
  */
-export function checkInChanges(receipt: Receipt, arrived: Arrived[]): NewChange[] {
+export function checkInChanges(receipt: Receipt, arrived: Arrived[], closeShort = false): NewChange[] {
   const already = { model: 'stock.picking', domain: [['id', '=', receipt.id], ['state', '=', 'done']] };
   const out: NewChange[] = [];
   // What was paid goes on the order line first, so Odoo works out the cost from it when the delivery is validated.
@@ -291,7 +293,7 @@ export function checkInChanges(receipt: Receipt, arrived: Arrived[]): NewChange[
       already,
     });
   }
-  out.push({ label: `Check in ${receipt.name}`, model: 'stock.picking', method: 'button_validate', args: [[receipt.id]], kwargs: { context: { skip_backorder: true, skip_sms: true, skip_immediate: true } }, already });
+  out.push({ label: `Check in ${receipt.name}`, model: 'stock.picking', method: 'button_validate', args: [[receipt.id]], kwargs: { context: { skip_backorder: true, skip_sms: true, skip_immediate: true, ...(closeShort ? { picking_ids_not_to_backorder: [receipt.id] } : {}) } }, already });
   return out;
 }
 
