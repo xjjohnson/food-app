@@ -94,11 +94,19 @@ async function readTagRoles(c: Client): Promise<MyRoles> {
   const admin = await c.hasGroup('base.group_system');
   for (const model of ['hr.employee', 'hr.employee.public']) {
     try {
-      const rows = (await c.call(model, 'search_read', [[['user_id', '=', c.session.uid]]], { fields: ['category_ids', 'company_id'], limit: 5 })) as { category_ids?: unknown; company_id?: unknown }[];
+      // The public profile has no tags field in Odoo, so only ask for them on the full Employee.
+      const fields = model === 'hr.employee' ? ['category_ids', 'company_id'] : ['company_id'];
+      const rows = (await c.call(model, 'search_read', [[['user_id', '=', c.session.uid]]], { fields, limit: 5 })) as { category_ids?: unknown; company_id?: unknown }[];
       const mine = rows.find((r) => !c.session.companyId || m2oId(r.company_id) === c.session.companyId) ?? rows[0];
       if (!mine) return { roles: rolesFromTags([], admin), admin, hasEmployee: false, employeesApp: true };
-      const ids = Array.isArray(mine.category_ids) ? (mine.category_ids as number[]) : [];
-      return { roles: rolesFromTags(await tagNames(c, ids), admin), admin, hasEmployee: true, employeesApp: true };
+      if (model === 'hr.employee') {
+        const ids = Array.isArray(mine.category_ids) ? (mine.category_ids as number[]) : [];
+        return { roles: rolesFromTags(await tagNames(c, ids), admin), admin, hasEmployee: true, employeesApp: true };
+      }
+      // Staff can't read their own tags on the Employee (Odoo hides them), but can read the tags themselves: ask which tags list them.
+      const tags = (await c.call('hr.employee.category', 'search_read', [[['employee_ids.user_id', '=', c.session.uid]]], { fields: ['name'] })) as { name?: unknown }[];
+      const names = tags.map((t) => (typeof t.name === 'string' ? t.name : '')).filter(Boolean);
+      return { roles: rolesFromTags(names, admin), admin, hasEmployee: true, employeesApp: true };
     } catch {
       // No rights on this model: try the public profile next.
     }

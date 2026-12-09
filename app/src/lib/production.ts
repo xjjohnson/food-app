@@ -383,9 +383,8 @@ export function finishBatchChanges(batch: Pick<Batch, 'id' | 'name' | 'productId
   const already = { model: 'mrp.production', domain: [['id', '=', batch.id], ['state', '=', 'done']] };
   // Replace whatever lot is on the batch, so there is only ever one (Odoo refuses more than one).
   const lot = existingLotId ? [[6, 0, [existingLotId]]] : [[5, 0, 0], [0, 0, { name: lotName.trim(), product_id: batch.productId, expiration_date: `${useBy} 12:00:00` }]];
-  // Only amounts that differ from the plan are written; Odoo uses the planned amount for the rest.
+  // Every ingredient is written, even when it is the planned amount: Odoo 19 cancels an ingredient that was never marked as used, so nothing would come off the shelf.
   const amounts: NewChange[] = used
-    .filter((u) => u.actual !== u.planned)
     .map((u) => ({ label: `Used ${fmtQty(u.actual)} ${u.name} on ${batch.name}`, model: 'stock.move', method: 'write', args: [[u.moveId], { quantity: u.actual, picked: true }], already }));
   return [
     ...amounts,

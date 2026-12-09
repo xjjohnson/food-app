@@ -67,7 +67,8 @@ export async function runBulk(client: Client, save: Save, step: BulkStep, batche
         const lot = suggestBatchNumber(b.name, now);
         const useBy = useByStart(await shelfLifeDays(client, b.productId), defaultDays, now).date;
         const existing = await findLot(client, b.productId, lot);
-        for (const c of finishBatchChanges(b, lot, useBy, b.qty, existing)) await send(c);
+        const used = (d?.ingredients ?? []).map((i) => ({ moveId: i.id, name: i.name, planned: i.needed, actual: i.needed }));
+        for (const c of finishBatchChanges(b, lot, useBy, b.qty, existing, used)) await send(c);
       }
       out.push({ id: b.id, name: b.name, ok: true, queued });
     } catch (e) {

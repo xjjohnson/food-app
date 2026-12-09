@@ -29,6 +29,23 @@ describe('release 0.1.172', () => {
     expect(JSON.stringify(last.args)).toContain('["id","not in",[10,11,12]]');
   });
 
+  test('contacts: address records under the company or a user are hidden too', async () => {
+    const calls: unknown[][] = [];
+    const c = {
+      call: async (model: string, _m: string, args: unknown[]) => {
+        calls.push(args);
+        if (model === 'res.company') return [{ id: 1, partner_id: [1, 'Pantry'] }];
+        if (model === 'res.users') return [{ id: 2, partner_id: [3, 'Justin'] }];
+        const dom = JSON.stringify(args);
+        if (dom.includes('Food app settings')) return [];
+        if (dom.includes('"parent_id","in",[1,3]')) return [{ id: 9 }];
+        if (dom.includes('"parent_id","in",[1,3,9]')) return [{ id: 11 }];
+        return [];
+      },
+    } as never;
+    expect((await hiddenContactIds(c)).sort((a, b) => a - b)).toEqual([1, 3, 9, 11]);
+  });
+
   test('contacts: still lists everyone when Odoo will not say who is hidden', async () => {
     const { c } = stub({ 'res.company.search_read': new Error('no'), 'res.users.search_read': new Error('no'), 'res.partner.search_read': new Error('no') });
     expect(await hiddenContactIds(c)).toEqual([]);

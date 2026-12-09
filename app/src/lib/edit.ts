@@ -87,6 +87,12 @@ export async function hiddenContactIds(c: Client): Promise<number[]> {
   try {
     for (const r of (await c.call('res.partner', 'search_read', [[['name', '=', 'Food app settings']]], { fields: ['id'], limit: 5 })) as { id: number }[]) ids.add(r.id);
   } catch { /* same */ }
+  // Their own address records (delivery or invoice addresses under them) are not customers either.
+  for (let i = 0; i < 2 && ids.size; i++) {
+    try {
+      for (const r of (await c.call('res.partner', 'search_read', [[['parent_id', 'in', [...ids]]]], { fields: ['id'], limit: 200 })) as { id: number }[]) ids.add(r.id);
+    } catch { /* same */ }
+  }
   return [...ids];
 }
 
