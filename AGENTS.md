@@ -7,6 +7,7 @@ Phone and tablet app that runs the food business (jellies, cookies, baked goods)
 - Typecheck: `npm run typecheck` (the gate; no lint script, don't add one without asking)
 - Tests (quiet): `npm test -- --ci --silent 2>&1 | tail -n 30`
 - One file: `npx jest src/__tests__/<name>.test.ts --silent 2>&1 | tail -n 30`
+- Web test build (for Claude's browser testing, never shipped): `npm run web:build`, then `ODOO_TEST_URL=<test Odoo> npm run web:test` serves `dist/` on :8099 and passes Odoo calls through; sign in with address `http://localhost:8099`. Test Odoo only.
 - APK: CI only (`.github/workflows/android-apk.yml`). Never build locally.
 
 ## Directory map

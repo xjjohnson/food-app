@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.172',
+    changes: ['Nothing changes on the phone. A web version of the app can now be built for testing in a computer browser (used by Claude to click through every page against the test Odoo).'],
+    test: ['Nothing to test on the phone. Check that the app opens and Home loads as before.'],
+  },
+  {
     release: '0.1.171',
     changes: ['Found by testing against the test Odoo: Stock counts and "Compute cost from recipe" no longer show a false "not an Odoo server" error (Odoo saved them, but answered with nothing). "Email it from Odoo" on a quote works again with Odoo 19. "Turn on batch numbers" in the management switches uses the right Odoo setting.'],
     test: ['Count stock for one product and save: no error, and the count shows in Odoo.', 'On a product with a recipe, tap Compute cost from recipe: no error, and the cost changes in Odoo.', 'Sell: open a quote for a customer with an email, tap Email it from Odoo: it says Odoo sent the email.', 'More, Odoo switches: batch numbers switch works (it is already on in the test Odoo, so just check it still reads On).'],
