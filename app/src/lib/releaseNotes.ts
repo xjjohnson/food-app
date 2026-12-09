@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.162',
+    changes: ['If Odoo stops accepting your key (revoked or expired) while you are saving, the change is now kept and sent after you sign in again, instead of being lost. The sign-in screen says how many changes are waiting. Changes made by another person on the phone are held, with a button to send them as you. Plain http:// addresses are refused (except on a home network).'],
+    test: ['On the test database: in Odoo, Preferences, Account Security, delete your API key. In the app, save something (for example a note on a product). You should land on Sign in with a message that your key stopped working and your change is kept.', 'Make a new API key in Odoo and sign in. More, Waiting to send: the change goes through and shows in Odoo.', 'Sign-in: type an address starting with http:// (not on your home network). It should say to use https://.'],
+  },
+  {
     release: '0.1.161',
     changes: ['A new or copied product now shows in Products to sell right away. Adding a value in Sizes and types no longer fails with "same default code": each size gets its own code (like GRP-01-REG).'],
     test: ['Add or duplicate a product, go back to Sell, Products to sell: it is there without Refresh. On Garlic Ranch Pretzel, Sizes and types, add regular to Spicy: it saves, and each size has its own code.'],

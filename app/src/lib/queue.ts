@@ -149,19 +149,26 @@ export interface SendResult {
   offline: boolean;
   /** The change that Odoo refused, if the run stopped on one. */
   stuck?: QueuedChange;
+  /** True when it stopped because Odoo no longer accepts the saved key: sign in again, nothing is lost. */
+  loginNeeded?: boolean;
+  /** The next change was made by another person; it is held until that person signs in (or it is sent as this one). */
+  heldForOther?: QueuedChange;
   left: number;
 }
 
 /**
  * Sends this database's waiting changes to Odoo, oldest first. Changes for
- * other databases are left exactly as they are. Never throws.
+ * other databases are left exactly as they are. With `holdOthers`, a change
+ * another person made is held, not sent as this person. Never throws.
  */
-export async function sendQueue(c: Client, storage: Storage, db: string, now = Date.now()): Promise<SendResult> {
+export async function sendQueue(c: Client, storage: Storage, db: string, now = Date.now(), holdOthers = false): Promise<SendResult> {
   let q = await loadQueue(storage);
   let sent = 0;
   const out = (extra: Partial<SendResult>): SendResult => ({ sent, offline: false, left: forDb(q, db).length, ...extra });
   for (const item of forDb(q, db)) {
     if (item.state === 'stuck') return out({ stuck: item });
+    // A change made by someone else is never sent as this person.
+    if (holdOthers && item.by > 0 && c.session.uid > 0 && item.by !== c.session.uid) return out({ heldForOther: item });
     try {
       await execute(c, item, true);
       q = (await loadQueue(storage)).filter((x) => x.id !== item.id);
@@ -170,11 +177,16 @@ export async function sendQueue(c: Client, storage: Storage, db: string, now = D
       log.info('queue', `sent: ${item.label}`);
     } catch (e) {
       const offline = e instanceof OdooError && e.kind === 'network';
+      const loginNeeded = e instanceof OdooError && e.kind === 'login';
       q = (await loadQueue(storage)).map((x) =>
-        x.id === item.id ? { ...x, tries: x.tries + 1, lastTryAt: now, ...(offline ? {} : { state: 'stuck' as const, error: e instanceof Error ? e.message : String(e) }) } : x,
+        x.id === item.id ? { ...x, tries: x.tries + 1, lastTryAt: now, ...(offline || loginNeeded ? {} : { state: 'stuck' as const, error: e instanceof Error ? e.message : String(e) }) } : x,
       );
       await saveQueue(storage, q);
       if (offline) return out({ offline: true });
+      if (loginNeeded) {
+        log.warn('queue', `key not accepted, waiting for sign-in: ${item.label}`);
+        return out({ loginNeeded: true });
+      }
       log.warn('queue', `Odoo refused: ${item.label}`);
       return out({ stuck: q.find((x) => x.id === item.id) });
     }
@@ -191,6 +203,12 @@ export async function retryChange(storage: Storage, id: string): Promise<void> {
   );
 }
 
+/** Sends a change that another person made as this person (their choice, on the Waiting screen). */
+export async function adoptChange(storage: Storage, id: string, uid: number): Promise<void> {
+  const q = await loadQueue(storage);
+  await saveQueue(storage, q.map((x) => (x.id === id ? { ...x, by: uid } : x)));
+}
+
 /** Drops a change for good: it is never sent. */
 export async function removeChange(storage: Storage, id: string): Promise<void> {
   const q = await loadQueue(storage);
@@ -199,14 +217,14 @@ export async function removeChange(storage: Storage, id: string): Promise<void> 
   if (gone) log.warn('queue', `removed without sending: ${gone.label}`);
 }
 
-export type SaveOutcome = { status: 'saved'; result: unknown } | { status: 'queued'; item: QueuedChange };
+export type SaveOutcome = { status: 'saved'; result: unknown } | { status: 'queued'; item: QueuedChange; /** Kept because Odoo no longer accepts the key. */ needsSignIn?: boolean };
 
 /**
  * Saves a change: straight to Odoo when it can be reached, otherwise into the
  * queue. If older changes are still waiting, this one waits behind them so
  * Odoo gets them in the order they were made. Odoo refusing the change is
- * thrown to the screen (the person is there to see why); only "no signal"
- * queues.
+ * thrown to the screen (the person is there to see why); "no signal" and a
+ * key Odoo no longer accepts both queue, so nothing typed is lost.
  */
 export async function saveOrQueue(c: Client | null, storage: Storage, db: string, by: number, change: NewChange, now = Date.now()): Promise<SaveOutcome> {
   const waiting = forDb(await loadQueue(storage), db).length > 0;
@@ -214,7 +232,10 @@ export async function saveOrQueue(c: Client | null, storage: Storage, db: string
     try {
       return { status: 'saved', result: await execute(c, change, false) };
     } catch (e) {
-      if (!(e instanceof OdooError && e.kind === 'network')) throw e;
+      // No signal, or the key stopped working: keep the change so nothing typed is lost.
+      const loginNeeded = e instanceof OdooError && e.kind === 'login';
+      if (!(e instanceof OdooError && e.kind === 'network') && !loginNeeded) throw e;
+      return { status: 'queued', item: await enqueue(storage, db, by, change, now), ...(loginNeeded ? { needsSignIn: true } : {}) };
     }
   }
   return { status: 'queued', item: await enqueue(storage, db, by, change, now) };

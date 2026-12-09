@@ -52,6 +52,14 @@ export function cleanUrl(url: string): string {
   return u;
 }
 
+/** True for a plain http:// address that isn't this phone or a home network (keys must not travel unprotected). */
+export function isInsecureUrl(url: string): boolean {
+  const m = cleanUrl(url).match(/^http:\/\/([^/:]+)/i);
+  if (!m) return false;
+  const h = m[1]!.toLowerCase();
+  return !(h === 'localhost' || h === '10.0.2.2' || /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || h.endsWith('.local'));
+}
+
 /** The database name an odoo.com address usually uses: "acme" for acme.odoo.com. */
 export function guessDb(url: string): string {
   const m = cleanUrl(url).match(/^https?:\/\/([^./]+)\.odoo\.com$/i);
@@ -128,6 +136,9 @@ export function toOdooTime(ms: number): string {
 export const m2oId = (v: unknown): number => (Array.isArray(v) && typeof v[0] === 'number' ? v[0] : typeof v === 'number' ? v : 0);
 
 export class OdooClient {
+  /** Set by the app: called once Odoo has really stopped accepting this person's key. */
+  onKeyExpired?: () => void;
+
   constructor(
     private readonly fetchFn: Fetch,
     readonly session: OdooSession,
@@ -140,6 +151,7 @@ export class OdooClient {
     const db = login.db.trim();
     const email = login.login.trim();
     if (!url || !db || !email || !secret) throw new OdooError('Fill in the address, database, email and password or API key.', 'login');
+    if (isInsecureUrl(url)) throw new OdooError('Use an address that starts with https:// so your key stays private.', 'login');
     const uid = await rpc(fetchFn, url, 'common', 'authenticate', [db, email, secret, {}]);
     if (typeof uid !== 'number' || uid <= 0) throw new OdooError('Wrong email, password or API key.', 'login');
     let serverVersion = '';
@@ -156,8 +168,28 @@ export class OdooClient {
   }
 
   /** Any model method: call('mrp.production', 'search_read', [domain], { fields }). */
-  call(model: string, method: string, args: unknown[] = [], kwargs: Record<string, unknown> = {}): Promise<unknown> {
-    return rpc(this.fetchFn, this.session.url, 'object', 'execute_kw', [this.session.db, this.session.uid, this.secret, model, method, args, kwargs]);
+  async call(model: string, method: string, args: unknown[] = [], kwargs: Record<string, unknown> = {}): Promise<unknown> {
+    try {
+      return await rpc(this.fetchFn, this.session.url, 'object', 'execute_kw', [this.session.db, this.session.uid, this.secret, model, method, args, kwargs]);
+    } catch (e) {
+      if (e instanceof OdooError && e.kind === 'login' && this.onKeyExpired) {
+        // Odoo says "access denied": is the key dead, or is this just something this person may not do?
+        const works = await this.keyStillWorks();
+        if (works === true) throw new OdooError("You don't have permission to do that in Odoo.", 'server');
+        if (works === false) this.onKeyExpired();
+      }
+      throw e;
+    }
+  }
+
+  /** true: the key still signs in. false: Odoo refuses it. null: couldn't ask (no signal). */
+  private async keyStillWorks(): Promise<boolean | null> {
+    try {
+      const uid = await rpc(this.fetchFn, this.session.url, 'common', 'authenticate', [this.session.db, this.session.login, this.secret, {}]);
+      return typeof uid === 'number' && uid > 0;
+    } catch (e) {
+      return e instanceof OdooError && e.kind === 'login' ? false : null;
+    }
   }
 
   /** True when the person belongs to this Odoo group ("base.group_system"). False if Odoo won't say. */
