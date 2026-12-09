@@ -11,7 +11,7 @@ const when = (t: number) => new Date(t).toLocaleString();
 export function WaitingScreen() {
   const { offline } = useOdoo();
   const { roles } = useRoles();
-  const { items, sending, sendNow, retry, sendAsMe, remove, last } = useQueue();
+  const { items, sending, sendNow, retry, sendAsMe, sendMine, remove, last } = useQueue();
   return (
     <Screen title="Waiting to send" testID="waiting-screen">
       <Card>
@@ -34,7 +34,11 @@ export function WaitingScreen() {
             <>
               <ErrorText>{`Why it failed: ${plainReason(x.error)}`}</ErrorText>
               <Body muted>Nothing after this is sent until it is sorted, so things reach Odoo in order. Fix it in Odoo and try again.</Body>
-              <Button label="Try again" onPress={() => retry(x.id)} testID={`retry-${x.id}`} />
+              {x.conflict ? (
+                <Button label="Send mine anyway" kind="danger" onPress={() => sendMine(x.id)} testID={`send-mine-${x.id}`} />
+              ) : (
+                <Button label="Try again" onPress={() => retry(x.id)} testID={`retry-${x.id}`} />
+              )}
               {roles.owner ? (
               <Button
                   label="Remove without sending"

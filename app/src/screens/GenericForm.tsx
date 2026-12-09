@@ -5,7 +5,8 @@ import { useInnerBack } from '../lib/innerBack';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Body, Button, ErrorText, Screen, Segments } from '../components/ui';
-import { allFields, blankValue, changedValues, formProblems, loadDraft, onlyPresent, presentFields, type Draft, type FieldDef, type Section, type Val } from '../lib/odooForm';
+import { allFields, blankValue, changedValues, formProblems, expectFor, loadDraft, onlyPresent, presentFields, type Draft, type FieldDef, type Section, type Val } from '../lib/odooForm';
+import { OdooError } from '../lib/odoo';
 import type { NewChange } from '../lib/queue';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
@@ -62,6 +63,7 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const [avgCost, setAvgCost] = useState(false);
   useInnerBack(picking ? () => setPicking(null) : null);
   const categoryId = ((draft.categ_id as { id?: number } | null | undefined)?.id) ?? 0;
@@ -134,9 +136,10 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
   const extra = allExtra.find((t) => t.id === tab);
   const tabs = [...shownSections.map((s) => ({ id: s.id, label: s.title })), ...allExtra.map((t) => ({ id: t.id, label: t.label }))];
 
-  const doSave = async () => {
+  const doSave = async (force = false) => {
     setBusy(true);
     setError('');
+    setConflict(false);
     try {
       // A new product with no Internal reference gets a short one made from its name, like PBC-01.
       if (!recordId && model === 'product.template' && client && !offline && !String(vals.default_code ?? '').trim()) {
@@ -146,7 +149,7 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
       }
       const uniq = vals[uniqueField];
       const change: NewChange = recordId
-        ? { label: `${noun} ${label}`, model, method: 'write', args: [[recordId], vals] }
+        ? { label: `${noun} ${label}`, model, method: 'write', args: [[recordId], vals], ...(!force && expectFor(model, recordId, before) ? { expect: expectFor(model, recordId, before)! } : {}) }
         : { label: `New ${noun.toLowerCase()}: ${label}`, model, method: 'create', args: [vals], ...(typeof uniq === 'string' ? { already: { model, domain: [[uniqueField, '=', uniq]] } } : {}) };
       const r = await save(change);
       setNote(r.status === 'queued' ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
@@ -154,7 +157,8 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
       if (onCreated && typeof madeId === 'number') setTimeout(() => onCreated(madeId), 600);
       else setTimeout(onBack, 1000);
     } catch (e) {
-      setError(await sayNo(e));
+      if (e instanceof OdooError && e.kind === 'conflict') setConflict(true);
+      setError(e instanceof OdooError && e.kind === 'conflict' ? 'Someone changed this in Odoo after you opened it. Go back and open it again to see their change, or save yours anyway (it replaces theirs).' : await sayNo(e));
     } finally {
       setBusy(false);
     }
@@ -191,18 +195,19 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
       ))}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
+      {conflict ? <Button label="Save mine anyway" kind="danger" busy={busy} testID="save-anyway" onPress={() => doSave(true)} /> : null}
       {embedded ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}>
             <Button label="Discard" kind="plain" disabled={!count || busy} testID="discard-form" onPress={() => before && setDraft(before)} />
           </View>
           <View style={{ flex: 1 }}>
-            <Button label={count ? `Save ${count}` : 'Nothing changed'} disabled={!ready} busy={busy} testID="save-form" onPress={doSave} />
+            <Button label={count ? `Save ${count}` : 'Nothing changed'} disabled={!ready} busy={busy} testID="save-form" onPress={() => doSave()} />
           </View>
         </View>
       ) : (
         <>
-          <Button label={recordId ? (count ? `Save ${count} change${count > 1 ? 's' : ''}` : 'Nothing changed') : saveLabel ?? `Save ${noun.toLowerCase()}`} disabled={!ready} busy={busy} testID="save-form" onPress={doSave} />
+          <Button label={recordId ? (count ? `Save ${count} change${count > 1 ? 's' : ''}` : 'Nothing changed') : saveLabel ?? `Save ${noun.toLowerCase()}`} disabled={!ready} busy={busy} testID="save-form" onPress={() => doSave()} />
           <Button label="Back" kind="plain" onPress={onBack} />
         </>
       )}

@@ -81,6 +81,8 @@ export interface VendorLine {
 }
 
 export interface Ingredient extends IngredientRow {
+  /** Odoo's last-changed stamp when it was read, so an edit can tell if someone else changed it. */
+  writeDate?: string;
   categoryId: number;
   taxIds: number[];
   reference: string;
@@ -91,12 +93,13 @@ export interface Ingredient extends IngredientRow {
 }
 
 export async function loadIngredient(c: Client, id: number): Promise<Ingredient | null> {
-  const [r] = (await c.call('product.template', 'read', [[id]], { fields: ['name', 'categ_id', 'uom_id', 'qty_available', 'standard_price', 'product_variant_count', 'supplier_taxes_id', 'default_code', 'barcode', 'is_storable', 'seller_ids'] })) as Record<string, unknown>[];
+  const [r] = (await c.call('product.template', 'read', [[id]], { fields: ['write_date', 'name', 'categ_id', 'uom_id', 'qty_available', 'standard_price', 'product_variant_count', 'supplier_taxes_id', 'default_code', 'barcode', 'is_storable', 'seller_ids'] })) as Record<string, unknown>[];
   if (!r) return null;
   const sellerIds = (r.seller_ids as number[]) ?? [];
   const sellers = sellerIds.length ? ((await c.call('product.supplierinfo', 'read', [sellerIds], { fields: ['partner_id', 'price', 'min_qty', 'delay', 'product_name', 'product_code', 'date_start', 'date_end'] })) as Record<string, unknown>[]) : [];
   return {
     id,
+    ...(typeof r.write_date === 'string' ? { writeDate: r.write_date } : {}),
     name: String(r.name),
     category: nameOf(r.categ_id),
     categoryId: m2oId(r.categ_id),
@@ -121,12 +124,15 @@ export interface IngredientValues {
   barcode: string;
   /** True when Odoo works the cost out itself (Average Cost): the cost is then not written. */
   costLocked?: boolean;
+  /** From the Ingredient that was opened: save only if Odoo still has it as it was. */
+  writeDate?: string;
 }
 
 export function editIngredientChange(id: number, v: IngredientValues): NewChange {
   return {
     label: `Ingredient ${v.name.trim()}`,
     model: 'product.template',
+    ...(v.writeDate ? { expect: { model: 'product.template', id, writeDate: v.writeDate } } : {}),
     method: 'write',
     args: [[id], { name: v.name.trim(), ...(v.costLocked ? {} : { standard_price: v.cost }), supplier_taxes_id: [[6, 0, v.taxIds]], default_code: v.reference.trim() || false, barcode: v.barcode.trim() || false, ...(v.categoryId ? { categ_id: v.categoryId } : {}) }],
   };

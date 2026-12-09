@@ -1,3 +1,5 @@
+import { OdooError } from '../lib/odoo';
+import { CONFLICT_SCREEN } from '../lib/queue';
 import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
 import { HistoryBox, TestsPage, VersionBox } from './MakingPages';
 import { router } from 'expo-router';
@@ -403,7 +405,7 @@ function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: numbe
       setNote(queued ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
       setTimeout(onBack, 1000);
     } catch (e) {
-      setError(`Odoo said no: ${why(e)}`);
+      setError(e instanceof OdooError && e.kind === 'conflict' ? CONFLICT_SCREEN : `Odoo said no: ${why(e)}`);
     } finally {
       setBusy(false);
     }
