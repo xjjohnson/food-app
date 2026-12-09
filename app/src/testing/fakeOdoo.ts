@@ -596,6 +596,11 @@ export class FakeOdoo {
         }
         return true;
       case 'action_validate':
+        if (model === 'mrp.unbuild') {
+          if (this.unbuildShort) return { type: 'ir.actions.act_window', res_model: 'stock.warn.insufficient.qty.unbuild' };
+          for (const r of table.filter((x) => (args[0] as number[]).includes(x.id))) r.state = 'done';
+          return true;
+        }
         for (const r of table.filter((x) => (args[0] as number[]).includes(x.id))) {
           r.state = 'done';
           const q = this.tables['stock.quant']!.find((x) => (Array.isArray(x.lot_id) ? x.lot_id[0] : x.lot_id) === (Array.isArray(r.lot_id) ? r.lot_id[0] : r.lot_id));
@@ -683,6 +688,8 @@ export class FakeOdoo {
 
   /** Off: this Odoo has no /json/2 route (an older server), so the app falls back to /jsonrpc. On: it answers /json/2 like Odoo 19 (each user needs their own key). */
   json2 = false;
+  /** Unbuild answers with Odoo's "not enough stock" question screen. */
+  unbuildShort = false;
   /** When set, only these keys work on /json/2 (the others are passwords, which only the old way takes). */
   json2Keys: Set<string> | null = null;
   /** Every /json/2 path asked, for tests. */

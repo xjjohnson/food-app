@@ -3,7 +3,8 @@ import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
 import { WeekPage } from './MakingPages';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
+import { alreadyUndone, loadUnbuilds, undoBatch } from '../lib/unbuild';
 import { Body, Button, Card, Chip, ErrorText, Field, Row, Screen, Segments } from '../components/ui';
 import { PRODUCTION_SECTIONS } from '../lib/forms';
 import { GenericForm } from './GenericForm';
@@ -324,6 +325,11 @@ function BatchPage({ id, known, onBack, started }: { id: number; known?: Batch; 
   const [parts, setParts] = useState(false);
   const [used, setUsed] = useState<Record<number, string>>({});
   const [cost, setCost] = useState<BatchCost | null>(null);
+  const [undone, setUndone] = useState(false);
+  const [undoBusy, setUndoBusy] = useState(false);
+  const [undoNote, setUndoNote] = useState('');
+  const [undoError, setUndoError] = useState('');
+  const { roles: myRoles } = useRoles();
   const [finished, setFinished] = useState(false);
   const [allergens, setAllergens] = useState<string[]>([]);
 
@@ -335,7 +341,10 @@ function BatchPage({ id, known, onBack, started }: { id: number; known?: Batch; 
       if (detail) {
         loadAllergens(client, detail.ingredients.map((i) => i.productId)).then(setAllergens).catch(() => undefined);
         setUsed((u) => ({ ...Object.fromEntries(detail.ingredients.map((i) => [i.id, fmtQty(i.needed)])), ...u }));
-        if (detail.state === 'done') setCost(await loadBatchCost(client, id));
+        if (detail.state === 'done') {
+          setCost(await loadBatchCost(client, id));
+          setUndone(alreadyUndone(await loadUnbuilds(client, id)));
+        }
         setLot((x) => x || suggestBatchNumber(detail.name));
         const n = await shelfLifeDays(client, detail.productId);
         setDays(n);
@@ -489,6 +498,49 @@ function BatchPage({ id, known, onBack, started }: { id: number; known?: Batch; 
       {shown.state === 'done' && d ? (
         <Card title="Batch number and use-by date">
           {d.lots.length ? d.lots.map((l) => <Row key={l.id} title={l.name} value={l.useBy || 'no date'} testID="finished-lot" />) : <Body muted>No batch number was recorded.</Body>}
+        </Card>
+      ) : null}
+      {shown.state === 'done' && d && (myRoles.owner || myRoles.production) ? (
+        <Card title="Made by mistake?" testID="undo-batch-card">
+          {undone ? (
+            <Body>This batch was undone in Odoo. The finished product came out of stock and the ingredients went back in.</Body>
+          ) : (
+            <>
+              <Body muted>Takes the finished product back out of stock and puts the ingredients back, the same as Odoo’s Unbuild. Needs signal. It can’t be done if the product is already sold or used.</Body>
+              {undoError ? <ErrorText>{undoError}</ErrorText> : null}
+              {undoNote ? <Body>{undoNote}</Body> : null}
+              <Button
+                label="Undo this batch"
+                kind="danger"
+                busy={undoBusy}
+                disabled={!client || offline}
+                testID="undo-batch"
+                onPress={() =>
+                  Alert.alert('Undo this batch in Odoo?', `${shown.name}: the ${fmtQty(cost?.made ?? shown.qty)} ${shown.product} come out of stock and the ingredients go back in.`, [
+                    { text: 'Keep it', style: 'cancel' },
+                    {
+                      text: 'Undo batch',
+                      style: 'destructive',
+                      onPress: async () => {
+                        if (!client) return;
+                        setUndoBusy(true);
+                        setUndoError('');
+                        try {
+                          await undoBatch(client, id);
+                          setUndone(true);
+                          setUndoNote('Done. The batch was undone in Odoo.');
+                        } catch (e) {
+                          setUndoError(e instanceof Error ? e.message : String(e));
+                        } finally {
+                          setUndoBusy(false);
+                        }
+                      },
+                    },
+                  ])
+                }
+              />
+            </>
+          )}
         </Card>
       ) : null}
       
