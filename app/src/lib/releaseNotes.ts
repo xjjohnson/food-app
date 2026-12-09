@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.175',
+    changes: ['Invoices made from an order are posted right away, so drafts do not pile up. You can still reset or cancel one in Odoo.'],
+    test: ['Sell, open a confirmed order, Make invoice: the invoice shows as posted (not Draft) in Odoo.'],
+  },
+  {
     release: '0.1.174',
     changes: [
       'Staff with a role (Baker, Seller, and so on) now see their role and their tabs. Before, only the owner got past "No role yet".',

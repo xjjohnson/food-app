@@ -101,6 +101,13 @@ export async function runSaleInvoice(c: Client, orderId: number): Promise<void> 
   const ctx = { active_model: 'sale.order', active_ids: [orderId], active_id: orderId };
   const wiz = (await c.call('sale.advance.payment.inv', 'create', [{ advance_payment_method: 'delivered' }], { context: ctx })) as number;
   await c.call('sale.advance.payment.inv', 'create_invoices', [[wiz]], { context: ctx });
+  // Post it right away so drafts don't pile up and get forgotten. It can still be reset to draft or cancelled in Odoo.
+  const [after] = (await c.call('sale.order', 'read', [[orderId]], { fields: ['invoice_ids'] })) as { invoice_ids?: number[] }[];
+  const ids = after?.invoice_ids ?? [];
+  if (ids.length) {
+    const drafts = (await c.call('account.move', 'search', [[['id', 'in', ids], ['state', '=', 'draft']]], {})) as number[];
+    if (drafts.length) await c.call('account.move', 'action_post', [drafts], {});
+  }
 }
 
 /** A new quote copied from an earlier order, for a repeat customer. Made once even if sent twice. */

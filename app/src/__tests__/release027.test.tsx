@@ -45,6 +45,8 @@ describe('quotes and orders', () => {
     await saveOrQueue(c, AsyncStorage, DB, 1, invoiceChange(a3, 'S3'));
     await saveOrQueue(c, AsyncStorage, DB, 1, invoiceChange(a3, 'S3'));
     expect(odoo.tables['account.move']!.filter((m) => m.move_type === 'out_invoice')).toHaveLength(1);
+    // The invoice is posted at once, not left as a draft.
+    expect(odoo.tables['account.move']!.find((m) => m.move_type === 'out_invoice')).toMatchObject({ state: 'posted' });
   });
 
   test('the quote text reads every number back from Odoo', async () => {
