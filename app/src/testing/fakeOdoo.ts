@@ -397,6 +397,20 @@ export class FakeOdoo {
           return { id, name: u.name, login: u.login, company_id: [u.company, 'Hivemind Bakery'], partner_id: [u.partner, u.name] };
         });
     }
+    if (model === 'purchase.order' && method === 'action_rfq_send') {
+      const id = (args[0] as number[])[0]!;
+      return { type: 'ir.actions.act_window', res_model: 'mail.compose.message', context: { default_model: 'purchase.order', default_res_ids: [id], default_composition_mode: 'comment', mark_rfq_as_sent: true } };
+    }
+    if (model === 'mail.compose.message') {
+      if (method === 'create') return this.create(model, { ctx: (kw.context ?? {}) as Record<string, unknown> });
+      if (method === 'action_send_mail') {
+        const wiz = (this.tables[model] ?? []).find((r) => r.id === (args[0] as number[])[0])!;
+        const ctx = wiz.ctx as { default_res_ids?: number[] };
+        this.mailsSent.push({ model: 'purchase.order', ids: ctx.default_res_ids ?? [] });
+        for (const po of (this.tables['purchase.order'] ?? []).filter((r) => ctx.default_res_ids?.includes(r.id as number))) if (po.state === 'draft') po.state = 'sent';
+        return true;
+      }
+    }
     if (model === 'stock.return.picking') {
       if (method === 'create') {
         const pid = (args[0] as { picking_id: number }).picking_id;
@@ -704,6 +718,8 @@ export class FakeOdoo {
 
   /** Off: this Odoo has no /json/2 route (an older server), so the app falls back to /jsonrpc. On: it answers /json/2 like Odoo 19 (each user needs their own key). */
   json2 = false;
+  /** Emails sent through Odoo's mail screen, for tests. */
+  mailsSent: { model: string; ids: number[] }[] = [];
   /** Returns made through the Return wizard, for tests. */
   returned: { pickingId: number; from: number; lines: { move: number; qty: number }[] }[] = [];
   /** Unbuild answers with Odoo's "not enough stock" question screen. */
