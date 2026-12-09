@@ -108,3 +108,10 @@ export async function showLocalTest(): Promise<{ ok: boolean; message: string }>
   await Notifications.scheduleNotificationAsync({ content: { title: 'Test alert', body: 'This phone can show alerts.' }, trigger: null });
   return { ok: true, message: 'Showed an alert on this phone only. Only an Odoo administrator can test the whole way through Odoo.' };
 }
+
+/** Where tapping an alert goes. The Odoo rule sends the order's name (like S00012) as `order_name`. Null means just open the app. */
+export function alertRoute(data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null;
+  const name = (data as Record<string, unknown>).order_name;
+  return typeof name === 'string' && /^[\w\-/. ]{1,40}$/.test(name.trim()) ? `/area/orders?go=${encodeURIComponent(`sale:${name.trim()}`)}` : null;
+}

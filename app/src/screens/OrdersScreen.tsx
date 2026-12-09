@@ -79,6 +79,16 @@ export function OrdersScreen({ go }: { go?: string } = {}) {
     load();
   }, [load]);
 
+  // From an alert: open the delivery of one sale order (by its name, like S00012).
+  const saleName = go && go.startsWith('sale:') ? go.slice(5) : '';
+  useEffect(() => {
+    if (saleName && orders && !open) {
+      const found = orders.find((x) => x.origin === saleName);
+      if (found) setOpen(found);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saleName, orders]);
+
   // From the Sell page: open one order's packing step straight away.
   const packId = go && go.startsWith('pack:') ? Number(go.slice(5)) : 0;
   useEffect(() => {
