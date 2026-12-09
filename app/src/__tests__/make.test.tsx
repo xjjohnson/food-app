@@ -129,7 +129,7 @@ describe('Money and reports', () => {
     await settle();
     await fireEvent.press(screen.getByTestId('open-reports'));
     await settle();
-    expect(screen.getByTestId('numbers-sold')).toHaveTextContent('30.00');
+    expect(screen.getByTestId('numbers-sold')).toHaveTextContent('$30.00');
     expect(screen.getByTestId('numbers-units')).toHaveTextContent('5');
   });
 });
@@ -266,7 +266,7 @@ describe('Make fixes', () => {
     await fireEvent.press(screen.getByTestId('confirm-start'));
     await settle();
     expect(odoo.tables['mrp.production']).toHaveLength(1);
-    expect(screen.getByTestId('batch-state')).toHaveTextContent(/Odoo: Confirmed/);
+    expect(screen.getByTestId('batch-state')).toHaveTextContent(/Ready to cook/);
     expect(screen.getByText(/Batch started/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Back to batches'));
     await settle();
@@ -382,7 +382,7 @@ describe('the batch page next step', () => {
   test('a confirmed batch shows the steps, and Finish says what is missing until it is filled in', async () => {
     const { odoo } = bakery();
     await openBatch(odoo, 'confirmed');
-    expect(screen.getByTestId('batch-state')).toHaveTextContent(/Ready to cook \(Odoo: Confirmed\)/);
+    expect(screen.getByTestId('batch-state')).toHaveTextContent(/Ready to cook/);
     expect(screen.getByTestId('batch-step-0')).toHaveTextContent('✓ Planned');
     expect(screen.getByTestId('batch-step-1')).toHaveTextContent('● Cooking');
     expect(screen.getByTestId('batch-step-2')).toHaveTextContent('○ Finish');

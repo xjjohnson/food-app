@@ -11,6 +11,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.172',
+    changes: [
+      'Customers and suppliers no longer list your own company, the people who sign in, or the old "Food app settings" contact. (You can archive "Food app settings" in Odoo Contacts.)',
+      'Products no longer list Odoo\'s discount items ($ 10 on Discount, 10% on your order). They still show under Archived if you need them.',
+      'Reports show the money sign ($) on sold, cost and stock numbers.',
+      'Set levels lists ingredients only, with the name first and the code in small grey text.',
+      'Batch screen: no more "Odoo:" words. The product name is the title and the amount to make sits below it.',
+      'Settings: a long login wraps instead of being cut off.',
+      'Today: "Orders to pack" shows once, and "All clear" only shows when nothing is waiting.',
+      'Website orders: a clearer message when nothing is waiting to pack.',
+      'Make and Sell show the last saved numbers at once, then update from Odoo.',
+      'The round + button no longer sits on top of the last row (more room at the bottom of every page).',
+    ],
+    test: [
+      'More, Customers and suppliers: no company, no "Food app settings", no yourself.',
+      'Management, Products: no discount items at the top.',
+      'Reports: numbers have a $.',
+      'Buy, Running low, Set levels for a product: ingredient names without [code].',
+      'Open a batch: title is the product, no "Odoo:" words.',
+      'Scroll to the bottom of Make and Sell: the + button does not cover the last row.',
+      'Open Make and Sell: counts show right away, not dashes.',
+    ],
+  },
+  {
     release: '0.1.171',
     changes: ['Found by testing against the test Odoo: Stock counts and "Compute cost from recipe" no longer show a false "not an Odoo server" error (Odoo saved them, but answered with nothing). "Email it from Odoo" on a quote works again with Odoo 19. "Turn on batch numbers" in the management switches uses the right Odoo setting.'],
     test: ['Count stock for one product and save: no error, and the count shows in Odoo.', 'On a product with a recipe, tap Compute cost from recipe: no error, and the cost changes in Odoo.', 'Sell: open a quote for a customer with an email, tap Email it from Odoo: it says Odoo sent the email.', 'More, Odoo switches: batch numbers switch works (it is already on in the test Odoo, so just check it still reads On).'],

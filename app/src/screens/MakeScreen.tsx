@@ -1,5 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
+import { useCachedLoad } from '../lib/useCachedLoad';
 import { Button, Row, Screen, SectionLabel } from '../components/ui';
 import { MakeStats } from './MakePages';
 import { loadBatches, loadRecipes, Batch, Recipe } from '../lib/production';
@@ -14,21 +15,21 @@ export function MakeScreen() {
   const { roles } = useRoles();
   const areas = tabAreas('make', roles);
   const has = (id: string) => areas.some((a) => a.id === id);
-  const [recipes, setRecipes] = useState<Recipe[] | null>(null);
-  const [batches, setBatches] = useState<Batch[] | null>(null);
-  const [jarRows, setJarRows] = useState<JarRow[] | null>(null);
+  // The last saved numbers show at once; Odoo's fresh ones replace them.
+  const on = !!client && !offline;
+  const recipesLoad = useCachedLoad<Recipe[]>('make/recipes', () => loadRecipes(client!), [client], { enabled: on && has('production') });
+  const batchesLoad = useCachedLoad<Batch[]>('make/batches', () => loadBatches(client!).then((b) => [...b.open, ...b.done]), [client], { enabled: on && has('production') });
+  const jarsLoad = useCachedLoad<JarRow[]>('make/jars', () => loadInStock(client!, '', 'made').then((r) => r.map((x) => ({ ...x }))), [client], { enabled: on && has('stock') });
+  const recipes = recipesLoad.data;
+  const batches = batchesLoad.data;
+  const jarRows = jarsLoad.data;
 
   // Read again every time the tab comes back into view, so a batch just started is counted.
   useFocusEffect(
     useCallback(() => {
-      if (!client || offline) return;
-      if (has('production')) {
-        loadRecipes(client).then(setRecipes).catch(() => setRecipes([]));
-        loadBatches(client).then((b) => setBatches([...b.open, ...b.done])).catch(() => setBatches([]));
-      }
-      if (has('stock')) {
-        loadInStock(client, '', 'made').then((r) => setJarRows(r.map((x) => ({ ...x })))).catch(() => setJarRows([]));
-      }
+      recipesLoad.reload();
+      batchesLoad.reload();
+      jarsLoad.reload();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [client, offline, roles]),
   );

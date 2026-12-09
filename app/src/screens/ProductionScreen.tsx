@@ -404,8 +404,9 @@ function BatchPage({ id, known, onBack, started }: { id: number; known?: Batch; 
   const reasons = finishReasons({ canFinish, loaded: !!d, canRecordLot: !!d?.canRecordLot, lot, okDate, useBy, badAmount, queued: !!note, state: shown.state, badMade });
 
   return (
-    <Screen title={`${fmtQty(shown.qty)} ${shown.product}`} testID="batch-screen">
+    <Screen title={shown.product} testID="batch-screen">
       <Chip label={`${shown.name} · ${stateWithOdoo(shown.state)}`} testID="batch-state" />
+      <Chip label={`${fmtQty(shown.qty)} to make`} testID="batch-qty" />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }} testID="batch-steps">
         {['Planned', 'Cooking', 'Finish'].map((w, i) => (
           <Chip key={w} label={`${batchStep(shown.state) > i ? '✓' : batchStep(shown.state) === i ? '●' : '○'} ${w}`} testID={`batch-step-${i}`} />
@@ -464,7 +465,7 @@ function BatchPage({ id, known, onBack, started }: { id: number; known?: Batch; 
         </Card>
       ) : null}
       {d ? (
-        <Card title="Ingredients (as Odoo has them)">
+        <Card title="Ingredients">
           {d.ingredients.length ? d.ingredients.map((i) => <Row key={i.id} title={i.name} value={qtyWords(i.needed, i.unit)} />) : <Body muted>No ingredients on this batch.</Body>}
         </Card>
       ) : null}

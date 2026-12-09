@@ -59,11 +59,29 @@ export function productDomain(filter: ProductFilter, text: string): unknown[] {
   return d;
 }
 
+/** Odoo's own discount items (POS and loyalty rewards): they are not products a person makes or sells. */
+export async function discountItemIds(c: Client): Promise<number[]> {
+  try {
+    const rows = (await c.call('loyalty.reward', 'search_read', [[]], { fields: ['discount_line_product_id'], limit: 500, context: { active_test: false } })) as Record<string, unknown>[];
+    const ids = new Set<number>();
+    for (const r of rows) {
+      const v = r.discount_line_product_id;
+      if (Array.isArray(v) && typeof v[0] === 'number') ids.add(v[0]);
+    }
+    return [...ids];
+  } catch {
+    return [];
+  }
+}
+
 export async function loadProductList(c: Client, filter: ProductFilter, text: string): Promise<ProductItem[]> {
   // Point of Sale may not be installed, so its field is asked for only when Odoo has it.
   const have = (await c.call('product.template', 'fields_get', [], { attributes: ['string'] })) as Record<string, unknown>;
   const hasPos = 'available_in_pos' in have;
-  const rows = (await c.call('product.template', 'search_read', [hasPos || filter !== 'pos' ? productDomain(filter, text) : [['id', '=', 0]]], {
+  const skip = filter === 'archived' ? [] : await discountItemIds(c);
+  const base: unknown[] = hasPos || filter !== 'pos' ? productDomain(filter, text) : [['id', '=', 0]];
+  if (skip.length) base.push(['product_variant_ids', 'not in', skip]);
+  const rows = (await c.call('product.template', 'search_read', [base], {
     fields: ['name', 'categ_id', 'list_price', 'qty_available', 'uom_id', 'is_storable', 'sale_ok', ...(hasPos ? ['available_in_pos'] : [])],
     order: 'name asc',
     limit: 2000,

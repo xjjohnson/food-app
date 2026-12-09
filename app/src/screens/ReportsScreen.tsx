@@ -9,9 +9,12 @@ import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
 import { BillsPage, CashPage, ExpensePage, PacketPage, ShareCsv, TaxPage } from './MoneyPages';
 import { soldCells } from '../lib/packet';
+import { currencySymbol } from '../lib/lookup';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const money = (n: number) => n.toFixed(2);
+// The company's currency sign from Odoo, set once it is read (see ReportsScreen).
+let currencySign = '$';
+const money = (n: number) => `${n < 0 ? '-' : ''}${currencySign}${Math.abs(n).toFixed(2)}`;
 const fmtQty = (n: number) => String(Math.round(n * 100) / 100);
 const qty = (n: number) => String(Math.round(n * 100) / 100);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -29,6 +32,11 @@ export function ReportsScreen() {
   const [stock, setStock] = useState<StockValue | null>(null);
   const [years, setYears] = useState<{ year: number; thisYear: number[]; lastYear: number[] } | null>(null);
   const [error, setError] = useState('');
+  const [, setSign] = useState('');
+  useEffect(() => {
+    if (!client || offline) return;
+    currencySymbol(client, client.session.companyId).then((x) => { if (x) { currencySign = x; setSign(x); } }).catch(() => undefined);
+  }, [client, offline]);
   const back = () => setTab('menu');
   useInnerBack(tab !== 'menu' ? back : null);
 
