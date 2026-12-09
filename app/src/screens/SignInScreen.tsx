@@ -30,7 +30,7 @@ export function SignInScreen() {
   return (
     <Screen title={name} back={false} testID="sign-in-screen">
       <Card title="Sign in to Odoo">
-        <Body muted>Use your Odoo email and an API key. Make a key in Odoo: your picture, My Preferences, Account Security, New API Key.</Body>
+        <Body muted>Use your Odoo email and an API key. Make a key in Odoo: tap your picture, My Preferences, Account Security, New API Key, type any name, copy the key it shows (it shows once), and paste it below.</Body>
         <Field label="Odoo address" value={url} onChangeText={(t) => { setUrl(t); if (!db) setDb(guessDb(t)); }} placeholder="food.example.com" keyboardType="url" testID="signin-url" />
         <Field label="Database" value={db} onChangeText={setDb} testID="signin-db" />
         <Field label="Email" value={login} onChangeText={setLogin} keyboardType="email-address" testID="signin-login" />

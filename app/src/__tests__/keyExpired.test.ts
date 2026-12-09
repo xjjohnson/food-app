@@ -46,7 +46,7 @@ describe('a key Odoo no longer accepts', () => {
     const { odoo, baker, c, expired } = await setup();
     // Odoo refuses this one call, but signing in with the same key still works.
     const denied = { ok: true, status: 200, json: async () => ({ error: { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessDenied', message: 'Access Denied' } } }) };
-    const flaky = new OdooClient(async (u, init) => (JSON.parse(init.body).params.service === 'object' ? denied : odoo.fetch(u, init)), c.session, 'key');
+    const flaky = new OdooClient(async (u, init) => (JSON.parse(init.body ?? '{}').params.service === 'object' ? denied : odoo.fetch(u, init)), c.session, 'key', 'jsonrpc');
     flaky.onKeyExpired = expired;
     await expect(flaky.call('res.partner', 'search_read', [[]])).rejects.toMatchObject({ kind: 'server', message: expect.stringMatching(/permission/) });
     expect(expired).not.toHaveBeenCalled();
@@ -63,7 +63,7 @@ describe('a key Odoo no longer accepts', () => {
       if (++n > 1) throw new TypeError('Network request failed');
       return original(...a);
     };
-    const c2 = new OdooClient(odoo.fetch, c.session, 'key');
+    const c2 = new OdooClient(odoo.fetch, c.session, 'key', 'jsonrpc');
     c2.onKeyExpired = expired;
     const r = await saveOrQueue(c2, AsyncStorage, DB, baker.id, note('A'));
     expect(r.status).toBe('queued');

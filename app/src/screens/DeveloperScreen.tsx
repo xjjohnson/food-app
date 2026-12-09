@@ -7,7 +7,7 @@ import { Body, Button, Card, Chip, ErrorText, Field, Row, Screen, Segments, Swit
 import { BUILD_INFO, RELEASE, UPDATE_CHANNEL } from '../lib/appVersion';
 import { dbId, dbLabel, DbTarget, hasSavedSecret, KnownDb, knownDatabases, OWNER_KEY, secretFor, setDbKind, switchDatabase, switchWarning } from '../lib/dbSwitch';
 import { deviceSnapshots } from '../lib/dbSnapshots';
-import { onDevFlags, pretendOffline, rolePreview, setPretendOffline, setRolePreview, setWeakSignal, Signal, weakSignal } from '../lib/devFlags';
+import { forceOldConnection, onDevFlags, pretendOffline, setForceOldConnection, rolePreview, setPretendOffline, setRolePreview, setWeakSignal, Signal, weakSignal } from '../lib/devFlags';
 import { log, logText } from '../lib/log';
 import { CheckReport, checkOdoo } from '../lib/odooCheck';
 import { areaTotal, armCleanup, CleanupPreview, disarmCleanup, INSTALL_STEPS, nameMatches, readCleanup, runCleanup, summary } from '../lib/cleanup';
@@ -203,12 +203,20 @@ function CheckCard() {
 
 function SwitchesCard() {
   const { mine } = useRoles();
+  const conn = { mode: useOdoo().client?.mode ?? 'auto' };
   const [, tick] = useState(0);
   useEffect(() => onDevFlags(() => tick((n) => n + 1)), []);
   return (
     <Card title="Testing switches" testID="dev-switches">
       <Body muted>These change only what this phone does, and all switch off when the app restarts.</Body>
       <SwitchRow title="Pretend offline" detail="Every Odoo call fails as if there were no signal" value={pretendOffline()} onChange={setPretendOffline} testID="pretend-offline" />
+      <SwitchRow
+        title="Use the old connection"
+        detail={`Talk to Odoo the old way (/jsonrpc) even if the new way (/json/2) works. Now using: ${forceOldConnection() || conn.mode === 'jsonrpc' ? 'old way' : conn.mode === 'json2' ? 'new way (/json/2)' : 'not decided yet'}.`}
+        value={forceOldConnection()}
+        onChange={setForceOldConnection}
+        testID="old-connection"
+      />
       <Text style={{ fontWeight: '700' }}>Signal</Text>
       <Segments<Signal>
         options={[

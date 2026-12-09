@@ -50,6 +50,18 @@ export function flakyDrop(): boolean {
   return flakyCount % 4 === 0;
 }
 
+let oldConnection = false;
+
+/** When on, the app talks to Odoo the old way (/jsonrpc) even if the new way (/json/2) works. */
+export function forceOldConnection(): boolean {
+  return oldConnection;
+}
+
+export function setForceOldConnection(on: boolean) {
+  oldConnection = on;
+  changed();
+}
+
 let preview: RoleId | null = null;
 
 /**
@@ -68,6 +80,7 @@ export function setRolePreview(p: RoleId | null) {
 /** For tests: everything back to normal. */
 export function resetDevFlags() {
   offline = false;
+  oldConnection = false;
   signal = 'normal';
   flakyCount = 0;
   preview = null;
