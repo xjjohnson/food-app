@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.168',
+    changes: ['On a purchase order there is now "Email the order to the vendor": Odoo sends the order with its own email, and the order shows as sent. It says plainly if the vendor has no email address. The purchase order form also has Payment terms now (for example Net 30), like Odoo’s Other Info tab.'],
+    test: ['On the test database: Purchase orders, open a draft order for a vendor that has an email on their contact. Tap Email the order to the vendor, then Send. In Odoo the order should say Quotation Sent and the email shows in its chatter.', 'Try it for a vendor with no email: it says to add one on their contact.', 'Open an order, then its details: Payment terms is there. Pick Net 30 and save: Odoo’s order shows the same Payment Terms.'],
+  },
+  {
     release: '0.1.167',
     changes: ['Partly arrived orders: the order page now says part has arrived and the rest is still expected. When you check in less than was ordered, a "Don’t wait for the rest" switch tells Odoo not to keep the rest waiting. New "Return goods to the supplier" on a received order (owner and Inventory): pick how many to send back; Odoo makes the return and takes it out of stock. The supplier’s credit note is still made in Odoo.'],
     test: ['On the test database: make and confirm a purchase order with two ingredients. Check in the delivery with less than ordered for one ingredient. The order page should say part has arrived, and a new delivery for the rest should be waiting.', 'Make another order and check it in short, with Don’t wait for the rest on: no new delivery for the rest appears in Odoo.', 'On a received order tap Return goods to the supplier, type 1 for one line, tap Send back and confirm. In Odoo, Inventory, Deliveries shows a return, done, and the stock on hand dropped by 1.'],

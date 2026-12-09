@@ -92,6 +92,7 @@ export const PURCHASE_SECTIONS: Section[] = [
       { name: 'date_order', label: 'Order date (year-month-day)', kind: 'date' },
       { name: 'date_planned', label: 'Expected arrival (year-month-day)', kind: 'date' },
       { name: 'user_id', label: 'Buyer', kind: 'one', relation: 'res.users' },
+      { name: 'payment_term_id', label: 'Payment terms (for example Net 30)', kind: 'one', relation: 'account.payment.term' },
       { name: 'origin', label: 'Source', kind: 'text' },
       { name: 'notes', label: 'Notes', kind: 'html' },
     ],

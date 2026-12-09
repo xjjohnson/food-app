@@ -5,6 +5,7 @@ import { Body, Button, Card, ErrorText, Field } from '../components/ui';
 import { payMethods } from '../lib/deliveryPay';
 import { loadJournals, type Journal } from '../lib/ingredients';
 import { loadPoState, orderBillChange, type PoState } from '../lib/poBill';
+import { emailOrder } from '../lib/poEmail';
 import { loadReturnable, returnToSupplier, type Returnable } from '../lib/supplierReturn';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
@@ -33,6 +34,9 @@ export function PoActions({ id, onCheckIn }: { id: number; onCheckIn: () => void
   const [backBusy, setBackBusy] = useState(false);
   const [backNote, setBackNote] = useState('');
   const [backError, setBackError] = useState('');
+  const [mailBusy, setMailBusy] = useState(false);
+  const [mailNote, setMailNote] = useState('');
+  const [mailError, setMailError] = useState('');
   const read = () => {
     if (!client || offline) return;
     loadPoState(client, id).then(setPo).catch(() => undefined);
@@ -51,6 +55,44 @@ export function PoActions({ id, onCheckIn }: { id: number; onCheckIn: () => void
   }, [client, db, offline]);
 
   if (!po) return null;
+  const emailCard = (
+    <Card title="Email this order" testID="po-email-card">
+      <Body muted>Sends the order to the vendor from Odoo, with Odoo’s own email. Needs signal and an email address on the vendor’s contact.</Body>
+      {mailError ? <ErrorText>{mailError}</ErrorText> : null}
+      {mailNote ? <Body>{mailNote}</Body> : null}
+      <Button
+        label="Email the order to the vendor"
+        kind="plain"
+        busy={mailBusy}
+        disabled={!client || offline}
+        testID="po-email"
+        onPress={() =>
+          Alert.alert('Email this order?', 'Odoo sends the order to the vendor now.', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Send',
+              onPress: async () => {
+                if (!client) return;
+                setMailBusy(true);
+                setMailError('');
+                setMailNote('');
+                try {
+                  const r = await emailOrder(client, id);
+                  setMailNote(`Sent to ${r.to}.`);
+                  read();
+                } catch (e) {
+                  setMailError(`Odoo said no: ${why(e)}`);
+                } finally {
+                  setMailBusy(false);
+                }
+              },
+            },
+          ])
+        }
+      />
+    </Card>
+  );
+
   const confirm = async () => {
     setError('');
     try {
@@ -75,12 +117,15 @@ export function PoActions({ id, onCheckIn }: { id: number; onCheckIn: () => void
 
   if (po.state === 'draft' || po.state === 'sent')
     return (
+      <>
       <Card title="Confirm this order">
         <Body muted>Odoo makes the delivery when you confirm. Then Check in the delivery is ready for it.</Body>
         {error ? <ErrorText>{error}</ErrorText> : null}
         {note ? <Body>{note}</Body> : null}
         <Button label="Confirm order" testID="po-confirm" onPress={confirm} />
       </Card>
+      {emailCard}
+    </>
     );
   if (po.state !== 'purchase' && po.state !== 'done') return null;
 
@@ -112,6 +157,7 @@ export function PoActions({ id, onCheckIn }: { id: number; onCheckIn: () => void
   const allPaid = po.bills.length > 0 && !unpaid.length;
   return (
     <>
+      {po.state === 'purchase' ? emailCard : null}
       {po.openReceipts > 0 ? (
         <Card title="Delivery">
           <Body muted>{po.doneReceipts > 0 ? 'Part of this order has arrived. Odoo is still waiting for the rest. Check it in when it arrives.' : 'Waiting for the delivery. Check it in when it arrives.'}</Body>
