@@ -397,6 +397,22 @@ export class FakeOdoo {
           return { id, name: u.name, login: u.login, company_id: [u.company, 'Hivemind Bakery'], partner_id: [u.partner, u.name] };
         });
     }
+    if (model === 'res.config.settings') {
+      if (!user.groups.includes('base.group_system')) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'Only an administrator can change settings.' } };
+      if (method === 'create') return this.create(model, { ...(args[0] as Record<string, unknown>) });
+      if (method === 'execute') {
+        const row = (this.tables[model] ?? []).find((r) => r.id === (args[0] as number[])[0])!;
+        const groups: Record<string, string> = { group_production_lot: 'stock.group_production_lot', group_mrp_routings: 'mrp.group_mrp_routings', group_stock_multi_locations: 'stock.group_stock_multi_locations' };
+        for (const [f, g] of Object.entries(groups)) if (row[f] === true && !user.groups.includes(g)) user.groups.push(g);
+        if (row.module_product_expiry === true) {
+          const mods = (this.tables['ir.module.module'] ??= []);
+          if (!mods.some((m) => m.name === 'product_expiry' && m.state === 'installed')) mods.push({ id: 900, name: 'product_expiry', state: 'installed' });
+          const data = (this.tables['ir.model.data'] ??= []);
+          if (!data.some((d) => d.name === 'removal_fefo')) data.push({ id: 901, module: 'product_expiry', name: 'removal_fefo', model: 'product.removal', res_id: 77 });
+        }
+        return true;
+      }
+    }
     if (model === 'hr.employee' && !user.groups.includes('hr.group_hr_user') && !user.groups.includes('base.group_system')) {
       throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.AccessError', message: 'You are not allowed to access Employee.' } };
     }

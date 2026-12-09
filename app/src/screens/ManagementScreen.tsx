@@ -15,6 +15,8 @@ import { OptionsScreen } from './OptionsScreen';
 import { WebsiteScreen } from './WebsiteScreen';
 import { listPeople, Person, roleNames, ROLES, Roles, saveRoles } from '../lib/roles';
 import { setUpMarketStock } from '../lib/marketStock';
+import { Alert } from 'react-native';
+import { SWITCHES, switchStates, turnOn, type SwitchState } from '../lib/odooSwitches';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
@@ -22,6 +24,61 @@ import { useRoles } from '../lib/useRoles';
 type Page = 'products' | 'categories' | 'options' | 'units' | 'website' | 'pos' | 'sales' | 'people' | 'brand' | 'setup' | 'odoo' | 'payaccts';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Owner only: Odoo settings the app can switch on. Each button says what it changes and asks first. */
+function OdooSwitchesCard() {
+  const { client, offline } = useOdoo();
+  const [states, setStates] = useState<Record<string, SwitchState>>({});
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    if (client && !offline) setStates(await switchStates(client));
+  }, [client, offline]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  const run = async (id: (typeof SWITCHES)[number]['id'], label: string) => {
+    if (!client) return;
+    setBusy(id);
+    setError('');
+    setNote('');
+    try {
+      await turnOn(client, id);
+      await load();
+      setNote(`${label} is now on in Odoo.`);
+    } catch (e) {
+      setError(`Odoo would not do that. ${why(e)}`);
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <Card title="Odoo settings" testID="odoo-switches-card">
+      <Body muted>Settings the app can turn on for you. Nothing changes until you tap a button and say yes. You need to be an Odoo admin.</Body>
+      {SWITCHES.map((s) => {
+        const st = states[s.id];
+        return (
+          <View key={s.id} style={{ gap: 6 }}>
+            <Row title={s.label} detail={st ? (st.on === null ? st.note : st.on ? 'On' : st.note ? `Off. ${st.note}` : 'Off') : 'Checking…'} testID={`switch-${s.id}`} />
+            {st && st.on === false ? (
+              <Button
+                label={`Turn on: ${s.label}`}
+                kind="plain"
+                disabled={!client || offline || !!busy}
+                busy={busy === s.id}
+                testID={`turn-on-${s.id}`}
+                onPress={() => Alert.alert('Change this in Odoo?', s.does, [{ text: 'Cancel', style: 'cancel' }, { text: 'Turn on', onPress: () => run(s.id, s.label) }])}
+              />
+            ) : null}
+          </View>
+        );
+      })}
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {note ? <Body>{note}</Body> : null}
+    </Card>
+  );
+}
 
 /** Owner-tap setup for market stock. It says exactly what it changes in Odoo; nothing runs unless this button is tapped. */
 function MarketStockCard() {
@@ -233,6 +290,7 @@ export function ManagementScreen() {
   if (page === 'setup')
     return (
       <Screen title="Odoo setup" subtitle="Changes in Odoo, only when you tap" testID="mgmt-setup">
+        <OdooSwitchesCard />
         <MarketStockCard />
         <MoveSettingsCard />
         {back}
@@ -269,7 +327,7 @@ export function ManagementScreen() {
       <Row title="Payment accounts" detail="Which cash and bank accounts show when a customer pays" onPress={() => setPage('payaccts')} testID="open-payaccts" />
       <Row title="Mileage" detail="Odometer readings with Odoo’s free Fleet app" onPress={() => router.push('/mileage')} testID="open-mileage" />
       <SectionLabel>Odoo</SectionLabel>
-      <Row title="Odoo setup" detail="Market stock and saved settings" onPress={() => setPage('setup')} testID="open-setup" />
+      <Row title="Odoo setup" detail="Odoo settings, market stock and saved settings" onPress={() => setPage('setup')} testID="open-setup" />
       <Row title="Odoo connection" detail="Check and test database" onPress={() => setPage('odoo')} testID="open-odoo" />
     </Screen>
   );

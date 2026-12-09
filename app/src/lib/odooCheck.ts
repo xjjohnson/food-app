@@ -1,8 +1,9 @@
 /**
  * The connection check on the Developer screen: what this Odoo is, and
  * whether the apps and settings the food app relies on are there. It only
- * reads. It never installs an app or switches a setting on; anything missing
- * is listed for Justin to do in Odoo.
+ * reads. Anything missing is listed; the owner can switch some settings on
+ * from Management, Odoo setup (lib/odooSwitches.ts), and installs an app in
+ * Odoo's Apps screen.
  *
  * Kept free of React; the client is passed in.
  */
@@ -74,15 +75,15 @@ export async function checkOdoo(c: Client): Promise<CheckReport> {
     lines.push({ group: 'Core', label: a.label, ok, note: ok ? 'Installed' : 'Not found. Install it in Odoo Apps if this feature is needed.' });
   }
 
-  // Lots and use-by dates: read only. The app never switches these on.
+  // Lots and use-by dates: read only here. The owner can switch them on from Management, Odoo setup.
   const lots = await c.hasGroup('stock.group_production_lot');
-  lines.push({ group: 'Core', label: 'Batch numbers (lots)', ok: lots, note: lots ? 'On' : 'Off. Turn on Inventory > Settings > Lots & Serial Numbers in Odoo.' });
+  lines.push({ group: 'Core', label: 'Batch numbers (lots)', ok: lots, note: lots ? 'On' : 'Off. Turn on Inventory > Settings > Lots & Serial Numbers in Odoo, or tap it in Management, Odoo setup.' });
   let expiry = mods ? mods.has('product_expiry') : false;
   if (!mods) {
     const f = (await c.call('stock.lot', 'fields_get', [['expiration_date']], { attributes: ['type'] }).catch(() => null)) as Record<string, unknown> | null;
     expiry = !!f && 'expiration_date' in f;
   }
-  lines.push({ group: 'Core', label: "Use-by dates", ok: expiry, note: expiry ? 'On' : 'Off. Turn on Inventory > Settings > Expiration Dates in Odoo.' });
+  lines.push({ group: 'Core', label: "Use-by dates", ok: expiry, note: expiry ? 'On' : 'Off. Turn on Inventory > Settings > Expiration Dates in Odoo, or tap it in Management, Odoo setup.' });
 
   // Newer features: read only. Missing ones switch off just their own feature.
   for (const f of FEATURE_ADDONS) {
