@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.170',
+    changes: ['Tapping a new-order alert opens that order on Website orders (it needs the order name in the alert, see the Odoo rule steps). If the order is not waiting to be packed, you land on the Website orders list instead.'],
+    test: ['Set up the Odoo rule with the order name in the alert, then confirm a website test order: the alert shows, and tapping it opens that order. Try with the app closed, in the background, and signed out.'],
+  },
+  {
     release: '0.1.169',
     changes: ['A product now has "More pictures" on its Overview tab: add extra pictures (camera or gallery) that show on the online shop beside the main picture, and tap one to remove it. New pictures wait on the phone and go to Odoo when there is signal. The card only shows when this Odoo has product pictures (the website shop).'],
     test: ['On the test database: Products, open a product, Overview. Under the photo there is a More pictures card. Tap Add another picture and choose one: a small picture shows.', 'In Odoo, the product’s Extra Media (Sales tab, or the Website tab) lists it.', 'Turn on airplane mode and add another: it says it is saved on the phone. Turn signal back on and it appears.', 'Tap a small picture, choose Remove: it disappears here and in Odoo.'],

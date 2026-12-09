@@ -159,3 +159,21 @@ describe('changing the batch to take', () => {
     expect(written.filter((x) => x[0] === 0)).toHaveLength(2);
   });
 });
+
+describe('opening an order from an alert', () => {
+  test('go=sale:<name> opens that order straight away', async () => {
+    await AsyncStorage.clear();
+    const odoo = bakery().odoo;
+    shop(odoo);
+    odoo.addEmployee('Shay Shipper', odoo.addUser({ login: 'ship@example.com', groups: ['stock.group_stock_user'] }).id, ['Shipping & Packaging']);
+    globalThis.fetch = ((u: string, i: never) => odoo.fetch(u, i)) as never;
+    const login = { url: URL, db: 'food-test', login: 'ship@example.com' };
+    await AsyncStorage.setItem(ODOO_STORAGE_KEY, JSON.stringify(login));
+    await deviceSecrets().set('odoo.secret', 'key');
+    await setDbKind(AsyncStorage, login, 'test');
+    await renderRouter('src/app', { initialUrl: '/area/orders?go=sale%3AS00001' });
+    for (let i = 0; i < 40; i++) await act(async () => undefined);
+    const move = odoo.tables['stock.move']![0]!;
+    expect(screen.getByTestId(`line-${move.id}`)).toBeTruthy();
+  });
+});

@@ -54,3 +54,16 @@ describe('alerts switch and sign-up', () => {
     await expect(unregisterThisPhone(bad as never)).resolves.toBeUndefined();
   });
 });
+
+import { alertRoute } from '../lib/push';
+
+describe('alertRoute', () => {
+  it('opens the order named in the alert', () => {
+    expect(alertRoute({ order_name: 'S00012' })).toBe('/area/orders?go=sale%3AS00012');
+  });
+  it('ignores anything else', () => {
+    expect(alertRoute({})).toBeNull();
+    expect(alertRoute(null)).toBeNull();
+    expect(alertRoute({ order_name: '../../x?y=<z>' })).toBeNull();
+  });
+});
