@@ -171,7 +171,10 @@ export async function quoteText(c: Client, id: number): Promise<string> {
 
 /** Email the quote from Odoo, with Odoo's own template. Only on a person's tap, with signal. */
 export async function emailQuote(c: Client, id: number): Promise<void> {
-  const ctx = { active_model: 'sale.order', active_ids: [id], active_id: id };
-  const wiz = (await c.call('sale.order.send', 'create', [{ res_ids: [id] }], { context: ctx })) as number;
-  await c.call('sale.order.send', 'action_send_mail', [[wiz]], { context: ctx });
+  // Odoo 19 has no send wizard of its own: the order's Send button gives the settings for the mail screen.
+  const act = (await c.call('sale.order', 'action_quotation_send', [[id]], {})) as { context?: Record<string, unknown> } | null;
+  const context = act?.context;
+  if (!context) throw new Error('Odoo did not give an email to send for this quote.');
+  const wiz = (await c.call('mail.compose.message', 'create', [{}], { context })) as number;
+  await c.call('mail.compose.message', 'action_send_mail', [[wiz]], { context });
 }

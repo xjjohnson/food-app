@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.171',
+    changes: ['Found by testing against the test Odoo: Stock counts and "Compute cost from recipe" no longer show a false "not an Odoo server" error (Odoo saved them, but answered with nothing). "Email it from Odoo" on a quote works again with Odoo 19. "Turn on batch numbers" in the management switches uses the right Odoo setting.'],
+    test: ['Count stock for one product and save: no error, and the count shows in Odoo.', 'On a product with a recipe, tap Compute cost from recipe: no error, and the cost changes in Odoo.', 'Sell: open a quote for a customer with an email, tap Email it from Odoo: it says Odoo sent the email.', 'More, Odoo switches: batch numbers switch works (it is already on in the test Odoo, so just check it still reads On).'],
+  },
+  {
     release: '0.1.170',
     changes: ['Tapping a new-order alert opens that order on Website orders (it needs the order name in the alert, see the Odoo rule steps). If the order is not waiting to be packed, you land on the Website orders list instead.'],
     test: ['Set up the Odoo rule with the order name in the alert, then confirm a website test order: the alert shows, and tapping it opens that order. Try with the app closed, in the background, and signed out.'],

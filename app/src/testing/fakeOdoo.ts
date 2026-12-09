@@ -401,12 +401,16 @@ export class FakeOdoo {
       const id = (args[0] as number[])[0]!;
       return { type: 'ir.actions.act_window', res_model: 'mail.compose.message', context: { default_model: 'purchase.order', default_res_ids: [id], default_composition_mode: 'comment', mark_rfq_as_sent: true } };
     }
+    if (model === 'sale.order' && method === 'action_quotation_send') {
+      const id = (args[0] as number[])[0]!;
+      return { type: 'ir.actions.act_window', res_model: 'mail.compose.message', context: { default_model: 'sale.order', default_res_ids: [id], default_composition_mode: 'comment' } };
+    }
     if (model === 'mail.compose.message') {
       if (method === 'create') return this.create(model, { ctx: (kw.context ?? {}) as Record<string, unknown> });
       if (method === 'action_send_mail') {
         const wiz = (this.tables[model] ?? []).find((r) => r.id === (args[0] as number[])[0])!;
-        const ctx = wiz.ctx as { default_res_ids?: number[] };
-        this.mailsSent.push({ model: 'purchase.order', ids: ctx.default_res_ids ?? [] });
+        const ctx = wiz.ctx as { default_res_ids?: number[]; default_model?: string };
+        this.mailsSent.push({ model: ctx.default_model ?? 'purchase.order', ids: ctx.default_res_ids ?? [] });
         for (const po of (this.tables['purchase.order'] ?? []).filter((r) => ctx.default_res_ids?.includes(r.id as number))) if (po.state === 'draft') po.state = 'sent';
         return true;
       }
@@ -432,7 +436,7 @@ export class FakeOdoo {
       if (method === 'create') return this.create(model, { ...(args[0] as Record<string, unknown>) });
       if (method === 'execute') {
         const row = (this.tables[model] ?? []).find((r) => r.id === (args[0] as number[])[0])!;
-        const groups: Record<string, string> = { group_production_lot: 'stock.group_production_lot', group_mrp_routings: 'mrp.group_mrp_routings', group_stock_multi_locations: 'stock.group_stock_multi_locations' };
+        const groups: Record<string, string> = { group_stock_production_lot: 'stock.group_production_lot', group_mrp_routings: 'mrp.group_mrp_routings', group_stock_multi_locations: 'stock.group_stock_multi_locations' };
         for (const [f, g] of Object.entries(groups)) if (row[f] === true && !user.groups.includes(g)) user.groups.push(g);
         if (row.module_product_expiry === true) {
           const mods = (this.tables['ir.module.module'] ??= []);
