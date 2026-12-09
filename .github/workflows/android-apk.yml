@@ -149,10 +149,16 @@ jobs:
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             # Accept raw JSON, or base64 that may have picked up spaces or line breaks.
-            if printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]' | grep -q '^{'; then
-              printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
-            else
-              printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]' | base64 --decode -i > google-services.json
+            CLEAN=$(printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]')
+            if printf '%s' "$CLEAN" | grep -q '^{'; then
+              printf '%s' "$CLEAN" > google-services.json
+            elif ! printf '%s' "$CLEAN" | base64 --decode -i > google-services.json 2>/dev/null; then
+              echo "::error::GOOGLE_SERVICES_JSON is not valid base64 or JSON. Length ${#CLEAN}, first character '${CLEAN:0:1}'. A good value is the whole google-services.json file (starts with '{') or its base64 on one line (letters and numbers, often starting 'ew'). Check for a cut-off paste."
+              exit 1
+            fi
+            if ! python3 -c 'import json;json.load(open("google-services.json"))' 2>/dev/null; then
+              echo "::error::GOOGLE_SERVICES_JSON decoded but is not valid JSON (decoded size $(wc -c < google-services.json) bytes). The paste is probably cut off."
+              exit 1
             fi
           else
             echo "::warning::GOOGLE_SERVICES_JSON secret not set, so this APK cannot get push alerts."
