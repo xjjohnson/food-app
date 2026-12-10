@@ -17,6 +17,7 @@ import { listPeople, Person, roleNames, ROLES, Roles, saveRoles } from '../lib/r
 import { setUpMarketStock } from '../lib/marketStock';
 import { Alert } from 'react-native';
 import { SWITCHES, switchStates, turnOn, type SwitchState } from '../lib/odooSwitches';
+import { loadCosting, notAverage, setAverageCost } from '../lib/costing';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
@@ -74,6 +75,59 @@ function OdooSwitchesCard() {
           </View>
         );
       })}
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {note ? <Body>{note}</Body> : null}
+    </Card>
+  );
+}
+
+/** Owner only: put categories on Average Cost so batches get their cost from the ingredients. Says what it changes and asks first. */
+function CostingCard() {
+  const { client, offline } = useOdoo();
+  const [todo, setTodo] = useState<{ id: number; name: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    if (!client || offline) return;
+    try {
+      setTodo(notAverage(await loadCosting(client)).map((r) => ({ id: r.id, name: r.name })));
+    } catch (e) {
+      setError(why(e));
+    }
+  }, [client, offline]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  const run = async () => {
+    if (!client || !todo) return;
+    setBusy(true);
+    setError('');
+    setNote('');
+    try {
+      await setAverageCost(client, todo.map((t) => t.id));
+      await load();
+      setNote('Done. Odoo will now work out batch costs from the ingredients.');
+    } catch (e) {
+      setError(`Odoo would not do that. ${why(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="Cost of a batch" testID="costing-card">
+      <Body muted>A batch gets its cost from the ingredients when its category uses Average cost.</Body>
+      {todo === null ? <Body muted>Checking…</Body> : todo.length ? <Body>Not on Average cost: {todo.map((t) => t.name).join(', ')}</Body> : <Body>Every category is on Average cost.</Body>}
+      {todo && todo.length ? (
+        <Button
+          label="Switch these to Average cost"
+          kind="plain"
+          disabled={!client || offline || busy}
+          busy={busy}
+          testID="costing-average"
+          onPress={() => Alert.alert('Change this in Odoo?', `Sets Costing Method to Average Cost on ${todo.length} product categor${todo.length === 1 ? 'y' : 'ies'}: ${todo.map((t) => t.name).join(', ')}.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Switch', onPress: run }])}
+        />
+      ) : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
     </Card>
@@ -291,6 +345,7 @@ export function ManagementScreen() {
     return (
       <Screen title="Odoo setup" subtitle="Changes in Odoo, only when you tap" testID="mgmt-setup">
         <OdooSwitchesCard />
+        <CostingCard />
         <MarketStockCard />
         <MoveSettingsCard />
         {back}
