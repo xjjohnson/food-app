@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.176',
+    changes: ['New in Management, Odoo setup: "Cost of a batch". It lists categories not on Average cost and switches them with one button (it asks first), so a batch gets its cost from the ingredients by itself.'],
+    test: ['More, Management, Odoo setup: find Cost of a batch. Tap Switch these to Average cost, say yes. It then says every category is on Average cost.'],
+  },
+  {
     release: '0.1.175',
     changes: ['Invoices made from an order are posted right away, so drafts do not pile up. You can still reset or cancel one in Odoo.'],
     test: ['Sell, open a confirmed order, Make invoice: the invoice shows as posted (not Draft) in Odoo.'],

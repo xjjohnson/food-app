@@ -41,6 +41,18 @@ export async function loadCosting(c: Client): Promise<CategoryCosting[]> {
   }));
 }
 
+/** The categories not on Average Cost yet. */
+export const notAverage = (rows: CategoryCosting[]) => rows.filter((r) => r.method && r.method !== 'average');
+
+/**
+ * Switches categories to Average Cost, so a finished batch gets its cost from
+ * the ingredients by itself. Odoo does the working out. Only on the owner's tap.
+ */
+export async function setAverageCost(c: Client, categoryIds: number[]): Promise<void> {
+  if (!categoryIds.length) return;
+  await c.call('product.category', 'write', [categoryIds, { property_cost_method: 'average' }], {});
+}
+
 /**
  * Plain-words lines for the Developer screen. Raw material categories should
  * be on Average Cost; if not, it says so and what to change in Odoo.
