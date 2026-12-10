@@ -52,11 +52,11 @@ export function OrdersScreen({ go }: { go?: string } = {}) {
     if (client && !offline) {
       setBusy(true);
       try {
-        const list = await loadOrders(client);
+        const list = await loadOrders(client, waiting);
         setOrders(list);
         setFromPhone(false);
         loadToMake(client, list.filter((o) => !readyToPack(o) || o.short)).then(setToMake).catch(() => setToMake([]));
-        await AsyncStorage.setItem(copyKey(db), JSON.stringify(list));
+        if (!waiting) await AsyncStorage.setItem(copyKey(db), JSON.stringify(list));
         return;
       } catch (e) {
         setError(`Couldn’t read orders from Odoo. ${why(e)}`);
@@ -73,7 +73,7 @@ export function OrdersScreen({ go }: { go?: string } = {}) {
     } catch {
       // No copy.
     }
-  }, [client, db, offline]);
+  }, [client, db, offline, waiting]);
 
   useEffect(() => {
     load();
@@ -117,7 +117,7 @@ export function OrdersScreen({ go }: { go?: string } = {}) {
     );
 
   return (
-    <Screen title="Website orders" testID="orders-screen">
+    <Screen title={waiting ? 'Waiting for stock' : 'Website orders'} testID="orders-screen">
       {fromPhone ? <Body muted>No signal. Showing what the phone saw last.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {!orders ? <Body muted>{busy ? 'Loading…' : 'Nothing to show yet. Connect to Odoo to load orders.'}</Body> : null}

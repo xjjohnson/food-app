@@ -69,8 +69,8 @@ export function stateWords(state: string): string {
 }
 
 /** Website deliveries not yet handed over, oldest first. */
-export async function loadOrders(c: Client): Promise<Order[]> {
-  const rows = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['assigned', 'confirmed', 'waiting']], ['sale_id.website_id', '!=', false]]], {
+export async function loadOrders(c: Client, allSales = false): Promise<Order[]> {
+  const rows = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['assigned', 'confirmed', 'waiting']], allSales ? ['sale_id', '!=', false] : ['sale_id.website_id', '!=', false]]], {
     fields: ['name', 'origin', 'partner_id', 'state', 'scheduled_date', 'sale_id'],
     order: 'scheduled_date asc, id asc',
     limit: 100,
