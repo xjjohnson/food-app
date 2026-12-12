@@ -6,6 +6,7 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
+import { Linking, Platform } from 'react-native';
 import type { OdooClient } from './odoo';
 
 type Client = Pick<OdooClient, 'call'>;
@@ -57,3 +58,25 @@ export function openFor(since: string, now = Date.now()): string {
 
 /** The address of a register's selling screen in this Odoo. */
 export const posUrl = (odooUrl: string, configId: number) => `${odooUrl.replace(/\/+$/, '')}/pos/ui?config_id=${configId}`;
+
+/**
+ * Open the register. On Android we send the link as a "browsable" link, which is what lets a web app
+ * installed from this Odoo site (like "Johnsons Home Pantry") catch it and open in its own window.
+ * Anywhere else, or if that fails (nothing installed), the normal browser opens it.
+ */
+export async function openRegister(url: string, os: string = Platform.OS): Promise<void> {
+  if (os === 'android') {
+    try {
+      const launcher = require('expo-intent-launcher') as typeof import('expo-intent-launcher');
+      await launcher.startActivityAsync('android.intent.action.VIEW', {
+        data: url,
+        category: 'android.intent.category.BROWSABLE',
+        flags: 0x10000000, // new task
+      });
+      return;
+    } catch {
+      // fall through to the browser
+    }
+  }
+  await Linking.openURL(url);
+}
