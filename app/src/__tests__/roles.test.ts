@@ -107,3 +107,16 @@ describe('adding employees', () => {
     expect(odoo.calls.some((x) => x.model === 'res.users' && x.method === 'action_reset_password')).toBe(true);
   });
 });
+
+describe('a dropped connection is not "no roles"', () => {
+  test('reading roles fails loudly when the network drops, instead of answering none', async () => {
+    const { odoo, baker } = bakery();
+    const flaky: typeof odoo.fetch = (async (url: string, init: any) => {
+      if (String(init?.body).includes('hr.employee.public')) throw new Error('offline');
+      return odoo.fetch(url, init);
+    }) as never;
+    const c = await OdooClient.signIn(odoo.fetch, { url: URL, db: 'food-test', login: baker.login }, 'key');
+    const bad = new OdooClient(flaky, c.session, 'key', 'jsonrpc');
+    await expect(readMyRoles(bad)).rejects.toThrow(/reach Odoo/);
+  });
+});

@@ -13,6 +13,8 @@ interface RolesApi {
   /** The person's real roles from Odoo. */
   mine: MyRoles | null;
   loading: boolean;
+  /** Why the last read from Odoo failed, '' when it worked. */
+  error: string;
   reload: () => Promise<void>;
 }
 
@@ -33,6 +35,7 @@ export function RolesProvider({ children }: { children: ReactNode }) {
   const { client, offline } = useOdoo();
   const [mine, setMine] = useState<MyRoles | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [, tick] = useState(0);
   useEffect(() => onDevFlags(() => tick((n) => n + 1)), []);
 
@@ -41,12 +44,15 @@ export function RolesProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     if (!client) return;
     setLoading(true);
+    setError('');
     try {
       const r = await readMyRoles(client);
       setMine(r);
       AsyncStorage.setItem(ROLES_KEY, JSON.stringify({ uid: client.session.uid, ...r })).catch(() => undefined);
     } catch (e) {
-      log.warn('roles', `couldn't read roles: ${e instanceof Error ? e.message : String(e)}`);
+      const why = e instanceof Error ? e.message : String(e);
+      log.warn('roles', `couldn't read roles: ${why}`);
+      setError(`Couldn’t read your roles from Odoo. ${why}`);
     } finally {
       setLoading(false);
     }
@@ -73,7 +79,7 @@ export function RolesProvider({ children }: { children: ReactNode }) {
   }, [uid, offline, reload]);
 
   const roles = applyPreview(mine?.roles ?? NO_ROLES);
-  const api = useMemo(() => ({ roles, mine, loading, reload }), [roles, mine, loading, reload]);
+  const api = useMemo(() => ({ roles, mine, loading, error, reload }), [roles, mine, loading, error, reload]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
 
