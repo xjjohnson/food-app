@@ -56,8 +56,8 @@ export function openFor(since: string, now = Date.now()): string {
   return `open ${Math.round(hours / 24)} days`;
 }
 
-/** The address of a register's selling screen in this Odoo. */
-export const posUrl = (odooUrl: string, configId: number) => `${odooUrl.replace(/\/+$/, '')}/pos/ui?config_id=${configId}`;
+/** The address of a register's selling screen in this Odoo. Odoo sends /pos/ui?config_id=N on to /pos/ui/N/login, and that is the address an installed register app covers, so we start there. */
+export const posUrl = (odooUrl: string, configId: number) => `${odooUrl.replace(/\/+$/, '')}/pos/ui/${configId}?config_id=${configId}`;
 
 /**
  * Open the register. On Android we send the link as a "browsable" link, which is what lets a web app
