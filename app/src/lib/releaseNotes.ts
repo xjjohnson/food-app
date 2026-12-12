@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.181',
+    changes: ['Roles now give real Odoo access. Saving roles in People (or adding an employee with a sign-in) also adds or removes the matching groups on their Odoo user: Owner = administrator, Production = Manufacturing, Inventory = Inventory, Sales = Sales and Point of Sale, Shipping = Inventory and Sales. It asks first and says what it will change. You cannot take administrator from yourself or the last administrator.'],
+    test: ['More, Management, People: open a test person with a sign-in, turn on Production, Save. Say yes. In Odoo, Settings, Users, that user now has Manufacturing user. Turn it off and save: it is gone.'],
+  },
+  {
     release: '0.1.180',
     changes: ['Settings now has a "Check for an update" button for everyone (it was only in Developer). If an update downloads, a Restart now button shows.'],
     test: ['Settings, App: tap Check for an update. It says this is the newest update, or downloads one and offers Restart now.'],

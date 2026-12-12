@@ -13,7 +13,7 @@ import { CategoriesScreen } from './CategoriesScreen';
 import { UnitsScreen } from './UnitsScreen';
 import { OptionsScreen } from './OptionsScreen';
 import { WebsiteScreen } from './WebsiteScreen';
-import { createEmployee, linkLogin, listPeople, NO_ROLES, Person, roleNames, ROLES, Roles, saveRoles, sendInvite } from '../lib/roles';
+import { accessSummary, createEmployee, linkLogin, listPeople, NO_ROLES, Person, roleNames, ROLES, Roles, saveRoles, sendInvite } from '../lib/roles';
 import { setUpMarketStock } from '../lib/marketStock';
 import { Alert } from 'react-native';
 import { SWITCHES, switchStates, turnOn, type SwitchState } from '../lib/odooSwitches';
@@ -246,6 +246,23 @@ function AddEmployee({ onAdded }: { onAdded: (p: Person) => void }) {
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const add = async () => {
+      if (!client) return;
+      setBusy(true);
+      setError('');
+      try {
+        const p = await createEmployee(client, { ...f, roles });
+        onAdded(p);
+        setNote(`${p.name} is added.${p.login ? ' Open them below and tap the invite button so they can pick a password.' : ''}`);
+        setF({ name: '', jobTitle: '', workEmail: '', workPhone: '', workMobile: '', login: '' });
+        setRoles(NO_ROLES);
+        setOpen(false);
+      } catch (e) {
+        setError(why(e));
+      } finally {
+        setBusy(false);
+      }
+  };
   if (!open)
     return (
       <View style={{ gap: 6 }}>
@@ -271,22 +288,10 @@ function AddEmployee({ onAdded }: { onAdded: (p: Person) => void }) {
         disabled={!f.name.trim() || !client || offline}
         busy={busy}
         testID="emp-save"
-        onPress={async () => {
-          if (!client) return;
-          setBusy(true);
-          setError('');
-          try {
-            const p = await createEmployee(client, { ...f, roles });
-            onAdded(p);
-            setNote(`${p.name} is added.${p.login ? ' Open them below and tap the invite button so they can pick a password.' : ''}`);
-            setF({ name: '', jobTitle: '', workEmail: '', workPhone: '', workMobile: '', login: '' });
-            setRoles(NO_ROLES);
-            setOpen(false);
-          } catch (e) {
-            setError(why(e));
-          } finally {
-            setBusy(false);
-          }
+        onPress={() => {
+          const access = f.login.trim() ? accessSummary(roles, NO_ROLES) : '';
+          if (!access) return void add();
+          Alert.alert('Change this in Odoo?', `Makes the Employee and their Odoo user (if there is none yet). ${access}`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Add', onPress: add }]);
         }}
       />
       <Button label="Cancel" kind="plain" onPress={() => setOpen(false)} testID="emp-cancel" />
@@ -311,18 +316,23 @@ function PersonRoles({ person, onSaved }: { person: Person; onSaved: (p: Person)
         label="Save roles in Odoo"
         disabled={!changed || !client}
         busy={busy}
-        onPress={async () => {
+        onPress={() => {
           if (!client) return;
-          setBusy(true);
-          setError('');
-          try {
-            const roles = await saveRoles(client, person.id, want);
-            onSaved({ ...person, roles });
-          } catch (e) {
-            setError(why(e));
-          } finally {
-            setBusy(false);
-          }
+          const save = async () => {
+            setBusy(true);
+            setError('');
+            try {
+              const roles = await saveRoles(client, person.id, want);
+              onSaved({ ...person, roles });
+            } catch (e) {
+              setError(why(e));
+            } finally {
+              setBusy(false);
+            }
+          };
+          const access = person.userId ? accessSummary(want, person.roles) : '';
+          if (!access) return void save();
+          Alert.alert('Change this in Odoo?', `Saves the roles as Tags on ${person.name} and changes their Odoo user. ${access}`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Save', onPress: save }]);
         }}
         testID={`save-roles-${person.id}`}
       />
