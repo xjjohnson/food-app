@@ -39,7 +39,7 @@ describe('market', () => {
     await renderRouter('src/app', { initialUrl: '/area/market' });
     await settle();
     await fireEvent.press(screen.getByTestId(`open-pos-${reg}`));
-    expect(open).toHaveBeenCalledWith(`${URL}/pos/ui?config_id=${reg}`);
+    expect(open).toHaveBeenCalledWith(`${URL}/pos/ui?config_id=${reg}`); // not Android in tests: browser path
     // One page: get-ready and close-up jobs are all there; cash drawer and price sheet are not.
     expect(screen.getByTestId('market-take')).toBeTruthy();
     expect(screen.getByTestId('market-checkin')).toBeTruthy();
@@ -73,5 +73,21 @@ describe('market', () => {
     const made = odoo.tables['event.event']!;
     expect(made).toHaveLength(1);
     expect(String(made[0]!.name)).toMatch(/^Market day, \d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('openRegister on Android', () => {
+  test('sends a browsable VIEW intent, and falls back to the browser if that fails', async () => {
+    const { openRegister } = require('../lib/market');
+    const launcher = require('expo-intent-launcher');
+    const spy = jest.spyOn(launcher, 'startActivityAsync').mockResolvedValue({} as never);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
+    open.mockClear();
+    await openRegister('https://x.test/pos/ui?config_id=1', 'android');
+    expect(spy).toHaveBeenCalledWith('android.intent.action.VIEW', expect.objectContaining({ data: 'https://x.test/pos/ui?config_id=1', category: 'android.intent.category.BROWSABLE' }));
+    expect(open).not.toHaveBeenCalled();
+    spy.mockRejectedValue(new Error('none'));
+    await openRegister('https://x.test/pos/ui?config_id=1', 'android');
+    expect(open).toHaveBeenCalledWith('https://x.test/pos/ui?config_id=1');
   });
 });

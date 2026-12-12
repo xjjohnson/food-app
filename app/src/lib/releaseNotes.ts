@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.182',
+    changes: ['Market, Go to register now opens the Johnsons Home Pantry app on the tablet (if it is installed) instead of a web page. Needs the new app file (0.1.3); if the app is not installed it opens the browser as before.'],
+    test: ['Market: tap Go to register. The Johnsons Home Pantry app opens in its own window, not Chrome. If Chrome opens instead, see the tablet step in the thread.'],
+  },
+  {
     release: '0.1.181',
     changes: ['Roles now give real Odoo access. Saving roles in People (or adding an employee with a sign-in) also adds or removes the matching groups on their Odoo user: Owner = administrator, Production = Manufacturing, Inventory = Inventory, Sales = Sales and Point of Sale, Shipping = Inventory and Sales. It asks first and says what it will change. You cannot take administrator from yourself or the last administrator.'],
     test: ['More, Management, People: open a test person with a sign-in, turn on Production, Save. Say yes. In Odoo, Settings, Users, that user now has Manufacturing user. Turn it off and save: it is gone.'],
