@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
+import * as Updates from 'expo-updates';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, ToastAndroid } from 'react-native';
 import { Body, Button, Card, ErrorText, Row, Screen, Segments, SwitchRow, useUi } from '../components/ui';
 import { Appearance3, APPEARANCES, loadAppearance, saveAppearance } from '../lib/appearance';
+import { checkAndFetchOta, type OtaCheck } from '../lib/otaUpdate';
 import { BUILD_INFO, SHORT_VERSION, UPDATE_CHANNEL } from '../lib/appVersion';
 import { dbLabel } from '../lib/dbSwitch';
 import { pushEnabled, registerThisPhone, setPushEnabled, unregisterThisPhone } from '../lib/push';
@@ -25,6 +27,7 @@ export function SettingsScreen() {
     pushEnabled().then(setAlerts);
   }, []);
   const [look, setLook] = useState<Appearance3>('phone');
+  const [upd, setUpd] = useState<OtaCheck | 'looking' | ''>('');
   useEffect(() => {
     loadAppearance().then(setLook);
   }, []);
@@ -85,6 +88,22 @@ export function SettingsScreen() {
           <Text style={s.muted}>{BUILD_INFO}</Text>
           <Text style={s.muted}>{`Updates: ${UPDATE_CHANNEL ?? 'not in this build'}`}</Text>
         </Pressable>
+        <Button
+          label="Check for an update"
+          kind="plain"
+          busy={upd === 'looking'}
+          disabled={offline}
+          testID="check-update-settings"
+          onPress={async () => {
+            setUpd('looking');
+            setUpd(await checkAndFetchOta(Updates));
+          }}
+        />
+        {upd === 'ready' ? <Body>An update downloaded. Restart to use it.</Body> : null}
+        {upd === 'current' ? <Body>This is the newest update for {UPDATE_CHANNEL ?? 'this build'}.</Body> : null}
+        {upd === 'off' ? <Body>Updates are off in this build.</Body> : null}
+        {upd === 'unknown' ? <Body>Couldn’t check. Try again with signal.</Body> : null}
+        {upd === 'ready' ? <Button label="Restart now" onPress={() => Updates.reloadAsync().catch(() => setUpd('unknown'))} testID="restart-settings" /> : null}
       </Card>
       <Card title="Sign out">
         {items.length ? <Body>{`${items.length} ${items.length === 1 ? 'change hasn’t' : 'changes haven’t'} reached Odoo yet. They stay on this phone and send after you sign in again.`}</Body> : null}

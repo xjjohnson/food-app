@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.180',
+    changes: ['Settings now has a "Check for an update" button for everyone (it was only in Developer). If an update downloads, a Restart now button shows.'],
+    test: ['Settings, App: tap Check for an update. It says this is the newest update, or downloads one and offers Restart now.'],
+  },
+  {
     release: '0.1.179',
     changes: ['Roles: when the phone cannot reach Odoo while reading your roles, it now says so (in Settings) and keeps the roles it already had, instead of showing "None yet".'],
     test: ['Settings, Read my roles again with signal: your roles show. With the phone offline-ish (weak signal test on the Developer screen), it shows a message instead of None yet.'],
