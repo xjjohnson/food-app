@@ -12,6 +12,11 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     release: '0.1.183',
+    changes: ['Go to register now asks Android for an installed app only (never the browser) before falling back, so the Johnsons Home Pantry app is picked even when Chrome would also take the link.'],
+    test: ['Market: tap Go to register. The Johnsons Home Pantry app opens, not Chrome.'],
+  },
+  {
+    release: '0.1.183',
     changes: ['Count stock: sizes are folded under their product with the amount on hand, and the letter badge and [code] are gone. A product with nothing on the shelves is no longer a dead end: "Add stock I found" asks for the place, batch number, use-by date and how many, and adds it in Odoo. The "Stock in the bottom bar" wording now says Make, then Stock.'],
     test: ['Make, Stock, Count stock: search jam. Tap Classic Strawberry Jam and see its sizes with amounts. Tap a size with none, tap Add stock I found, pick the place, type a new batch number, a use-by date and 3, Save count. In Odoo, Inventory, Physical Inventory (or the product on-hand) shows 3 in that batch.'],
   },

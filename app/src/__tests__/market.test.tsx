@@ -86,6 +86,7 @@ describe('openRegister on Android', () => {
     await openRegister('https://x.test/pos/ui?config_id=1', 'android');
     expect(spy).toHaveBeenCalledWith('android.intent.action.VIEW', expect.objectContaining({ data: 'https://x.test/pos/ui?config_id=1', category: 'android.intent.category.BROWSABLE' }));
     expect(open).not.toHaveBeenCalled();
+    expect(((spy.mock.calls[0] as any)[1].flags as number) & 0x400).toBe(0x400);
     spy.mockRejectedValue(new Error('none'));
     await openRegister('https://x.test/pos/ui?config_id=1', 'android');
     expect(open).toHaveBeenCalledWith('https://x.test/pos/ui?config_id=1');
