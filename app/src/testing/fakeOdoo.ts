@@ -386,6 +386,12 @@ export class FakeOdoo {
     const user = this.users.find((u) => u.id === uid)!;
     if (model === 'res.users') {
       if (method === 'has_group') return user.groups.includes(args[1] as string);
+      if (method === 'create') {
+        const v = args[0] as { name?: string; login: string };
+        if (this.users.some((x) => x.login.toLowerCase() === v.login.toLowerCase())) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.ValidationError', message: 'The login must be unique.' } };
+        return this.addUser({ login: v.login, name: v.name }).id;
+      }
+      if (method === 'action_reset_password') return true;
       if (method === 'search_read') {
         const dom = ((args[0] as [string, string, unknown][]) ?? [])[0];
         const found = this.users.filter((x) => (dom?.[0] === 'id' ? x.id === dom[2] : dom?.[0] === 'login' ? x.login.toLowerCase() === String(dom[2]).toLowerCase() : false));
@@ -494,6 +500,7 @@ export class FakeOdoo {
       case 'create': {
         const vals = { ...(args[0] as Record<string, unknown>) };
         if (model === 'mrp.production') return this.createBatch(vals);
+        if (model === 'hr.employee') return this.create(model, { active: true, category_ids: [], company_id: [1, 'Hivemind Bakery'], ...vals, user_id: typeof vals.user_id === 'number' ? [vals.user_id, String(vals.name)] : vals.user_id ?? false });
         if (model === 'uom.uom' && typeof vals.relative_uom_id === 'number') {
           const ref = (this.tables['uom.uom'] ?? []).find((x) => x.id === vals.relative_uom_id);
           vals.relative_uom_id = [vals.relative_uom_id, String(ref?.name ?? '')];

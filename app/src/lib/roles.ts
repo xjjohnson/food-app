@@ -183,3 +183,91 @@ export async function saveRoles(c: Client, employeeId: number, want: Roles): Pro
   for (const r of ROLES) if (got[r.id] !== want[r.id]) throw new Error(`Odoo did not keep the ${r.label} change. Check the employee's Tags in Odoo's Employees app.`);
   return got;
 }
+
+/* ------------------------------------------------ Owner: add an employee */
+
+export interface NewEmployee {
+  name: string;
+  jobTitle?: string;
+  workEmail?: string;
+  workPhone?: string;
+  workMobile?: string;
+  /** The sign-in email. Empty: the person gets no sign-in yet. */
+  login?: string;
+  roles: Roles;
+}
+
+const clean = (s?: string) => (s ?? '').trim();
+
+/**
+ * Finds the Odoo user with this sign-in email, or makes one (a normal staff
+ * user, no admin rights). Refuses a user that already belongs to another employee.
+ */
+async function userForLogin(c: Client, login: string, exceptEmployee: number, name: string): Promise<number> {
+  const found = (await c.call('res.users', 'search_read', [[['login', '=', login]]], { fields: ['login'], limit: 1 })) as { id: number }[];
+  let uid = found[0]?.id;
+  if (uid) {
+    const taken = (await c.call('hr.employee', 'search_read', [[['user_id', '=', uid]]], { fields: ['name'], limit: 5 })) as { id: number; name?: unknown }[];
+    const other = taken.find((e) => e.id !== exceptEmployee);
+    if (other) throw new Error(`${login} already belongs to ${typeof other.name === 'string' ? other.name : 'another employee'}.`);
+    return uid;
+  }
+  uid = (await c.call('res.users', 'create', [{ name, login, email: login }])) as number;
+  if (typeof uid !== 'number') throw new Error('Odoo did not make the sign-in.');
+  return uid;
+}
+
+/** True when the text looks like an email address. */
+export const looksLikeEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+
+/**
+ * Adds a person in Odoo: their Employee (the same basic fields as Odoo's
+ * Employee form), a sign-in when an email is given (an existing Odoo user with
+ * that email is linked; otherwise one is made), and their roles as tags.
+ * Returns the person as Odoo now shows them.
+ */
+export async function createEmployee(c: Client, input: NewEmployee): Promise<Person> {
+  const name = clean(input.name);
+  if (!name) throw new Error('Type the person’s name.');
+  const login = clean(input.login).toLowerCase();
+  if (login && !looksLikeEmail(login)) throw new Error('The sign-in email doesn’t look right.');
+  // Check the sign-in before making anything, so a refusal leaves nothing behind.
+  let userId = 0;
+  if (login) userId = await userForLogin(c, login, 0, name);
+  const vals: Record<string, unknown> = { name };
+  if (clean(input.jobTitle)) vals.job_title = clean(input.jobTitle);
+  if (clean(input.workEmail)) vals.work_email = clean(input.workEmail);
+  if (clean(input.workPhone)) vals.work_phone = clean(input.workPhone);
+  if (clean(input.workMobile)) vals.mobile_phone = clean(input.workMobile);
+  // Odoo may already have made an Employee for a brand new user; use it instead of making a second.
+  let id = 0;
+  if (userId) {
+    const mine = (await c.call('hr.employee', 'search_read', [[['user_id', '=', userId]]], { fields: ['name'], limit: 1 })) as { id: number }[];
+    if (mine[0]) {
+      id = mine[0].id;
+      await c.call('hr.employee', 'write', [[id], vals]);
+    } else vals.user_id = userId;
+  }
+  if (!id) id = (await c.call('hr.employee', 'create', [vals])) as number;
+  if (typeof id !== 'number') throw new Error('Odoo did not make the employee.');
+  if (ROLE_IDS.some((r) => input.roles[r])) await saveRoles(c, id, input.roles);
+  const person = (await listPeople(c)).find((p) => p.id === id);
+  if (!person) throw new Error('Odoo made the employee but the app could not read it back. Tap Read again from Odoo.');
+  return person;
+}
+
+/** Gives an Employee that has no sign-in one: links the Odoo user with this email, or makes it. */
+export async function linkLogin(c: Client, employee: Person, login: string): Promise<Person> {
+  const email = clean(login).toLowerCase();
+  if (!looksLikeEmail(email)) throw new Error('The sign-in email doesn’t look right.');
+  const userId = await userForLogin(c, email, employee.id, employee.name);
+  await c.call('hr.employee', 'write', [[employee.id], { user_id: userId }]);
+  const person = (await listPeople(c)).find((p) => p.id === employee.id);
+  if (!person?.login) throw new Error('Odoo did not keep the link. Check the User on the Employee in Odoo.');
+  return person;
+}
+
+/** Asks Odoo to email this person its invite, so they can pick a password. Odoo sends the email. */
+export async function sendInvite(c: Client, userId: number): Promise<void> {
+  await c.call('res.users', 'action_reset_password', [[userId]]);
+}
