@@ -66,16 +66,23 @@ export const posUrl = (odooUrl: string, configId: number) => `${odooUrl.replace(
  */
 export async function openRegister(url: string, os: string = Platform.OS): Promise<void> {
   if (os === 'android') {
+    let launcher: typeof import('expo-intent-launcher') | null = null;
     try {
-      const launcher = require('expo-intent-launcher') as typeof import('expo-intent-launcher');
-      await launcher.startActivityAsync('android.intent.action.VIEW', {
-        data: url,
-        category: 'android.intent.category.BROWSABLE',
-        flags: 0x10000000, // new task
-      });
-      return;
+      launcher = require('expo-intent-launcher') as typeof import('expo-intent-launcher');
     } catch {
-      // fall through to the browser
+      launcher = null; // an older app file without this piece
+    }
+    if (launcher) {
+      const NEW_TASK = 0x10000000;
+      const REQUIRE_NON_BROWSER = 0x00000400; // only an installed app may answer, never a browser
+      for (const flags of [NEW_TASK | REQUIRE_NON_BROWSER, NEW_TASK]) {
+        try {
+          await launcher.startActivityAsync('android.intent.action.VIEW', { data: url, category: 'android.intent.category.BROWSABLE', flags });
+          return;
+        } catch {
+          // no app took it: try the next way, then the browser
+        }
+      }
     }
   }
   await Linking.openURL(url);
