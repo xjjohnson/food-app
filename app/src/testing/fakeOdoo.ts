@@ -379,13 +379,43 @@ export class FakeOdoo {
     return undefined;
   }
 
+  private groupNames: string[] = [];
+  groupId(xmlid: string): number {
+    let i = this.groupNames.indexOf(xmlid);
+    if (i < 0) i = this.groupNames.push(xmlid) - 1;
+    return 5000 + i;
+  }
+  groupXmlid(id: number): string {
+    return this.groupNames[id - 5000] ?? '';
+  }
+
   private model(uid: number, model: string, method: string, args: unknown[], kw: Record<string, unknown>): unknown {
     this.calls.push({ model, method, args, kwargs: kw, uid });
     const why = this.refuse[`${model}.${method}`];
     if (why) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.UserError', message: why } };
     const user = this.users.find((u) => u.id === uid)!;
+    if (model === 'ir.model.data' && method === 'search_read' && JSON.stringify(args[0]).includes('res.groups')) {
+      const dom = args[0] as [string, string, string][];
+      const mod = dom.find((d) => d[0] === 'module')![2];
+      const name = dom.find((d) => d[0] === 'name')![2];
+      return [{ id: 1, res_id: this.groupId(`${mod}.${name}`) }];
+    }
     if (model === 'res.users') {
       if (method === 'has_group') return user.groups.includes(args[1] as string);
+      if (method === 'read' && (kw.fields as string[] | undefined)?.includes('group_ids')) return (args[0] as number[]).map((id) => ({ id, group_ids: (this.users.find((x) => x.id === id)?.groups ?? []).map((g) => this.groupId(g)) }));
+      if (method === 'write' && (args[1] as { group_ids?: unknown }).group_ids) {
+        const u = this.users.find((x) => x.id === (args[0] as number[])[0])!;
+        for (const [op, gid] of (args[1] as { group_ids: [number, number][] }).group_ids) {
+          const x = this.groupXmlid(gid);
+          if (op === 4 && !u.groups.includes(x)) u.groups.push(x);
+          if (op === 3) u.groups = u.groups.filter((g) => g !== x);
+        }
+        return true;
+      }
+      if (method === 'search_count' && (args[0] as [string][])[0]?.[0] === 'group_ids') {
+        const gid = ((args[0] as [string, string, number[]][])[0]![2] ?? [])[0]!;
+        return this.users.filter((x) => x.groups.includes(this.groupXmlid(gid!))).length;
+      }
       if (method === 'create') {
         const v = args[0] as { name?: string; login: string };
         if (this.users.some((x) => x.login.toLowerCase() === v.login.toLowerCase())) throw { message: 'Odoo Server Error', data: { name: 'odoo.exceptions.ValidationError', message: 'The login must be unique.' } };

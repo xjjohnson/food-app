@@ -1,5 +1,5 @@
 import { OdooClient } from '../lib/odoo';
-import { canSee, createEmployee, linkLogin, listPeople, NO_ROLES, sendInvite, readMyRoles, roleOfTag, rolesFromTags, saveRoles } from '../lib/roles';
+import { accessSummary, canSee, createEmployee, linkLogin, listPeople, NO_ROLES, sendInvite, readMyRoles, roleOfTag, rolesFromTags, saveRoles } from '../lib/roles';
 import { bakery, URL } from '../testing/fakeOdoo';
 
 const signIn = (odoo: ReturnType<typeof bakery>['odoo'], login: string) => OdooClient.signIn(odoo.fetch, { url: URL, db: 'food-test', login }, 'key');
@@ -71,7 +71,7 @@ describe('adding employees', () => {
     expect(p.roles).toMatchObject({ production: true, sales: true, owner: false });
     const row = odoo.tables['hr.employee']!.find((e) => e.id === p.id)!;
     expect(row).toMatchObject({ job_title: 'Baker', work_email: 'cam@work.com', work_phone: '555', mobile_phone: '556' });
-    expect(odoo.users.some((u) => u.login === 'cam@example.com' && u.groups.length === 0)).toBe(true);
+    expect(odoo.users.some((u) => u.login === 'cam@example.com' && u.groups.includes('mrp.group_mrp_user') && !u.groups.includes('base.group_system'))).toBe(true);
   });
 
   test('no sign-in email makes just the employee; a blank name or bad email is refused before anything is made', async () => {
@@ -118,5 +118,38 @@ describe('a dropped connection is not "no roles"', () => {
     const c = await OdooClient.signIn(odoo.fetch, { url: URL, db: 'food-test', login: baker.login }, 'key');
     const bad = new OdooClient(flaky, c.session, 'key', 'jsonrpc');
     await expect(readMyRoles(bad)).rejects.toThrow(/reach Odoo/);
+  });
+});
+
+describe('roles give Odoo access too', () => {
+  test('saving roles adds and removes the matching Odoo groups, and leaves other groups alone', async () => {
+    const { odoo, owner } = bakery();
+    const c = await signIn(odoo, owner.login);
+    const p = await createEmployee(c, { name: 'Gus', login: 'gus@example.com', roles: { ...NO_ROLES, production: true, sales: true } });
+    const u = odoo.users.find((x) => x.login === 'gus@example.com')!;
+    u.groups.push('some.other_group');
+    expect(u.groups).toEqual(expect.arrayContaining(['mrp.group_mrp_user', 'sales_team.group_sale_salesman_all_leads', 'point_of_sale.group_pos_user']));
+    await saveRoles(c, p.id, { ...NO_ROLES, inventory: true, shipping: true });
+    expect(u.groups.sort()).toEqual(['sales_team.group_sale_salesman', 'some.other_group', 'stock.group_stock_user']);
+  });
+
+  test('Owner gives the administrator group, but the signed-in owner and the last administrator keep theirs', async () => {
+    const { odoo, owner } = bakery();
+    const c = await signIn(odoo, owner.login);
+    const me = (await listPeople(c)).find((x) => x.login === owner.login);
+    if (me) {
+      await saveRoles(c, me.id, NO_ROLES);
+      expect(owner.groups).toContain('base.group_system');
+    }
+    const p = await createEmployee(c, { name: 'Hal', login: 'hal@example.com', roles: { ...NO_ROLES, owner: true } });
+    const hal = odoo.users.find((x) => x.login === 'hal@example.com')!;
+    expect(hal.groups).toContain('base.group_system');
+    await saveRoles(c, p.id, NO_ROLES);
+    expect(hal.groups).not.toContain('base.group_system');
+  });
+
+  test('the confirm line says what changes', () => {
+    expect(accessSummary({ ...NO_ROLES, production: true }, NO_ROLES)).toBe('Gives Odoo access: Manufacturing user.');
+    expect(accessSummary(NO_ROLES, { ...NO_ROLES, inventory: true })).toBe('Takes away Odoo access: Inventory user.');
   });
 });

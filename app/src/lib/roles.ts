@@ -183,6 +183,10 @@ export async function saveRoles(c: Client, employeeId: number, want: Roles): Pro
   const [after] = (await c.call('hr.employee', 'read', [[employeeId]], { fields: ['category_ids'] })) as { category_ids?: unknown }[];
   const got = rolesFromTags(await tagNames(c, Array.isArray(after?.category_ids) ? (after!.category_ids as number[]) : []), false);
   for (const r of ROLES) if (got[r.id] !== want[r.id]) throw new Error(`Odoo did not keep the ${r.label} change. Check the employee's Tags in Odoo's Employees app.`);
+  // The matching Odoo access, so the role works in Odoo too. Only when the employee has a login.
+  const [who] = (await c.call('hr.employee', 'read', [[employeeId]], { fields: ['user_id'] })) as { user_id?: unknown }[];
+  const userId = m2oId(who?.user_id);
+  if (userId) await syncAccess(c, userId, want);
   return got;
 }
 
@@ -272,4 +276,77 @@ export async function linkLogin(c: Client, employee: Person, login: string): Pro
 /** Asks Odoo to email this person its invite, so they can pick a password. Odoo sends the email. */
 export async function sendInvite(c: Client, userId: number): Promise<void> {
   await c.call('res.users', 'action_reset_password', [[userId]]);
+}
+
+/* ------------------------------------------------ Odoo access that goes with each role */
+
+/**
+ * The Odoo access groups each role gives, so the person can really do the work
+ * in Odoo too (not only see the screens). A group whose app isn't installed is skipped.
+ */
+export const ROLE_ACCESS: Record<RoleId, { xmlid: string; label: string }[]> = {
+  owner: [{ xmlid: 'base.group_system', label: 'Settings (administrator)' }],
+  production: [{ xmlid: 'mrp.group_mrp_user', label: 'Manufacturing user' }],
+  inventory: [{ xmlid: 'stock.group_stock_user', label: 'Inventory user' }],
+  sales: [
+    { xmlid: 'sales_team.group_sale_salesman_all_leads', label: 'Sales, all documents' },
+    { xmlid: 'point_of_sale.group_pos_user', label: 'Point of Sale user' },
+  ],
+  shipping: [
+    { xmlid: 'stock.group_stock_user', label: 'Inventory user' },
+    { xmlid: 'sales_team.group_sale_salesman', label: 'Sales user' },
+  ],
+};
+
+/** The access groups (by name) that saving these roles would add or take away, for the "are you sure" line. */
+export function accessSummary(want: Roles, had: Roles): string {
+  const names = (r: Roles) => new Set(ROLE_IDS.filter((id) => r[id]).flatMap((id) => ROLE_ACCESS[id].map((g) => g.label)));
+  const w = names(want);
+  const h = names(had);
+  const add = [...w].filter((x) => !h.has(x));
+  const drop = [...h].filter((x) => !w.has(x));
+  return [add.length ? `Gives Odoo access: ${add.join(', ')}.` : '', drop.length ? `Takes away Odoo access: ${drop.join(', ')}.` : ''].filter(Boolean).join(' ');
+}
+
+async function groupIds(c: Client, xmlids: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (const x of xmlids) {
+    const [module, name] = x.split('.');
+    const rows = (await c.call('ir.model.data', 'search_read', [[['model', '=', 'res.groups'], ['module', '=', module], ['name', '=', name]]], { fields: ['res_id'], limit: 1 })) as { res_id?: number }[];
+    if (typeof rows[0]?.res_id === 'number') out.set(x, rows[0].res_id);
+  }
+  return out;
+}
+
+/**
+ * Makes the person's Odoo user hold the access groups their roles need, and
+ * drops the ones only a removed role needed. Groups outside this list are left
+ * alone. Never takes administrator rights from the signed-in person or from the
+ * last administrator. Reads back so a refused change isn't reported as saved.
+ */
+export async function syncAccess(c: Client, userId: number, want: Roles): Promise<void> {
+  const managed = [...new Set(ROLE_IDS.flatMap((r) => ROLE_ACCESS[r].map((g) => g.xmlid)))];
+  const needed = new Set(ROLE_IDS.filter((r) => want[r]).flatMap((r) => ROLE_ACCESS[r].map((g) => g.xmlid)));
+  const ids = await groupIds(c, managed);
+  const [row] = (await c.call('res.users', 'read', [[userId]], { fields: ['group_ids'] })) as { group_ids?: unknown }[];
+  const held = new Set(Array.isArray(row?.group_ids) ? (row!.group_ids as number[]) : []);
+  const cmds: [number, number][] = [];
+  for (const x of managed) {
+    const gid = ids.get(x);
+    if (!gid) continue;
+    if (needed.has(x) && !held.has(gid)) cmds.push([4, gid]);
+    if (!needed.has(x) && held.has(gid)) {
+      if (x === 'base.group_system') {
+        if (userId === c.session.uid) continue;
+        const admins = (await c.call('res.users', 'search_count', [[['group_ids', 'in', [gid]], ['active', '=', true]]])) as number;
+        if (admins <= 1) continue;
+      }
+      cmds.push([3, gid]);
+    }
+  }
+  if (!cmds.length) return;
+  await c.call('res.users', 'write', [[userId], { group_ids: cmds }]);
+  const [after] = (await c.call('res.users', 'read', [[userId]], { fields: ['group_ids'] })) as { group_ids?: unknown }[];
+  const now = new Set(Array.isArray(after?.group_ids) ? (after!.group_ids as number[]) : []);
+  for (const [op, gid] of cmds) if (op === 4 && !now.has(gid)) throw new Error('Odoo did not give the access. The roles are saved as tags; set the access on the user in Odoo (Settings, Users).');
 }
