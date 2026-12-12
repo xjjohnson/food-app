@@ -17,7 +17,7 @@ describe('market', () => {
     const info = await loadMarket(c);
     expect(info.registers.map((r) => r.name)).toEqual(['Farmers market']);
     expect(info.payments.sort()).toEqual(['Cash', 'Cash App', 'Venmo']);
-    expect(posUrl('https://x.example.com/', 3)).toBe('https://x.example.com/pos/ui?config_id=3');
+    expect(posUrl('https://x.example.com/', 3)).toBe('https://x.example.com/pos/ui/3?config_id=3');
     // Reading only: nothing was written.
     expect(odoo.calls.every((x) => x.method === 'search_read' || x.model === 'res.users' || x.model === 'ir.model' || x.method === 'read')).toBe(true);
   });
@@ -39,7 +39,7 @@ describe('market', () => {
     await renderRouter('src/app', { initialUrl: '/area/market' });
     await settle();
     await fireEvent.press(screen.getByTestId(`open-pos-${reg}`));
-    expect(open).toHaveBeenCalledWith(`${URL}/pos/ui?config_id=${reg}`); // not Android in tests: browser path
+    expect(open).toHaveBeenCalledWith(`${URL}/pos/ui/${reg}?config_id=${reg}`); // not Android in tests: browser path
     // One page: get-ready and close-up jobs are all there; cash drawer and price sheet are not.
     expect(screen.getByTestId('market-take')).toBeTruthy();
     expect(screen.getByTestId('market-checkin')).toBeTruthy();

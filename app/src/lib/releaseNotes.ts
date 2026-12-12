@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.185',
+    changes: ['Go to register now opens the register at its own address (/pos/ui/1), the one the installed Johnsons Home Pantry app covers, so it opens in that app instead of Chrome.'],
+    test: ['Market: tap Go to register. The Johnsons Home Pantry app opens, not a Chrome tab.'],
+  },
+  {
     release: '0.1.184',
     changes: ['Go to register now asks Android for an installed app only (never the browser) before falling back, so the Johnsons Home Pantry app is picked even when Chrome would also take the link.'],
     test: ['Market: tap Go to register. The Johnsons Home Pantry app opens, not Chrome.'],
