@@ -514,7 +514,7 @@ export function IngredientHub({ id, onBack }: { id: number; onBack: () => void }
             <Row key={i} title={p.place} detail={p.lot || undefined} value={fmtQty(p.onHand)} />
           ))}
           <Row title="Reorder at" value={stock?.rule ? `${fmtQty(stock.rule.min)} up to ${fmtQty(stock.rule.max)}` : 'No rule'} />
-          <Body muted>Count stock from Stock in the bottom bar. Change reorder levels in Odoo or from Stock.</Body>
+          <Body muted>Count stock from Make, then Stock. Change reorder levels in Odoo or there.</Body>
         </Card>
       ) : null}
 

@@ -97,6 +97,107 @@ export async function runCount(c: Client, s: { quantId: number; counted: number;
   if (todo.length) await c.call('stock.quant', 'action_apply_inventory', [todo], {});
 }
 
+/** Odoo's display name starts with "[code] " for products that have an internal code. The code is noise on a phone. */
+export const cleanName = (n: string) => n.replace(/^\[[^\]]*\]\s*/, '');
+
+export interface CountGroup {
+  key: string;
+  name: string;
+  unit: string;
+  total: number;
+  /** Several sizes under one product, or just the one product. */
+  items: { id: number; label: string; name: string; onHand: number }[];
+}
+
+/** The Count stock list: "Jam (4 oz, Ball)" and "Jam (8 oz, Ball)" fold under "Jam". Order stays A to Z. */
+export function groupForCount(rows: InStockRow[]): CountGroup[] {
+  const map = new Map<string, CountGroup>();
+  for (const r of rows) {
+    const name = cleanName(r.name);
+    const { base, size } = splitSize(name);
+    const g = map.get(base) ?? { key: base, name: base, unit: r.unit, total: 0, items: [] };
+    g.total += r.onHand;
+    g.items.push({ id: r.id, label: size || base, name, onHand: r.onHand });
+    map.set(base, g);
+  }
+  return [...map.values()];
+}
+
+export interface AddInfo {
+  /** Batches are tracked on this product: ask for a batch number. */
+  tracked: boolean;
+  /** It has use-by dates. */
+  expiry: boolean;
+  lots: { id: number; name: string; useBy: string }[];
+}
+
+/** What the "Add stock" sheet needs to know about a product. Older Odoos without these fields count as no batches. */
+export async function loadAddInfo(c: Client, productId: number): Promise<AddInfo> {
+  let tracked = false;
+  let expiry = false;
+  try {
+    const [p] = (await c.call('product.product', 'read', [[productId]], { fields: ['tracking', 'use_expiration_date'] })) as Record<string, unknown>[];
+    tracked = !!p && p.tracking !== 'none' && !!p.tracking;
+    expiry = !!p?.use_expiration_date;
+  } catch {
+    try {
+      const [p] = (await c.call('product.product', 'read', [[productId]], { fields: ['tracking'] })) as Record<string, unknown>[];
+      tracked = !!p && !!p.tracking && p.tracking !== 'none';
+    } catch {
+      /* no tracking info: one line, no batch */
+    }
+  }
+  if (!tracked) return { tracked, expiry: false, lots: [] };
+  const rows = (await c.call('stock.lot', 'search_read', [[['product_id', '=', productId]]], { fields: ['name', 'expiration_date'], order: 'id desc', limit: 12 }).catch(() => [])) as Record<string, unknown>[];
+  return { tracked, expiry, lots: rows.map((r) => ({ id: r.id as number, name: String(r.name), useBy: day(r.expiration_date) })) };
+}
+
+export interface NewCount {
+  productId: number;
+  placeId: number;
+  placeName: string;
+  lot: string;
+  useBy: string;
+  qty: number;
+}
+
+/** Stock the person found that Odoo has no line for. Saved as an inventory count that adds this much. */
+export function countNewChange(productName: string, n: NewCount, now = Date.now()): NewChange {
+  const token = `food-app-count-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  return {
+    label: `Add ${n.qty} ${productName}${n.lot ? ` batch ${n.lot}` : ''} to ${n.placeName}`,
+    model: 'stock.quant',
+    method: 'countnew',
+    args: [],
+    step: { kind: 'countnew', token, productId: n.productId, placeId: n.placeId, lot: n.lot.trim(), useBy: n.useBy, qty: n.qty },
+  };
+}
+
+/**
+ * Adds counted stock: finds or makes the batch, puts the new total on the
+ * line (made if there is none) and applies the count. The apply is named with
+ * the token, so a retry after a lost answer sees it is done and adds nothing.
+ */
+export async function runCountNew(c: Client, s: { token: string; productId: number; placeId: number; lot: string; useBy: string; qty: number }): Promise<void> {
+  const done = (await c.call('stock.move', 'search', [[['reference', '=', s.token]]], { limit: 1 })) as number[];
+  if (done.length) return;
+  let lotId = 0;
+  if (s.lot) {
+    const [found] = (await c.call('stock.lot', 'search_read', [[['name', '=', s.lot], ['product_id', '=', s.productId]]], { fields: ['name'], limit: 1 })) as { id: number }[];
+    lotId = found
+      ? found.id
+      : ((await c.call('stock.lot', 'create', [{ name: s.lot, product_id: s.productId, ...(s.useBy ? { expiration_date: `${s.useBy} 12:00:00` } : {}) }])) as number);
+  }
+  const lotMatch = lotId ? ['lot_id', '=', lotId] : ['lot_id', '=', false];
+  const [q] = (await c.call('stock.quant', 'search_read', [[['product_id', '=', s.productId], ['location_id', '=', s.placeId], lotMatch]], { fields: ['quantity'], limit: 1 })) as { id: number; quantity?: number }[];
+  const total = Number(q?.quantity ?? 0) + s.qty;
+  const ctx = { inventory_mode: true };
+  let id = q?.id;
+  if (id) await c.call('stock.quant', 'write', [[id], { inventory_quantity: total, inventory_quantity_set: true }], { context: ctx });
+  else id = (await c.call('stock.quant', 'create', [{ product_id: s.productId, location_id: s.placeId, ...(lotId ? { lot_id: lotId } : {}), inventory_quantity: total }], { context: ctx })) as number;
+  await c.call('stock.quant', 'action_apply_inventory', [[id]], { context: { inventory_name: s.token } });
+}
+
 export interface WasteReason {
   id: number;
   name: string;

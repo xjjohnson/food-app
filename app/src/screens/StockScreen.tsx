@@ -9,7 +9,8 @@ import { LOT_SECTIONS } from '../lib/forms';
 import { fmtQty, isDate } from '../lib/production';
 import type { LotStock } from '../lib/orders';
 import { stockByBatch } from '../lib/lookup';
-import { InStockRow, loadInStock, StockKind, BatchTrace, CountLine, countChange, ExpiringLot, findLots, loadCountLines, loadExpiring, ProductRow, searchProducts, throwOutChange, traceLot } from '../lib/stock';
+import { AddInfo, InStockRow, loadInStock, StockKind, BatchTrace, CountLine, CountGroup, countChange, countNewChange, ExpiringLot, findLots, groupForCount, loadAddInfo, loadCountLines, loadExpiring, ProductRow, throwOutChange, traceLot } from '../lib/stock';
+import { loadPlaces, Place } from '../lib/places';
 import { Recall, recallLot, recallText } from '../lib/recall';
 import { PhotosCard } from './PhotosCard';
 import { useCachedLoad } from '../lib/useCachedLoad';
@@ -114,26 +115,25 @@ function CountStock({ onBack }: { onBack: () => void }) {
   const { client, offline } = useOdoo();
   const { save } = useQueue();
   const [text, setText] = useState('');
-  const [products, setProducts] = useState<ProductRow[]>([]);
+  const [q, setQ] = useState('');
+  const [kind, setKind] = useState<StockKind>('all');
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [product, setProduct] = useState<ProductRow | null>(null);
   const [lines, setLines] = useState<CountLine[]>([]);
   const [typed, setTyped] = useState<Record<number, string>>({});
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  useInnerBack(product ? () => setProduct(null) : null);
+  const [adding, setAdding] = useState(false);
+  useInnerBack(product ? () => { setProduct(null); setAdding(false); } : null);
 
   useEffect(() => {
-    if (!client || offline || product) return;
-    const t = setTimeout(async () => {
-      try {
-        setProducts(await searchProducts(client, text));
-      } catch (e) {
-        setError(`Couldn’t read products from Odoo. ${why(e)}`);
-      }
-    }, 250);
+    const t = setTimeout(() => setQ(text), 250);
     return () => clearTimeout(t);
-  }, [client, offline, text, product]);
+  }, [text]);
+  const { data: rows, error: loadError } = useCachedLoad<InStockRow[]>(`stock/count/${kind}/${q.trim().toLowerCase()}`, () => loadInStock(client!, q, kind), [client, q, kind], { enabled: !!client && !offline && !product });
+  const groups: CountGroup[] = rows ? groupForCount(rows) : [];
+  const listError = loadError ? `Couldn’t read products from Odoo. ${why(loadError)}` : '';
 
   const open = async (p: ProductRow) => {
     if (!client) return;
@@ -141,6 +141,8 @@ function CountStock({ onBack }: { onBack: () => void }) {
     try {
       setLines(await loadCountLines(client, p.id));
       setTyped({});
+      setNote('');
+      setAdding(false);
       setProduct(p);
     } catch (e) {
       setError(`Couldn’t read the stock from Odoo. ${why(e)}`);
@@ -154,10 +156,29 @@ function CountStock({ onBack }: { onBack: () => void }) {
       <Screen title="Count stock" testID="count-screen">
         {offline ? <NeedsSignal onBack={onBack} /> : null}
         {!offline ? <Field label="Find a product" value={text} onChangeText={setText} testID="count-search" /> : null}
-        {error ? <ErrorText>{error}</ErrorText> : null}
-        {products.map((p) => (
-          <Row key={p.id} title={p.name} onPress={() => open(p)} testID={`count-product-${p.id}`} />
-        ))}
+        {!offline ? <Segments options={KINDS} value={kind} onChange={setKind} testID="count-kind" /> : null}
+        {error || listError ? <ErrorText>{error || listError}</ErrorText> : null}
+        {groups.map((g) => {
+          const one = g.items.length === 1;
+          const expanded = !one && (openGroup === g.key || !!q.trim());
+          return (
+            <Card key={g.key} testID={`count-group-${g.key}`}>
+              <Row
+                title={g.name}
+                detail={one ? undefined : `${g.items.length} sizes`}
+                value={g.total <= 0 ? 'none' : `${fmtQty(g.total)} ${g.unit}`.trim()}
+                onPress={() => (one ? open({ id: g.items[0]!.id, name: g.items[0]!.name }) : setOpenGroup(expanded && openGroup === g.key ? null : g.key))}
+                testID={`count-row-${g.key}`}
+              />
+              {expanded
+                ? g.items.map((i) => (
+                    <Row key={i.id} title={i.label} value={i.onHand <= 0 ? 'none' : `${fmtQty(i.onHand)} ${g.unit}`.trim()} onPress={() => open({ id: i.id, name: i.name })} testID={`count-product-${i.id}`} />
+                  ))
+                : null}
+            </Card>
+          );
+        })}
+        {rows && !groups.length ? <Body muted>Nothing found.</Body> : null}
         {!offline ? <Button label="Back" kind="plain" onPress={onBack} /> : null}
       </Screen>
     );
@@ -165,13 +186,26 @@ function CountStock({ onBack }: { onBack: () => void }) {
   return (
     <Screen title={product.name} testID="count-lines-screen">
       <Body>Type what you counted. Leave a line empty if it is right.</Body>
-      {!lines.length ? <Body muted>Odoo has none of this on the shelves. Receive it in Odoo first, then count.</Body> : null}
+      {!lines.length ? <Body muted>Nothing on the shelves in Odoo yet. If you found some, add it below.</Body> : null}
       {lines.map((l) => (
         <Card key={l.quantId}>
           <Row title={l.lot ? `Batch ${l.lot}` : 'No batch number'} detail={l.place} value={`Odoo: ${fmtQty(l.onHand)}`} />
           <Field label="Counted" value={typed[l.quantId] ?? ''} onChangeText={(v) => setTyped({ ...typed, [l.quantId]: v })} keyboardType="decimal-pad" testID={`counted-${l.quantId}`} />
         </Card>
       ))}
+      {adding ? (
+        <AddStockSheet
+          product={product}
+          onCancel={() => setAdding(false)}
+          onSaved={(msg) => {
+            setNote(msg);
+            setAdding(false);
+            setTimeout(() => setProduct(null), 1200);
+          }}
+        />
+      ) : (
+        <Button label="Add stock I found" kind="plain" onPress={() => setAdding(true)} testID="add-stock" />
+      )}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
       <Button
@@ -194,8 +228,89 @@ function CountStock({ onBack }: { onBack: () => void }) {
           }
         }}
       />
-      <Button label="Back to products" kind="plain" onPress={() => setProduct(null)} />
+      <Button label="Back to products" kind="plain" onPress={() => { setProduct(null); setAdding(false); }} />
     </Screen>
+  );
+}
+
+/** Stock found that Odoo has no line for: place, batch and use-by (when the product has them), and how many. */
+function AddStockSheet({ product, onCancel, onSaved }: { product: ProductRow; onCancel: () => void; onSaved: (msg: string) => void }) {
+  const { client, offline } = useOdoo();
+  const { save } = useQueue();
+  const [info, setInfo] = useState<AddInfo | null>(null);
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [placeId, setPlaceId] = useState(0);
+  const [lot, setLot] = useState('');
+  const [useBy, setUseBy] = useState('');
+  const [qty, setQty] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!client) return;
+    loadAddInfo(client, product.id).then(setInfo).catch((e) => setError(`Couldn’t read the product from Odoo. ${why(e)}`));
+    loadPlaces(client)
+      .then((p) => {
+        setPlaces(p);
+        setPlaceId((cur) => cur || (p.find((x) => /\/stock$/i.test(x.name)) ?? p[0])?.id || 0);
+      })
+      .catch((e) => setError(`Couldn’t read places from Odoo. ${why(e)}`));
+  }, [client, product.id]);
+
+  const n = Number(qty.replace(',', '.'));
+  const place = places.find((p) => p.id === placeId);
+  const existing = info?.lots.find((l) => l.name === lot.trim());
+  const needLot = !!info?.tracked;
+  const useByBad = !!useBy && !isDate(useBy);
+  const ready = !!info && !!place && Number.isFinite(n) && n > 0 && (!needLot || !!lot.trim()) && !useByBad;
+
+  return (
+    <Card title="Add stock" testID="add-sheet">
+      {places.length > 1 ? (
+        <>
+          <Body muted>Where is it?</Body>
+          {places.length <= 4 ? (
+            <Segments options={places.map((p) => ({ id: String(p.id), label: p.name }))} value={String(placeId)} onChange={(v) => setPlaceId(Number(v))} testID="add-place" />
+          ) : (
+            places.map((p) => <Row key={p.id} title={p.name} value={p.id === placeId ? '✓' : ''} onPress={() => setPlaceId(p.id)} testID={`add-place-${p.id}`} />)
+          )}
+        </>
+      ) : place ? (
+        <Body muted>{`Place: ${place.name}`}</Body>
+      ) : null}
+      {needLot ? (
+        <>
+          <Field label="Batch number" value={lot} onChangeText={setLot} autoCapitalize="characters" testID="add-lot" />
+          {info!.lots.slice(0, 5).map((l) => (
+            <Row key={l.id} title={`Batch ${l.name}`} detail={l.useBy ? `Use by ${l.useBy}` : undefined} onPress={() => { setLot(l.name); setUseBy(l.useBy); }} testID={`add-lot-${l.id}`} />
+          ))}
+          {info!.expiry && !existing ? <Field label="Use by (year-month-day)" value={useBy} onChangeText={setUseBy} placeholder="2026-12-25" testID="add-useby" /> : null}
+          {useByBad ? <ErrorText>Use the form 2026-12-25.</ErrorText> : null}
+        </>
+      ) : null}
+      <Field label="How many" value={qty} onChangeText={setQty} keyboardType="decimal-pad" testID="add-qty" />
+      {ready ? <Body muted>{`Adds ${fmtQty(n)} to the stock in ${place!.name}${needLot ? ` as batch ${lot.trim()}` : ''}.`}</Body> : null}
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      <Button
+        label="Save count"
+        disabled={!ready || offline && !client}
+        busy={busy}
+        testID="add-save"
+        onPress={async () => {
+          setBusy(true);
+          setError('');
+          try {
+            const r = await save(countNewChange(product.name, { productId: product.id, placeId, placeName: place!.name, lot: needLot ? lot : '', useBy: needLot && info!.expiry && !existing ? useBy : '', qty: n }));
+            onSaved(r.status === 'queued' ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Stock added in Odoo.');
+          } catch (e) {
+            setError(`Odoo said no: ${why(e)}`);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      <Button label="Cancel" kind="plain" onPress={onCancel} />
+    </Card>
   );
 }
 

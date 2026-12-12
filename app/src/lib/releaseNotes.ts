@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.182',
+    changes: ['Count stock: sizes are folded under their product with the amount on hand, and the letter badge and [code] are gone. A product with nothing on the shelves is no longer a dead end: "Add stock I found" asks for the place, batch number, use-by date and how many, and adds it in Odoo. The "Stock in the bottom bar" wording now says Make, then Stock.'],
+    test: ['Make, Stock, Count stock: search jam. Tap Classic Strawberry Jam and see its sizes with amounts. Tap a size with none, tap Add stock I found, pick the place, type a new batch number, a use-by date and 3, Save count. In Odoo, Inventory, Physical Inventory (or the product on-hand) shows 3 in that batch.'],
+  },
+  {
     release: '0.1.181',
     changes: ['Roles now give real Odoo access. Saving roles in People (or adding an employee with a sign-in) also adds or removes the matching groups on their Odoo user: Owner = administrator, Production = Manufacturing, Inventory = Inventory, Sales = Sales and Point of Sale, Shipping = Inventory and Sales. It asks first and says what it will change. You cannot take administrator from yourself or the last administrator.'],
     test: ['More, Management, People: open a test person with a sign-in, turn on Production, Save. Say yes. In Odoo, Settings, Users, that user now has Manufacturing user. Turn it off and save: it is gone.'],

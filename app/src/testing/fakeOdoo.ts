@@ -676,6 +676,9 @@ export class FakeOdoo {
         for (const r of table.filter((x) => (args[0] as number[]).includes(x.id))) {
           r.quantity = r.inventory_quantity;
           r.inventory_quantity_set = false;
+          // Odoo names the stock move after the count's name (inventory_name), which the app uses to tell a count is already applied.
+          const name = (kw.context as { inventory_name?: string } | undefined)?.inventory_name;
+          if (name) this.create('stock.move', { reference: name, product_id: r.product_id });
         }
         return true;
       case 'action_validate':
