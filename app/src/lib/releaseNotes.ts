@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.178',
+    changes: ['More, Management, People: new Add employee button. It makes the Employee in Odoo (name, job title, work email and phones), an optional sign-in, and their roles. People with no sign-in can get one added, and Odoo can email an invite.'],
+    test: ['More, Management, People, Add employee: add a test person with a sign-in email and a role. They show in the list and in Odoo Employees. Open a person with no sign-in, add one, and tap the invite button.'],
+  },
+  {
     release: '0.1.176',
     changes: ['New in Management, Odoo setup: "Cost of a batch". It lists categories not on Average cost and switches them with one button (it asks first), so a batch gets its cost from the ingredients by itself.'],
     test: ['More, Management, Odoo setup: find Cost of a batch. Tap Switch these to Average cost, say yes. It then says every category is on Average cost.'],

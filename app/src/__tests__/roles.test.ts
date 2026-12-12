@@ -1,5 +1,5 @@
 import { OdooClient } from '../lib/odoo';
-import { canSee, listPeople, readMyRoles, roleOfTag, rolesFromTags, saveRoles } from '../lib/roles';
+import { canSee, createEmployee, linkLogin, listPeople, NO_ROLES, sendInvite, readMyRoles, roleOfTag, rolesFromTags, saveRoles } from '../lib/roles';
 import { bakery, URL } from '../testing/fakeOdoo';
 
 const signIn = (odoo: ReturnType<typeof bakery>['odoo'], login: string) => OdooClient.signIn(odoo.fetch, { url: URL, db: 'food-test', login }, 'key');
@@ -59,5 +59,51 @@ describe('roles', () => {
     const bea = (await listPeople(c)).find((p) => p.name === 'Bea Baker')!;
     await saveRoles(c, bea.id, bea.roles);
     expect(odoo.calls.filter((x) => x.method === 'write' || x.method === 'create')).toEqual([]);
+  });
+});
+
+describe('adding employees', () => {
+  test('the owner adds a person with a new sign-in and roles in one go', async () => {
+    const { odoo, owner } = bakery();
+    const c = await signIn(odoo, owner.login);
+    const p = await createEmployee(c, { name: 'Cam Cook', jobTitle: 'Baker', workEmail: 'cam@work.com', workPhone: '555', workMobile: '556', login: ' Cam@Example.com ', roles: { ...NO_ROLES, production: true, sales: true } });
+    expect(p).toMatchObject({ name: 'Cam Cook', login: 'cam@example.com' });
+    expect(p.roles).toMatchObject({ production: true, sales: true, owner: false });
+    const row = odoo.tables['hr.employee']!.find((e) => e.id === p.id)!;
+    expect(row).toMatchObject({ job_title: 'Baker', work_email: 'cam@work.com', work_phone: '555', mobile_phone: '556' });
+    expect(odoo.users.some((u) => u.login === 'cam@example.com' && u.groups.length === 0)).toBe(true);
+  });
+
+  test('no sign-in email makes just the employee; a blank name or bad email is refused before anything is made', async () => {
+    const { odoo, owner } = bakery();
+    const c = await signIn(odoo, owner.login);
+    const before = odoo.tables['hr.employee']!.length;
+    await expect(createEmployee(c, { name: ' ', roles: NO_ROLES })).rejects.toThrow(/name/);
+    await expect(createEmployee(c, { name: 'X', login: 'nope', roles: NO_ROLES })).rejects.toThrow(/email/);
+    expect(odoo.tables['hr.employee']!.length).toBe(before);
+    const p = await createEmployee(c, { name: 'Dee Driver', roles: NO_ROLES });
+    expect(p.login).toBe('');
+  });
+
+  test('an existing Odoo user is linked, but one that already has an employee is refused', async () => {
+    const { odoo, owner, baker } = bakery();
+    const c = await signIn(odoo, owner.login);
+    const u = odoo.addUser({ login: 'eve@example.com' });
+    const users = odoo.users.length;
+    const p = await createEmployee(c, { name: 'Eve', login: 'eve@example.com', roles: NO_ROLES });
+    expect(p.login).toBe('eve@example.com');
+    expect(odoo.users.length).toBe(users);
+    await expect(createEmployee(c, { name: 'Other', login: baker.login, roles: NO_ROLES })).rejects.toThrow(/already belongs to/);
+    expect(u.id).toBeGreaterThan(0);
+  });
+
+  test('a login is linked to an employee that has none, and an invite can be sent', async () => {
+    const { odoo, owner } = bakery();
+    const c = await signIn(odoo, owner.login);
+    const none = await createEmployee(c, { name: 'Fay', roles: NO_ROLES });
+    const linked = await linkLogin(c, none, 'fay@example.com');
+    expect(linked.login).toBe('fay@example.com');
+    await sendInvite(c, linked.userId!);
+    expect(odoo.calls.some((x) => x.model === 'res.users' && x.method === 'action_reset_password')).toBe(true);
   });
 });

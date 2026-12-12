@@ -13,7 +13,7 @@ import { CategoriesScreen } from './CategoriesScreen';
 import { UnitsScreen } from './UnitsScreen';
 import { OptionsScreen } from './OptionsScreen';
 import { WebsiteScreen } from './WebsiteScreen';
-import { listPeople, Person, roleNames, ROLES, Roles, saveRoles } from '../lib/roles';
+import { createEmployee, linkLogin, listPeople, NO_ROLES, Person, roleNames, ROLES, Roles, saveRoles, sendInvite } from '../lib/roles';
 import { setUpMarketStock } from '../lib/marketStock';
 import { Alert } from 'react-native';
 import { SWITCHES, switchStates, turnOn, type SwitchState } from '../lib/odooSwitches';
@@ -172,6 +172,128 @@ function MarketStockCard() {
   );
 }
 
+/** Sign-in for one person: add one when they have none, or send Odoo's invite email when they do. */
+function SignIn({ person, onSaved }: { person: Person; onSaved: (p: Person) => void }) {
+  const { client, offline } = useOdoo();
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  if (person.login)
+    return (
+      <View style={{ gap: 4 }}>
+        <Row title="Sign-in email" value={person.login} />
+        {person.userId ? (
+          <Button
+            label="Ask Odoo to email them an invite"
+            kind="plain"
+            busy={busy}
+            disabled={!client || offline}
+            testID={`invite-${person.id}`}
+            onPress={async () => {
+              if (!client || !person.userId) return;
+              setBusy(true);
+              setError('');
+              try {
+                await sendInvite(client, person.userId);
+                setNote(`Odoo emailed ${person.login} a link to pick a password.`);
+              } catch (e) {
+                setError(`Odoo would not do that. ${why(e)}`);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        ) : null}
+        {note ? <Body>{note}</Body> : null}
+        {error ? <ErrorText>{error}</ErrorText> : null}
+      </View>
+    );
+  return (
+    <View style={{ gap: 6 }}>
+      <Body muted>No sign-in yet, so they can’t open the app. Type their email. If Odoo has no user with that email, one is made (a normal staff user).</Body>
+      <Field label="Sign-in email" value={email} onChangeText={setEmail} keyboardType="email-address" testID={`link-email-${person.id}`} />
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      <Button
+        label="Add sign-in in Odoo"
+        disabled={!email.trim() || !client || offline}
+        busy={busy}
+        testID={`link-login-${person.id}`}
+        onPress={async () => {
+          if (!client) return;
+          setBusy(true);
+          setError('');
+          try {
+            onSaved(await linkLogin(client, person, email));
+          } catch (e) {
+            setError(why(e));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+    </View>
+  );
+}
+
+/** Owner: adds a person in Odoo (Employee, optional sign-in, roles). */
+function AddEmployee({ onAdded }: { onAdded: (p: Person) => void }) {
+  const { client, offline } = useOdoo();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ name: '', jobTitle: '', workEmail: '', workPhone: '', workMobile: '', login: '' });
+  const [roles, setRoles] = useState<Roles>(NO_ROLES);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  if (!open)
+    return (
+      <View style={{ gap: 6 }}>
+        {note ? <Body>{note}</Body> : null}
+        <Button label="Add employee" disabled={offline} onPress={() => { setOpen(true); setNote(''); }} testID="add-employee" />
+      </View>
+    );
+  return (
+    <View style={{ gap: 8 }} testID="add-employee-form">
+      <Body muted>This makes the Employee in Odoo. Add a sign-in email so they can use the app.</Body>
+      <Field label="Name" value={f.name} onChangeText={set('name')} autoCapitalize="words" testID="emp-name" />
+      <Field label="Job title" value={f.jobTitle} onChangeText={set('jobTitle')} autoCapitalize="words" testID="emp-job" />
+      <Field label="Work email" value={f.workEmail} onChangeText={set('workEmail')} keyboardType="email-address" testID="emp-work-email" />
+      <Field label="Work phone" value={f.workPhone} onChangeText={set('workPhone')} keyboardType="phone-pad" testID="emp-work-phone" />
+      <Field label="Work mobile" value={f.workMobile} onChangeText={set('workMobile')} keyboardType="phone-pad" testID="emp-work-mobile" />
+      <Field label="Sign-in email (optional)" value={f.login} onChangeText={set('login')} keyboardType="email-address" testID="emp-login" />
+      {ROLES.map((r) => (
+        <SwitchRow key={r.id} title={r.label} detail={r.detail} value={roles[r.id]} onChange={(v) => setRoles({ ...roles, [r.id]: v })} testID={`new-role-${r.id}`} />
+      ))}
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      <Button
+        label="Add in Odoo"
+        disabled={!f.name.trim() || !client || offline}
+        busy={busy}
+        testID="emp-save"
+        onPress={async () => {
+          if (!client) return;
+          setBusy(true);
+          setError('');
+          try {
+            const p = await createEmployee(client, { ...f, roles });
+            onAdded(p);
+            setNote(`${p.name} is added.${p.login ? ' Open them below and tap the invite button so they can pick a password.' : ''}`);
+            setF({ name: '', jobTitle: '', workEmail: '', workPhone: '', workMobile: '', login: '' });
+            setRoles(NO_ROLES);
+            setOpen(false);
+          } catch (e) {
+            setError(why(e));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      <Button label="Cancel" kind="plain" onPress={() => setOpen(false)} testID="emp-cancel" />
+    </View>
+  );
+}
+
 function PersonRoles({ person, onSaved }: { person: Person; onSaved: (p: Person) => void }) {
   const { client } = useOdoo();
   const [want, setWant] = useState<Roles>(person.roles);
@@ -180,7 +302,7 @@ function PersonRoles({ person, onSaved }: { person: Person; onSaved: (p: Person)
   const changed = ROLES.some((r) => want[r.id] !== person.roles[r.id]);
   return (
     <View style={{ gap: 4 }} testID={`person-${person.id}`}>
-      {!person.login ? <Body muted>No Odoo login linked to this employee, so they can’t sign in to the app yet. Link a user on the Employee in Odoo.</Body> : null}
+      <SignIn person={person} onSaved={onSaved} />
       {ROLES.map((r) => (
         <SwitchRow key={r.id} title={r.label} detail={r.detail} value={want[r.id]} onChange={(v) => setWant({ ...want, [r.id]: v })} testID={`role-${person.id}-${r.id}`} />
       ))}
@@ -319,7 +441,8 @@ export function ManagementScreen() {
               ) : null}
             </View>
           ))}
-          {people && !people.length ? <Body>No employees in Odoo yet. Add them in Odoo’s Employees app.</Body> : null}
+          {people && !people.length ? <Body>No employees in Odoo yet.</Body> : null}
+          <AddEmployee onAdded={(np) => setPeople((list) => [...(list ?? []), np].sort((a, b) => a.name.localeCompare(b.name)))} />
           <Button label="Read again from Odoo" kind="plain" busy={busy} disabled={offline} onPress={load} testID="reload-people" />
         </Card>
         {back}
