@@ -243,7 +243,7 @@ export function ProductHub({
             <Row key={i} title={p.place} detail={p.lot || undefined} value={`${fmtQty(p.onHand)}${p.reserved ? ` (${fmtQty(p.reserved)} set aside)` : ''}`} />
           ))}
           <Row title="Reorder at" value={stock?.rule ? `${fmtQty(stock.rule.min)} up to ${fmtQty(stock.rule.max)}` : 'No rule'} />
-          <Body muted>Count stock or change reorder levels from Stock in the bottom bar.</Body>
+          <Body muted>Count stock or change reorder levels from Make, then Stock.</Body>
         </Card>
       ) : null}
 

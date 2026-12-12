@@ -17,7 +17,7 @@ import { runMove } from './places';
 import { runPhoto, runProductImage, runExtraImage } from './photos';
 import { runSaleInvoice } from './sell';
 import { runExpense, type ExpenseStep } from './expense';
-import { runCount } from './stock';
+import { runCount, runCountNew } from './stock';
 import type { OdooClient } from './odoo';
 
 type Client = Pick<OdooClient, 'call'>;
@@ -52,6 +52,8 @@ export type Step =
   | { kind: 'productimage'; templateId: number; uri: string }
   | { kind: 'extraimage'; templateId: number; uri: string; name: string }
   | { kind: 'count'; quantId: number; counted: number; expected: number }
+  /** Stock found that Odoo has no line for: adds this much at a place, in a batch (made if new). The token makes a retry safe. */
+  | { kind: 'countnew'; token: string; productId: number; placeId: number; lot: string; useBy: string; qty: number }
   | { kind: 'move'; token: string; productId: number; lotId: number; qty: number; fromId: number; toId: number }
   | {
       /** A note on a record's chatter, posted once (Delivered on the sold board). */
@@ -168,6 +170,7 @@ export async function runStep(c: Client, step: Step): Promise<void> {
   if (step.kind === 'setting') return runSetting(c, step.key, step.value);
   if (step.kind === 'move') return runMove(c, step);
   if (step.kind === 'count') return runCount(c, step);
+  if (step.kind === 'countnew') return runCountNew(c, step);
   if (step.kind === 'saleinvoice') return runSaleInvoice(c, step.orderId);
   if (step.kind === 'salepay') return runSalePay(c, step);
   if (step.kind === 'expense') return runExpense(c, step);
