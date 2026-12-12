@@ -11,7 +11,7 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    release: '0.1.183',
+    release: '0.1.184',
     changes: ['Go to register now asks Android for an installed app only (never the browser) before falling back, so the Johnsons Home Pantry app is picked even when Chrome would also take the link.'],
     test: ['Market: tap Go to register. The Johnsons Home Pantry app opens, not Chrome.'],
   },
