@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.179',
+    changes: ['Roles: when the phone cannot reach Odoo while reading your roles, it now says so (in Settings) and keeps the roles it already had, instead of showing "None yet".'],
+    test: ['Settings, Read my roles again with signal: your roles show. With the phone offline-ish (weak signal test on the Developer screen), it shows a message instead of None yet.'],
+  },
+  {
     release: '0.1.178',
     changes: ['More, Management, People: new Add employee button. It makes the Employee in Odoo (name, job title, work email and phones), an optional sign-in, and their roles. People with no sign-in can get one added, and Odoo can email an invite.'],
     test: ['More, Management, People, Add employee: add a test person with a sign-in email and a role. They show in the list and in Odoo Employees. Open a person with no sign-in, add one, and tap the invite button.'],

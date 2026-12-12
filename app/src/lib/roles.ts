@@ -16,7 +16,7 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
-import { m2oId, type OdooClient } from './odoo';
+import { m2oId, OdooError, type OdooClient } from './odoo';
 
 type Client = Pick<OdooClient, 'call' | 'session' | 'hasGroup'>;
 
@@ -107,7 +107,9 @@ async function readTagRoles(c: Client): Promise<MyRoles> {
       const tags = (await c.call('hr.employee.category', 'search_read', [[['employee_ids.user_id', '=', c.session.uid]]], { fields: ['name'] })) as { name?: unknown }[];
       const names = tags.map((t) => (typeof t.name === 'string' ? t.name : '')).filter(Boolean);
       return { roles: rolesFromTags(names, admin), admin, hasEmployee: true, employeesApp: true };
-    } catch {
+    } catch (e) {
+      // A dropped connection is not "no roles": say so, so the phone keeps the roles it has saved.
+      if (e instanceof OdooError && e.kind === 'network') throw e;
       // No rights on this model: try the public profile next.
     }
   }
