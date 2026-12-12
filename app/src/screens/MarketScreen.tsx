@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Body, ErrorText, Screen, SectionLabel } from '../components/ui';
-import { loadMarket, MarketInfo, openFor, posUrl } from '../lib/market';
+import { loadMarket, MarketInfo, openFor, openRegister, posUrl } from '../lib/market';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
@@ -87,7 +87,7 @@ export function MarketScreen({ go }: { go?: string } = {}) {
     if (!client) return;
     setError('');
     try {
-      await Linking.openURL(posUrl(client.session.url, id));
+      await openRegister(posUrl(client.session.url, id));
     } catch {
       setError('Couldn’t open the Point of Sale. Open it in your phone’s browser instead.');
     }
@@ -125,7 +125,7 @@ export function MarketScreen({ go }: { go?: string } = {}) {
       </View>
       {info && !info.registers.length ? <Body muted>Odoo has no register yet. Set one up in Odoo: Point of Sale, Configuration.</Body> : null}
       {first ? (
-        <Body muted>Sales are rung up in Odoo’s Point of Sale. It opens in your browser, and sales go to Odoo and take stock off the right batch.</Body>
+        <Body muted>Sales are rung up in Odoo’s Point of Sale. It opens the register app if this device has it, otherwise your browser, and sales go to Odoo and take stock off the right batch.</Body>
       ) : null}
 
       <SectionLabel>Get ready</SectionLabel>
