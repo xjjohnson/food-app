@@ -17,7 +17,8 @@ import { useCachedLoad } from '../lib/useCachedLoad';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { GenericForm } from './GenericForm';
-import { PlacesPage, UnitHelperPage, WastePage } from './StockExtras';
+import { PlacesPage, UnitHelperPage } from './StockExtras';
+import { WastePage } from './WastePage';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
