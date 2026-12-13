@@ -11,6 +11,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.186',
+    changes: [
+      'Waste and spoilage is redone like Count stock. Batches that are expired or about to be are listed first under Toss soon (tap one, it comes ready to throw out). Below that, products are folded with their sizes and show how much is on hand, with All, Made and Ingredients filters (finished jars are included now). Tap a size to pick the batch (soonest use-by first), tap reasons, set how many, and save.',
+      'Recent waste shows the last throw-outs with Undo. Undo puts the amount back on the shelf in Odoo as a normal stock add (Odoo keeps both entries), and only once.',
+    ],
+    test: [
+      'Make, Stock, Waste and spoilage: check an expired or soon-to-expire batch shows under Toss soon with how many days. Tap it, tap a reason, tap Take off the stock, and check in Odoo a scrap is done and the stock went down.',
+      'Search a jam, open its sizes, tap one size, pick the second batch, set 1, save. Check the right batch came down in Odoo.',
+      'In Recent waste tap Undo on that entry. Check the stock is back in Odoo and the line says Put back. It cannot be undone twice.',
+    ],
+  },
+  {
     release: '0.1.185',
     changes: ['Go to register now opens the register at its own address (/pos/ui/1), the one the installed Johnsons Home Pantry app covers, so it opens in that app instead of Chrome.'],
     test: ['Market: tap Go to register. The Johnsons Home Pantry app opens, not a Chrome tab.'],

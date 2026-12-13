@@ -162,8 +162,8 @@ export interface NewCount {
 }
 
 /** Stock the person found that Odoo has no line for. Saved as an inventory count that adds this much. */
-export function countNewChange(productName: string, n: NewCount, now = Date.now()): NewChange {
-  const token = `food-app-count-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+export function countNewChange(productName: string, n: NewCount, now = Date.now(), fixedToken?: string): NewChange {
+  const token = fixedToken ?? `food-app-count-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   return {
     label: `Add ${n.qty} ${productName}${n.lot ? ` batch ${n.lot}` : ''} to ${n.placeName}`,
     model: 'stock.quant',
@@ -452,4 +452,72 @@ export async function loadMoveHistory(c: Client, productId: number): Promise<Mov
     else if (other === 'supplier' && outward) what = 'Sent back';
     return { id: m.id as number, date: day(m.date), qty: inward ? qty : outward ? -qty : 0, what, ref: String(m.reference || '') };
   });
+}
+
+/** "Expired 2 days", "Use by tomorrow", "In 6 days": how close a use-by date is, in plain words. */
+export function useByText(days: number): string {
+  if (days < -1) return `Expired ${-days} days`;
+  if (days === -1) return 'Expired yesterday';
+  if (days === 0) return 'Use by today';
+  if (days === 1) return 'Use by tomorrow';
+  return `In ${days} days`;
+}
+
+/** Use-by dates (YYYY-MM-DD) for some batches, by batch id. Batches with no date are left out. */
+export async function loadLotUseBy(c: Client, lotIds: number[]): Promise<Record<number, string>> {
+  const ids = lotIds.filter((x) => x > 0);
+  if (!ids.length) return {};
+  const rows = (await c.call('stock.lot', 'read', [ids], { fields: ['expiration_date'] }).catch(() => [])) as Record<string, unknown>[];
+  const out: Record<number, string> = {};
+  for (const r of rows) if (r.expiration_date) out[r.id as number] = day(r.expiration_date);
+  return out;
+}
+
+export interface RecentWaste {
+  id: number;
+  productId: number;
+  product: string;
+  lot: string;
+  qty: number;
+  reasons: string;
+  /** Odoo's time, "YYYY-MM-DD HH:MM:SS" (UTC). */
+  when: string;
+  placeId: number;
+  placeName: string;
+  undone: boolean;
+}
+
+const undoToken = (scrapId: number) => `food-app-undo-${scrapId}`;
+
+/** The latest done scraps, newest first, each saying whether it was already put back. */
+export async function loadRecentWaste(c: Client, limit = 8): Promise<RecentWaste[]> {
+  const rows = (await c.call('stock.scrap', 'search_read', [[['state', '=', 'done']]], { fields: ['product_id', 'lot_id', 'scrap_qty', 'scrap_reason_tag_ids', 'date_done', 'location_id'], order: 'id desc', limit })) as Record<string, unknown>[];
+  if (!rows.length) return [];
+  const tagIds = [...new Set(rows.flatMap((r) => (Array.isArray(r.scrap_reason_tag_ids) ? (r.scrap_reason_tag_ids as number[]) : [])))];
+  const tags = tagIds.length ? ((await c.call('stock.scrap.reason.tag', 'read', [tagIds], { fields: ['name'] }).catch(() => [])) as { id: number; name: string }[]) : [];
+  const tagName = new Map(tags.map((t) => [t.id, String(t.name)]));
+  const back = (await c.call('stock.move', 'search_read', [[['reference', 'in', rows.map((r) => undoToken(r.id as number))]]], { fields: ['reference'] }).catch(() => [])) as { reference: string }[];
+  const undone = new Set(back.map((b) => b.reference));
+  return rows.map((r) => ({
+    id: r.id as number,
+    productId: m2oId(r.product_id),
+    product: cleanName(nameOf(r.product_id)),
+    lot: nameOf(r.lot_id),
+    qty: Number(r.scrap_qty ?? 0),
+    reasons: ((Array.isArray(r.scrap_reason_tag_ids) ? (r.scrap_reason_tag_ids as number[]) : []).map((i) => tagName.get(i)).filter(Boolean) as string[]).join(', '),
+    when: String(r.date_done || ''),
+    placeId: m2oId(r.location_id),
+    placeName: nameOf(r.location_id),
+    undone: undone.has(undoToken(r.id as number)),
+  }));
+}
+
+/**
+ * Undo a waste entry: puts the amount back on the shelf (same batch, same place) as a normal
+ * stock add. Odoo cannot delete a done scrap, so its history shows both. The token is fixed per
+ * scrap, so pressing Undo twice, or a retry, adds it back only once.
+ */
+export function undoWasteChange(w: RecentWaste): NewChange {
+  const c = countNewChange(w.product, { productId: w.productId, placeId: w.placeId, placeName: w.placeName, lot: w.lot, useBy: '', qty: w.qty }, Date.now(), undoToken(w.id));
+  return { ...c, label: `Undo waste: ${w.qty} ${w.product}` };
 }
