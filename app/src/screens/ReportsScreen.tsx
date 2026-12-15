@@ -169,6 +169,8 @@ export function ReportsScreen() {
     <Screen title="Reports" testID="reports-screen">
       {offline ? <Body muted>No signal. Reports need Odoo.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
+      <View testID={`rep-${tab}-page`} />
+      {!error && !offline && ((tab === 'stock' && !stock) || (tab === 'years' && !years) || ((tab === 'sales' || tab === 'profit') && !sold)) ? <Body muted>Loading…</Body> : null}
       {tab === 'sales' || tab === 'profit' ? <Segments value={range} onChange={setRange} options={RANGES} testID="reports-range" /> : null}
 
       {tab === 'sales' && sold ? (
