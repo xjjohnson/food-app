@@ -73,6 +73,16 @@ describe('website orders lib', () => {
     expect(odoo.tables['mail.message']![0]!.body).toMatch(/Packed/);
   });
 
+  test('Waiting for stock lists every outgoing delivery the card counts, even one with no sale order', async () => {
+    const { odoo } = bakery();
+    shop(odoo);
+    odoo.create('stock.picking', { name: 'WH/OUT/00099', origin: 'Hand made', state: 'confirmed', picking_type_code: 'outgoing', scheduled_date: '2026-11-26 10:00:00' });
+    const c = await client(odoo);
+    const all = await loadOrders(c, true);
+    expect(all.map((o) => o.name)).toContain('WH/OUT/00099');
+    expect(all.find((o) => o.name === 'WH/OUT/00099')!.short).toBe(true);
+  });
+
   test('when Odoo already set aside the right batch, nothing is rewritten', async () => {
     const { odoo } = bakery();
     const s = shop(odoo);
