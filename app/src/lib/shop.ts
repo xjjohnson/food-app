@@ -258,3 +258,237 @@ export const GROUP_RULES: import('./subRecords').SubSpec = {
   titleColumn: 'applied_on',
   already: (d, base) => [['pricelist_id', '=', base.pricelist_id], ['applied_on', '=', String(d.applied_on ?? '')], ['product_tmpl_id', '=', relIdOf(d.product_tmpl_id) || false], ['fixed_price', '=', numOf2(d.fixed_price)], ['percent_price', '=', numOf2(d.percent_price)]],
 };
+
+// ---- Online shop pages (Odoo Website / eCommerce settings and records) ----
+
+const SORTS = [
+  { id: 'website_sequence asc', label: 'Featured' },
+  { id: 'publish_date desc', label: 'Newest arrivals' },
+  { id: 'name asc', label: 'Name (A to Z)' },
+  { id: 'list_price asc', label: 'Price, low to high' },
+  { id: 'list_price desc', label: 'Price, high to low' },
+];
+const SIDES = [{ id: 'left', label: 'Left' }, { id: 'right', label: 'Right' }];
+
+/** How the shop looks and sorts: fields of the Website record. Fields this Odoo lacks are left out. */
+export const SHOP_SETTINGS_SECTIONS: Section[] = [
+  {
+    id: 'layout',
+    title: 'Shop page',
+    fields: [
+      { name: 'shop_ppg', label: 'Products per page', kind: 'whole' },
+      { name: 'shop_ppr', label: 'Columns', kind: 'whole' },
+      { name: 'shop_default_sort', label: 'Sort the shop by', kind: 'select', options: SORTS },
+      { name: 'shop_page_container', label: 'Page width', kind: 'select', options: [{ id: 'regular', label: 'Regular' }, { id: 'fluid', label: 'Full width' }] },
+      { name: 'shop_gap', label: 'Space between products', kind: 'text' },
+    ],
+  },
+  {
+    id: 'product',
+    title: 'Product page',
+    fields: [
+      { name: 'add_to_cart_action', label: 'After Add to cart', kind: 'select', options: [{ id: 'stay', label: 'Stay on the product' }, { id: 'go_to_cart', label: 'Go to the cart' }] },
+      { name: 'prevent_zero_price_sale', label: 'Hide Add to cart when the price is 0', kind: 'bool' },
+      { name: 'product_page_image_layout', label: 'Pictures', kind: 'select', options: [{ id: 'carousel', label: 'Slideshow' }, { id: 'grid', label: 'Grid' }] },
+      { name: 'product_page_image_width', label: 'Picture width', kind: 'select', options: [{ id: 'none', label: 'Hidden' }, { id: '33_pc', label: '33 %' }, { id: '50_pc', label: '50 %' }, { id: '66_pc', label: '66 %' }, { id: '100_pc', label: '100 %' }] },
+      { name: 'product_page_image_roundness', label: 'Rounded corners', kind: 'select', options: [{ id: 'none', label: 'None' }, { id: 'small', label: 'Small' }, { id: 'medium', label: 'Medium' }, { id: 'big', label: 'Big' }] },
+    ],
+  },
+  {
+    id: 'prices',
+    title: 'Prices',
+    fields: [{ name: 'show_line_subtotals_tax_selection', label: 'Cart lines show', kind: 'select', options: [{ id: 'tax_excluded', label: 'Price without tax' }, { id: 'tax_included', label: 'Price with tax' }], hint: 'Odoo works out the tax. This only picks which one shows.' }],
+  },
+];
+
+/** Who can order, emails, and carts left behind: fields of the Website record. */
+export const CHECKOUT_SECTIONS: Section[] = [
+  {
+    id: 'who',
+    title: 'Who can order',
+    fields: [
+      { name: 'account_on_checkout', label: 'Customer accounts at checkout', kind: 'select', options: [{ id: 'disabled', label: 'Not needed (buy as a guest)' }, { id: 'optional', label: 'Optional' }, { id: 'mandatory', label: 'Must sign in' }] },
+      { name: 'auth_signup_uninvited', label: 'Sign up', kind: 'select', options: [{ id: 'b2c', label: 'Anyone can sign up' }, { id: 'b2b', label: 'Only when invited' }] },
+      { name: 'ecommerce_access', label: 'Who can use the shop', kind: 'select', options: [{ id: 'everyone', label: 'Everyone' }, { id: 'logged_in', label: 'Signed-in people only' }] },
+    ],
+  },
+  {
+    id: 'emails',
+    title: 'Emails',
+    fields: [
+      { name: 'confirmation_email_template_id', label: 'Order confirmation email', kind: 'one', relation: 'mail.template' },
+      { name: 'newsletter_id', label: 'Newsletter list', kind: 'one', relation: 'mailing.list' },
+    ],
+  },
+  {
+    id: 'carts',
+    title: 'Carts left behind',
+    fields: [
+      { name: 'send_abandoned_cart_email', label: 'Email people who left a cart', kind: 'bool' },
+      { name: 'cart_abandoned_delay', label: 'Wait this many hours first', kind: 'num' },
+      { name: 'cart_recovery_mail_template_id', label: 'Reminder email', kind: 'one', relation: 'mail.template' },
+    ],
+  },
+  {
+    id: 'orders',
+    title: 'Where online orders go',
+    fields: [
+      { name: 'warehouse_id', label: 'Warehouse', kind: 'one', relation: 'stock.warehouse' },
+      { name: 'salesperson_id', label: 'Salesperson', kind: 'one', relation: 'res.users' },
+      { name: 'salesteam_id', label: 'Sales team', kind: 'one', relation: 'crm.team' },
+    ],
+  },
+];
+
+/** Shop name, contact and social links: fields of the Website record. */
+export const SHOP_INFO_SECTIONS: Section[] = [
+  {
+    id: 'main',
+    title: 'Shop info',
+    fields: [
+      { name: 'name', label: 'Shop name', kind: 'text' },
+      { name: 'domain', label: 'Web address', kind: 'text', hint: 'Like https://shop.example.com' },
+      { name: 'contact_us_button_url', label: 'Contact button goes to', kind: 'text' },
+      { name: 'default_lang_id', label: 'Main language', kind: 'one', relation: 'res.lang' },
+      { name: 'cookies_bar', label: 'Cookie notice bar', kind: 'bool' },
+      { name: 'google_analytics_key', label: 'Google Analytics key', kind: 'text' },
+    ],
+  },
+  {
+    id: 'social',
+    title: 'Social links',
+    fields: [
+      { name: 'social_facebook', label: 'Facebook', kind: 'text' },
+      { name: 'social_instagram', label: 'Instagram', kind: 'text' },
+      { name: 'social_tiktok', label: 'TikTok', kind: 'text' },
+      { name: 'social_youtube', label: 'YouTube', kind: 'text' },
+      { name: 'social_twitter', label: 'X', kind: 'text' },
+      { name: 'social_linkedin', label: 'LinkedIn', kind: 'text' },
+    ],
+  },
+];
+
+/** The little tags on product pictures (Odoo ribbons). Colors are written like #6b38a0. */
+export const RIBBON_SECTIONS: Section[] = [
+  {
+    id: 'main',
+    title: 'Label',
+    fields: [
+      { name: 'name', label: 'Label text (for example New!)', kind: 'text' },
+      { name: 'bg_color', label: 'Background color', kind: 'text', hint: 'Like #6b38a0' },
+      { name: 'text_color', label: 'Text color', kind: 'text', hint: 'Like #ffffff' },
+      { name: 'position', label: 'Place', kind: 'select', options: SIDES },
+      { name: 'style', label: 'Style', kind: 'select', options: [{ id: 'ribbon', label: 'Ribbon' }, { id: 'tag', label: 'Badge' }] },
+      { name: 'assign', label: 'Put it on products', kind: 'select', options: [{ id: 'manual', label: 'By hand' }, { id: 'sale', label: 'When on sale' }, { id: 'new', label: 'When new' }, { id: 'out_of_stock', label: 'When out of stock' }] },
+      { name: 'new_period', label: 'New for this many days', kind: 'whole' },
+      { name: 'sequence', label: 'Order', kind: 'whole' },
+    ],
+  },
+];
+
+/** The shop's own categories (Odoo eCommerce categories). */
+export const PUBLIC_CATEGORY_SECTIONS: Section[] = [
+  {
+    id: 'main',
+    title: 'Shop category',
+    fields: [
+      { name: 'name', label: 'Name', kind: 'text' },
+      { name: 'parent_id', label: 'Inside category', kind: 'one', relation: 'product.public.category' },
+      { name: 'sequence', label: 'Order', kind: 'whole' },
+      { name: 'product_tmpl_ids', label: 'Products in it', kind: 'many', relation: 'product.template' },
+      { name: 'website_description', label: 'Description shown on the shop', kind: 'html' },
+      { name: 'show_category_title', label: 'Show the title', kind: 'bool' },
+      { name: 'show_category_description', label: 'Show the description', kind: 'bool' },
+      { name: 'website_footer', label: 'Footer text', kind: 'html' },
+      { name: 'website_id', label: 'Website', kind: 'one', relation: 'website' },
+      { name: 'seo_name', label: 'Web address name', kind: 'text' },
+      { name: 'website_meta_title', label: 'Search title', kind: 'text' },
+      { name: 'website_meta_description', label: 'Search description', kind: 'long' },
+    ],
+  },
+];
+
+/** A way to pay online (Odoo payment provider). Only the offline kinds are listed: cash on delivery, pay on site, wire transfer. */
+export const PAY_SECTIONS: Section[] = [
+  {
+    id: 'main',
+    title: 'Way to pay',
+    fields: [
+      { name: 'name', label: 'Name', kind: 'text' },
+      { name: 'state', label: 'State', kind: 'select', options: [{ id: 'disabled', label: 'Off' }, { id: 'enabled', label: 'On' }, { id: 'test', label: 'Test mode' }] },
+      { name: 'is_published', label: 'Shown at checkout', kind: 'bool' },
+      { name: 'custom_mode', label: 'Kind', kind: 'select', readOnly: true, options: [{ id: 'wire_transfer', label: 'Wire transfer' }, { id: 'cash_on_delivery', label: 'Cash on delivery' }, { id: 'on_site', label: 'Pay on site' }] },
+      { name: 'pre_msg', label: 'Help message at checkout', kind: 'html' },
+      { name: 'pending_msg', label: 'Message when waiting for payment', kind: 'html' },
+      { name: 'done_msg', label: 'Message when paid', kind: 'html' },
+      { name: 'cancel_msg', label: 'Message when cancelled', kind: 'html' },
+      { name: 'qr_code', label: 'Show a QR code', kind: 'bool' },
+      { name: 'so_reference_type', label: 'Payment reference', kind: 'select', options: [{ id: 'so_name', label: 'Order number' }, { id: 'partner', label: 'Customer number' }] },
+      { name: 'maximum_amount', label: 'Biggest order it takes', kind: 'num' },
+      { name: 'journal_id', label: 'Payment journal', kind: 'one', relation: 'account.journal' },
+      { name: 'available_country_ids', label: 'Countries', kind: 'many', relation: 'res.country' },
+      { name: 'available_currency_ids', label: 'Currencies', kind: 'many', relation: 'res.currency' },
+      { name: 'sequence', label: 'Order', kind: 'whole' },
+      { name: 'company_id', label: 'Company', kind: 'one', relation: 'res.company' },
+      { name: 'website_id', label: 'Website', kind: 'one', relation: 'website' },
+    ],
+  },
+];
+
+/** The id of the shop's website record (the first one), or null when this Odoo has no Website app. */
+export async function loadWebsiteId(c: Client): Promise<number | null> {
+  try {
+    const r = (await c.call('website', 'search', [[]], { order: 'sequence asc, id asc', limit: 1 })) as number[];
+    return r[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export interface Named {
+  id: number;
+  name: string;
+  detail: string;
+}
+
+const tail = (v: unknown) => (Array.isArray(v) ? String(v[1] ?? '') : '');
+
+/** Shop categories, with the one they sit inside. */
+export async function loadPublicCategories(c: Client): Promise<Named[]> {
+  const rows = (await c.call('product.public.category', 'search_read', [[]], { fields: ['display_name', 'name', 'parent_id', 'sequence'], order: 'sequence asc, id asc', limit: 200 })) as Record<string, unknown>[];
+  return rows.map((r) => ({ id: r.id as number, name: String(r.name), detail: r.parent_id ? `Inside ${tail(r.parent_id)}` : 'Top level' }));
+}
+
+/** Labels (ribbons) with where they show. */
+export async function loadRibbons(c: Client): Promise<Named[]> {
+  const rows = (await c.call('product.ribbon', 'search_read', [[]], { fields: ['name', 'position', 'bg_color', 'assign'], order: 'sequence asc, id asc', limit: 50 })) as Record<string, unknown>[];
+  return rows.map((r) => ({ id: r.id as number, name: String(r.name), detail: `${r.position === 'right' ? 'Right' : 'Left'}${r.bg_color ? ` · ${r.bg_color}` : ''}${r.assign && r.assign !== 'manual' ? ` · ${String(r.assign).replace(/_/g, ' ')}` : ''}` }));
+}
+
+export interface Provider extends Named {
+  state: string;
+}
+
+/** Offline ways to pay (not card providers). */
+export async function loadProviders(c: Client): Promise<Provider[]> {
+  const rows = (await c.call('payment.provider', 'search_read', [[['code', '=', 'custom']]], { fields: ['name', 'state', 'is_published', 'custom_mode'], order: 'sequence asc, id asc', limit: 30 })) as Record<string, unknown>[];
+  return rows.map((r) => ({ id: r.id as number, name: String(r.name), state: String(r.state), detail: r.state === 'enabled' ? (r.is_published === false ? 'On, hidden at checkout' : 'On') : r.state === 'test' ? 'Test mode' : 'Off' }));
+}
+
+export interface Cart {
+  id: number;
+  name: string;
+  customer: string;
+  total: number;
+  date: string;
+  reminded: boolean;
+}
+
+/** Carts that were filled but never paid. */
+export async function loadAbandoned(c: Client): Promise<Cart[]> {
+  const rows = (await c.call('sale.order', 'search_read', [[['is_abandoned_cart', '=', true]]], { fields: ['name', 'partner_id', 'amount_total', 'write_date', 'cart_recovery_email_sent'], order: 'write_date desc, id desc', limit: 50 })) as Record<string, unknown>[];
+  return rows.map((r) => ({ id: r.id as number, name: String(r.name), customer: tail(r.partner_id), total: Number(r.amount_total ?? 0), date: String(r.write_date ?? '').slice(0, 16), reminded: r.cart_recovery_email_sent === true }));
+}
+
+/** Emails the customer a reminder about their cart, through Odoo's own reminder email. Only ever from a person's tap. */
+export const cartReminder = (id: number, name: string): NewChange => ({ label: `Cart reminder for ${name}`, model: 'sale.order', method: 'action_recovery_email_send', args: [[id]] });
