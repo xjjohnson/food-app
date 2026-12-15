@@ -68,9 +68,9 @@ export function stateWords(state: string): string {
   return state === 'assigned' ? 'Ready to pack' : 'Waiting for stock';
 }
 
-/** Website deliveries not yet handed over, oldest first. */
+/** Website deliveries not yet handed over, oldest first. With allSales, every outgoing delivery (the same ones the board and the Waiting for stock card count). */
 export async function loadOrders(c: Client, allSales = false): Promise<Order[]> {
-  const rows = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['assigned', 'confirmed', 'waiting']], allSales ? ['sale_id', '!=', false] : ['sale_id.website_id', '!=', false]]], {
+  const rows = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['assigned', 'confirmed', 'waiting']], ...(allSales ? [] : [['sale_id.website_id', '!=', false]])]], {
     fields: ['name', 'origin', 'partner_id', 'state', 'scheduled_date', 'sale_id'],
     order: 'scheduled_date asc, id asc',
     limit: 100,
