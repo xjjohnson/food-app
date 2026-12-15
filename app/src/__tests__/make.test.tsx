@@ -130,7 +130,7 @@ describe('Money and reports', () => {
     await fireEvent.press(screen.getByTestId('open-reports'));
     await settle();
     expect(screen.getByTestId('numbers-sold')).toHaveTextContent('$30.00');
-    expect(screen.getByTestId('numbers-units')).toHaveTextContent('5');
+    expect(screen.getByTestId('numbers-units')).toHaveTextContent('5 units out');
   });
 });
 
