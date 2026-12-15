@@ -35,10 +35,9 @@ export function BuyScreen() {
         <Row title="Running low" detail="What to order, and the levels that mean low" badge={lowCount} onPress={() => go('low')} testID="buy-low" />
         <Row title="Shopping list" detail="What planned batches need, by supplier" badge={shopCount} onPress={() => go('shop')} testID="buy-shop" />
         <Row title="Ingredient list" detail="See, add and change ingredients, cost and vendors" onPress={() => go('list')} testID="buy-list" />
-        <Row title="Purchase history" detail="Every purchase and bill: date, store, total, paid or not" onPress={() => go('history')} testID="buy-history" />
       </Card>
       <Card>
-        <Row title="Deliveries and orders" detail="Check in a delivery, purchase orders" onPress={() => go('deliveries')} testID="buy-deliveries" />
+        <Row title="Deliveries and orders" detail="Check in a delivery, purchase orders, purchase history" onPress={() => go('deliveries')} testID="buy-deliveries" />
       </Card>
     </Screen>
   );

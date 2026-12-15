@@ -28,8 +28,23 @@ describe('the Buy tab', () => {
   test('shows the card list, with deliveries and orders lower down', async () => {
     const { odoo } = bakery();
     await open(odoo, 'Inventory');
-    for (const id of ['buy-bought', 'buy-low', 'buy-shop', 'buy-list', 'buy-history', 'buy-deliveries']) {
+    for (const id of ['buy-bought', 'buy-low', 'buy-shop', 'buy-list', 'buy-deliveries']) {
       expect(screen.getByTestId(id)).toBeTruthy();
     }
+  });
+
+  test('Back from Purchase history returns to Deliveries and orders, then to Buy', async () => {
+    const { odoo } = bakery();
+    await open(odoo, 'Inventory');
+    await fireEvent.press(screen.getByTestId('buy-deliveries'));
+    await settle();
+    await fireEvent.press(screen.getByTestId('del-history'));
+    await settle();
+    await fireEvent.press(screen.getByTestId('back'));
+    await settle();
+    expect(screen.getByTestId('deliveries-screen')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('back'));
+    await settle();
+    expect(screen.getByTestId('buy-deliveries')).toBeTruthy();
   });
 });
