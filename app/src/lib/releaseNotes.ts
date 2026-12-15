@@ -11,6 +11,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.192',
+    changes: [
+      'Online shop is filled out, in three groups. The shop: Products on the shop, Shop categories, Labels (the tags on pictures) and Shop settings (products per page, columns, sort, add-to-cart, tax display). Selling: Specials, Delivery and pickup, Ways to pay (on or off) and Checkout (sign-in, emails, carts left behind). Customers: Online orders, Left in cart (with a Send reminder button that asks first) and Shop info (name, contact, social links).',
+      'Each page is the matching Odoo form, so you can add and change categories, labels and ways to pay, and edit the shop settings, all saved to Odoo.',
+    ],
+    test: [
+      'Open More, Management, then Online shop (as owner). Check the three groups of rows show.',
+      'Open Shop categories and Labels. Open one, change something, save, and check it in Odoo. Add a new label.',
+      'Open Shop settings and change Products per page. Save, then check it in Odoo, Website, Settings.',
+      'Open Ways to pay. Turn one off and on again. Open Left in cart and tap a cart: it should ask before it sends anything.',
+    ],
+  },
+  {
     release: '0.1.191',
     changes: [
       'Money and reports is redone. Two tabs at the top: Reports and Money. Reports opens with this month’s total, a line of sales each day and how it compares with the same days last month, then Sales, Profit, Stock value and Year vs last as tiles.',

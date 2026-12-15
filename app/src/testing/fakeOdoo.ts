@@ -758,6 +758,12 @@ export class FakeOdoo {
         this.tables[model] = (this.tables[model] ?? []).filter((r) => !ids.includes(r.id));
         return true;
       }
+      case 'action_recovery_email_send': {
+        const [ids] = args as [number[]];
+        for (const r of table.filter((x) => ids.includes(x.id))) r.cart_recovery_email_sent = true;
+        this.mailsSent.push({ model, ids });
+        return true;
+      }
       case 'message_post': {
         const [ids] = args as [number[]];
         return this.create('mail.message', { model, res_id: ids[0], body: kw.body });

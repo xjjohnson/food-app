@@ -85,7 +85,6 @@ describe('more page redesign', () => {
     expect(screen.queryByTestId('shop-news')).toBeNull();
     expect(screen.queryByTestId('shop-closed')).toBeNull();
     expect(screen.queryByTestId('shop-list')).toBeNull();
-    expect(screen.queryByTestId('shop-orders')).toBeNull();
     await fireEvent.press(screen.getByTestId('shop-specials'));
     await settle();
     expect(screen.getByTestId('specials-page')).toBeTruthy();

@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Body, Button, Card, ErrorText, Field, Row, Screen, SwitchRow } from '../components/ui';
+import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, SwitchRow } from '../components/ui';
 import { useInnerBack } from '../lib/innerBack';
-import { CARRIER_SECTIONS, Carrier, loadCarriers, loadReferrals, Referral, tagReferral, loadSpecials, Special, specialActive, specialChange, specialProblems } from '../lib/shop';
+import { CARRIER_SECTIONS, CHECKOUT_SECTIONS, PAY_SECTIONS, PUBLIC_CATEGORY_SECTIONS, RIBBON_SECTIONS, SHOP_INFO_SECTIONS, SHOP_SETTINGS_SECTIONS, Cart, Named, Provider, WebOrder, cartReminder, loadAbandoned, loadProviders, loadPublicCategories, loadRibbons, loadWebOrders, loadWebsiteId, Carrier, loadCarriers, loadReferrals, Referral, tagReferral, loadSpecials, Special, specialActive, specialChange, specialProblems } from '../lib/shop';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { useRoles } from '../lib/useRoles';
+import type { Section } from '../lib/odooForm';
 import { GenericForm } from './GenericForm';
+import { WebsiteScreen } from './WebsiteScreen';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const money = (n: number) => n.toFixed(2);
 const SAVED = (queued: boolean) => (queued ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
 
-type Page = 'menu' | 'specials' | 'carriers';
+type Page = 'menu' | 'products' | 'categories' | 'labels' | 'settings' | 'specials' | 'carriers' | 'pay' | 'checkout' | 'orders' | 'carts' | 'info';
 
-/** The online shop, for the owner: specials, and delivery and pickup. Which products are on the shop is set on each product. */
+/** The online shop, for the owner: products, categories, labels, settings, ways to pay, checkout, orders and carts left behind. */
 export function ShopScreen() {
   const { roles } = useRoles();
   const [page, setPage] = useState<Page>('menu');
@@ -25,13 +27,133 @@ export function ShopScreen() {
         <Body>Only the owner can open this.</Body>
       </Screen>
     );
+  if (page === 'products') return <WebsiteScreen onBack={back} />;
+  if (page === 'categories') return <RecordList title="Shop categories" noun="Category" model="product.public.category" sections={PUBLIC_CATEGORY_SECTIONS} load={loadPublicCategories} empty="No shop categories yet." addLabel="Add a shop category" id="categories" onBack={back} />;
+  if (page === 'labels') return <RecordList title="Labels" noun="Label" model="product.ribbon" sections={RIBBON_SECTIONS} load={loadRibbons} empty="No labels yet." addLabel="Add a label" id="labels" onBack={back} note="Labels show on product pictures. Put one on a product from its page." />;
+  if (page === 'pay') return <RecordList title="Ways to pay" noun="Way to pay" model="payment.provider" sections={PAY_SECTIONS} load={loadProviders} empty="No ways to pay. Is Payment on in Odoo?" id="pay" onBack={back} note="Cash, Cash App and Venmo are set up in Odoo. Card payments are not used." />;
+  if (page === 'settings') return <WebsiteRecord title="Shop settings" noun="Shop settings" sections={SHOP_SETTINGS_SECTIONS} id="settings" onBack={back} />;
+  if (page === 'checkout') return <WebsiteRecord title="Checkout" noun="Checkout" sections={CHECKOUT_SECTIONS} id="checkout" onBack={back} />;
+  if (page === 'info') return <WebsiteRecord title="Shop info" noun="Shop info" sections={SHOP_INFO_SECTIONS} id="info" onBack={back} />;
+  if (page === 'orders') return <OnlineOrders onBack={back} />;
+  if (page === 'carts') return <LeftInCart onBack={back} />;
   if (page === 'specials') return <Specials onBack={back} />;
   if (page === 'carriers') return <Carriers onBack={back} />;
+  const go = (p: Page) => () => setPage(p);
   return (
     <Screen title="Online shop" testID="shop-screen">
-      <Row title="Specials" detail="Discount codes" onPress={() => setPage('specials')} testID="shop-specials" />
-      <Row title="Delivery and pickup" detail="Areas, prices and the pickup place" onPress={() => setPage('carriers')} testID="shop-carriers" />
+      <SectionLabel>The shop</SectionLabel>
+      <Row title="Products on the shop" detail="Show or hide each product" onPress={go('products')} testID="shop-products" />
+      <Row title="Shop categories" detail="The groups customers browse" onPress={go('categories')} testID="shop-categories" />
+      <Row title="Labels" detail="Tags on pictures, like New! or Sale" onPress={go('labels')} testID="shop-labels" />
+      <Row title="Shop settings" detail="How the shop looks and sorts" onPress={go('settings')} testID="shop-settings" />
+      <SectionLabel>Selling</SectionLabel>
+      <Row title="Specials" detail="Discount codes" onPress={go('specials')} testID="shop-specials" />
+      <Row title="Delivery and pickup" detail="Areas, prices and the pickup place" onPress={go('carriers')} testID="shop-carriers" />
+      <Row title="Ways to pay" detail="Turn each way to pay on or off" onPress={go('pay')} testID="shop-pay" />
+      <Row title="Checkout" detail="Sign-in, emails and carts left behind" onPress={go('checkout')} testID="shop-checkout" />
+      <SectionLabel>Customers</SectionLabel>
+      <Row title="Online orders" detail="Orders that came from the website" onPress={go('orders')} testID="shop-orders" />
+      <Row title="Left in cart" detail="Carts nobody paid, with a reminder button" onPress={go('carts')} testID="shop-carts" />
+      <Row title="Shop info" detail="Name, contact and social links" onPress={go('info')} testID="shop-info" />
     </Screen>
+  );
+}
+
+/** A list of Odoo records with a form to open or add one. */
+function RecordList({ title, noun, model, sections, load, empty, addLabel, id, onBack, note }: { title: string; noun: string; model: string; sections: Section[]; load: (c: NonNullable<ReturnType<typeof useOdoo>['client']>) => Promise<Named[]>; empty: string; addLabel?: string; id: string; onBack: () => void; note?: string }) {
+  const { client, offline } = useOdoo();
+  const [rows, setRows] = useState<Named[] | null>(null);
+  const [form, setForm] = useState<{ id?: number } | null>(null);
+  const [tick, setTick] = useState(0);
+  const [error, setError] = useState('');
+  useInnerBack(form ? () => setForm(null) : null);
+  useEffect(() => {
+    if (client && !offline) load(client).then(setRows).catch((e) => setError(`Couldn’t read this. Is the Website app on in Odoo? ${why(e)}`));
+  }, [client, offline, tick, load]);
+  if (form) return <GenericForm model={model} recordId={form.id ?? null} title={noun} noun={noun} sections={sections} required={['name']} testID={`${id}-form`} onBack={() => { setForm(null); setTick((n) => n + 1); }} />;
+  return (
+    <Page title={title} onBack={onBack} testID={`${id}-page`}>
+      {note ? <Body muted>{note}</Body> : null}
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {rows && !rows.length ? <Body muted>{empty}</Body> : null}
+      {rows?.map((r) => <Row key={r.id} title={r.name} detail={r.detail} onPress={() => setForm({ id: r.id })} testID={`${id}-${r.id}`} />)}
+      {addLabel ? <Button label={addLabel} onPress={() => setForm({})} testID={`${id}-new`} /> : null}
+    </Page>
+  );
+}
+
+/** The shop's Website record, shown as a form. Save sends only what changed. */
+function WebsiteRecord({ title, noun, sections, id, onBack }: { title: string; noun: string; sections: Section[]; id: string; onBack: () => void }) {
+  const { client, offline } = useOdoo();
+  const [wid, setWid] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    if (client && !offline) loadWebsiteId(client).then(setWid);
+  }, [client, offline]);
+  if (wid === undefined) return <Page title={title} onBack={onBack} testID={`${id}-page`}><Body muted>{offline ? 'Needs signal to open.' : 'Loading…'}</Body></Page>;
+  if (wid === null) return <Page title={title} onBack={onBack} testID={`${id}-page`}><ErrorText>This Odoo has no Website app, so there is no shop to set up.</ErrorText></Page>;
+  return <GenericForm model="website" recordId={wid} title={title} noun={noun} sections={sections} testID={`${id}-form`} onBack={onBack} />;
+}
+
+const stateWords: Record<string, string> = { draft: 'Cart', sent: 'Quote sent', sale: 'Confirmed' };
+
+function OnlineOrders({ onBack }: { onBack: () => void }) {
+  const { client, offline } = useOdoo();
+  const [rows, setRows] = useState<WebOrder[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (client && !offline) loadWebOrders(client, 30).then(setRows).catch((e) => setError(`Couldn’t read the orders. ${why(e)}`));
+  }, [client, offline]);
+  return (
+    <Page title="Online orders" onBack={onBack} testID="orders-page">
+      <Body muted>Orders from the website in the last 30 days. Open an order from Orders to work on it.</Body>
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {rows && !rows.length ? <Body muted>No online orders in the last 30 days.</Body> : null}
+      {rows?.map((o) => <Row key={o.id} title={`${o.name} · ${o.customer || 'Guest'}`} detail={`${o.date} · ${stateWords[o.state] ?? o.state}`} value={money(o.total)} testID={`web-order-${o.id}`} />)}
+    </Page>
+  );
+}
+
+function LeftInCart({ onBack }: { onBack: () => void }) {
+  const { client, offline } = useOdoo();
+  const { save } = useQueue();
+  const [rows, setRows] = useState<Cart[] | null>(null);
+  const [ask, setAsk] = useState<Cart | null>(null);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    if (client && !offline) loadAbandoned(client).then(setRows).catch((e) => setError(`Couldn’t read the carts. ${why(e)}`));
+  }, [client, offline]);
+  useEffect(load, [load]);
+  return (
+    <Page title="Left in cart" onBack={onBack} testID="carts-page">
+      <Body muted>Carts that were filled but never paid. The reminder is Odoo’s own email, sent only when you tap.</Body>
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {note ? <Body>{note}</Body> : null}
+      {rows && !rows.length ? <Body muted>No carts left behind.</Body> : null}
+      {rows?.map((c) => (
+        <Row key={c.id} title={`${c.name} · ${c.customer || 'Guest'}`} detail={`${c.date}${c.reminded ? ' · reminded' : ''}`} value={money(c.total)} onPress={() => setAsk(c)} testID={`cart-${c.id}`} />
+      ))}
+      {ask ? (
+        <Card title={`Remind ${ask.customer || 'this customer'}?`} testID="cart-ask">
+          <Body>{`This emails ${ask.customer || 'the customer'} Odoo’s reminder about cart ${ask.name}.`}</Body>
+          <Button
+            label="Send the reminder"
+            testID="cart-send"
+            onPress={async () => {
+              try {
+                const r = await save(cartReminder(ask.id, ask.name));
+                setNote(r.status === 'queued' ? 'Saved on the phone. The email goes when signal is back.' : `Reminder sent for ${ask.name}.`);
+                setAsk(null);
+                load();
+              } catch (e) {
+                setError(`Odoo would not send that. ${why(e)}`);
+              }
+            }}
+          />
+          <Button label="Cancel" kind="plain" onPress={() => setAsk(null)} testID="cart-cancel" />
+        </Card>
+      ) : null}
+    </Page>
   );
 }
 
