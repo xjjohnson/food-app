@@ -119,7 +119,7 @@ export interface StockValue {
 export async function loadStockValue(c: Client): Promise<StockValue> {
   const fields = (await c.call('stock.quant', 'fields_get', [], { attributes: ['string'] })) as Record<string, unknown>;
   if (!('value' in fields)) return { total: 0, rows: [], known: false };
-  const quants = (await c.call('stock.quant', 'search_read', [[['location_id.usage', '=', 'internal']]], { fields: ['product_id', 'quantity', 'value'] })) as Record<string, unknown>[];
+  const quants = (await c.call('stock.quant', 'search_read', [[['location_id.usage', '=', 'internal'], ['quantity', '!=', 0]]], { fields: ['product_id', 'quantity', 'value'] })) as Record<string, unknown>[];
   const by = new Map<number, { name: string; qty: number; value: number }>();
   for (const q of quants) {
     const [id, name] = m2o(q.product_id);

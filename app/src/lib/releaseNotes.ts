@@ -11,6 +11,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.194',
+    changes: [
+      'Money and reports: Stock value, Profit, Year vs last and Sales now say Loading… while they read Odoo, instead of showing a blank page. Stock value only reads shelves that have something on them, so it loads faster.',
+    ],
+    test: [
+      'Open Money and reports, tap Stock value. Check it says Loading… and then shows the total and the list (it can take a few seconds on the real database).',
+    ],
+  },
+  {
     release: '0.1.192',
     changes: [
       'Online shop is filled out, in three groups. The shop: Products on the shop, Shop categories, Labels (the tags on pictures) and Shop settings (products per page, columns, sort, add-to-cart, tax display). Selling: Specials, Delivery and pickup, Ways to pay (on or off) and Checkout (sign-in, emails, carts left behind). Customers: Online orders, Left in cart (with a Send reminder button that asks first) and Shop info (name, contact, social links).',

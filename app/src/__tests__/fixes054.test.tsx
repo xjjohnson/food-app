@@ -115,3 +115,15 @@ describe('more page redesign', () => {
     expect(screen.getByTestId('report-years')).toBeTruthy();
   });
 });
+
+describe('report tiles never open blank', () => {
+  test.each(['stock', 'profit', 'years', 'even'])('%s shows something', async (id) => {
+    const { odoo } = bakery();
+    await open(odoo, '/reports', 'owner');
+    await fireEvent.press(screen.getByTestId(`rep-${id}`));
+    await settle();
+    expect(screen.getByTestId(`rep-${id}-page`)).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.queryByText(/Couldn’t read/)).toBeNull();
+  });
+});
