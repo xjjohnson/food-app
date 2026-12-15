@@ -20,7 +20,7 @@ import { useQueue } from '../lib/useQueue';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const toNum = (t: string) => Number(t.replace(',', '.'));
 
-type Page = { p: 'menu' } | { p: 'bought' } | { p: 'history' } | { p: 'shop' } | { p: 'list' } | { p: 'low' } | { p: 'order'; item: LowItem } | { p: 'levels'; item?: LowItem } | { p: 'receipts' } | { p: 'checkin'; receipt: Receipt } | { p: 'rule'; id: number } | { p: 'pos' } | { p: 'po'; id?: number; lines?: boolean; fresh?: boolean };
+type Page = { p: 'menu' } | { p: 'bought' } | { p: 'history' } | { p: 'shop' } | { p: 'list' } | { p: 'low' } | { p: 'order'; item: LowItem } | { p: 'levels'; item?: LowItem } | { p: 'deliveries' } | { p: 'receipts' } | { p: 'checkin'; receipt: Receipt } | { p: 'rule'; id: number } | { p: 'pos' } | { p: 'po'; id?: number; lines?: boolean; fresh?: boolean };
 
 /** Odoo writes names as "[code] Name". The name goes first and the code is small grey text. */
 const splitCode = (n: string) => {
@@ -29,7 +29,7 @@ const splitCode = (n: string) => {
 };
 
 /** The page Back goes to from each page. */
-function upFrom(p: Page): Page {
+function upFrom(p: Page, base: Page): Page {
   switch (p.p) {
     case 'order':
     case 'levels':
@@ -40,13 +40,13 @@ function upFrom(p: Page): Page {
     case 'checkin':
       return { p: 'receipts' };
     default:
-      return { p: 'menu' };
+      return base;
   }
 }
 
 /** Where Ingredients opens: a page named by the Buy tab, or the menu. */
 function startPage(go?: string): Page {
-  const p = ['bought', 'history', 'shop', 'list', 'low', 'receipts', 'pos'].find((x) => x === go);
+  const p = ['bought', 'history', 'shop', 'list', 'low', 'deliveries', 'receipts', 'pos'].find((x) => x === go);
   return p ? ({ p } as Page) : { p: 'menu' };
 }
 
@@ -54,8 +54,10 @@ function startPage(go?: string): Page {
 export function IngredientsScreen({ go }: { go?: string } = {}) {
   const [page, setPage] = useState<Page>(startPage(go));
   const menu = () => setPage({ p: 'menu' });
-  useLeaveAtBase(!!go, page.p === 'menu');
-  useInnerBack(page.p === 'menu' ? null : () => setPage(upFrom(page)));
+  const base = go === 'deliveries' ? 'deliveries' : 'menu';
+  const toBase = (): Page => ({ p: base } as Page);
+  useLeaveAtBase(!!go, page.p === base);
+  useInnerBack(page.p === base ? null : () => setPage(upFrom(page, toBase())));
   switch (page.p) {
     case 'bought':
       return <BoughtScreen onBack={menu} />;
@@ -71,12 +73,21 @@ export function IngredientsScreen({ go }: { go?: string } = {}) {
       return <OrderIt item={page.item} onBack={() => setPage({ p: 'low' })} />;
     case 'levels':
       return <Levels item={page.item} onBack={() => setPage({ p: 'low' })} />;
+    case 'deliveries':
+      return (
+        <Screen title="Deliveries and orders" testID="deliveries-screen">
+          <Card>
+            <Row title="Check in a delivery" detail="Record what arrived, with batch numbers and use-by dates" onPress={() => setPage({ p: 'receipts' })} testID="del-receipts" />
+            <Row title="Purchase orders" detail="Orders to suppliers: open, email, receive, send back" onPress={() => setPage({ p: 'pos' })} testID="del-pos" />
+          </Card>
+        </Screen>
+      );
     case 'receipts':
-      return <Receipts onBack={menu} onOpen={(receipt) => setPage({ p: 'checkin', receipt })} />;
+      return <Receipts onBack={() => setPage(toBase())} onOpen={(receipt) => setPage({ p: 'checkin', receipt })} />;
     case 'rule':
       return <GenericForm model="stock.warehouse.orderpoint" recordId={page.id} title="Reorder rule" noun="Rule" sections={REORDER_SECTIONS} uniqueField="product_min_qty" testID="rule-form" onBack={() => setPage({ p: 'low' })} />;
     case 'pos':
-      return <PurchaseOrders onBack={menu} onOpen={(id) => setPage({ p: 'po', id })} />;
+      return <PurchaseOrders onBack={() => setPage(toBase())} onOpen={(id) => setPage({ p: 'po', id })} />;
     case 'po':
       if (page.lines && page.id)
         return <PoLines id={page.id} fresh={page.fresh} onBack={() => setPage({ p: 'po', id: page.id })} onCheckIn={() => setPage({ p: 'receipts' })} />;
