@@ -11,6 +11,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.191',
+    changes: [
+      'Money and reports is redone. Two tabs at the top: Reports and Money. Reports opens with this month’s total, a line of sales each day and how it compares with the same days last month, then Sales, Profit, Stock value and Year vs last as tiles.',
+      'The Money tab shows what customers owe, bills due (late ones counted), a bar of money in against money out this month, then Bills due, Cash, Sales tax, Add an expense and the Accountant packet.',
+      'Sales has a daily line and a Week, Month, Year switch. Profit has sold-against-cost bars. Year vs last has a column chart, this year against last.',
+    ],
+    test: [
+      'Open More, Money and reports (as owner). Check the month total, the line and the percent look right against Odoo.',
+      'Tap Money. Check Customers owe and Bills due match Odoo, and the In and Out bar matches Cash in and out.',
+      'Open Sales, Profit and Year vs last, and try Week, Month and Year.',
+    ],
+  },
+  {
     release: '0.1.186',
     changes: [
       'Waste and spoilage is redone like Count stock. Batches that are expired or about to be are listed first under Toss soon (tap one, it comes ready to throw out). Below that, products are folded with their sizes and show how much is on hand, with All, Made and Ingredients filters (finished jars are included now). Tap a size to pick the batch (soonest use-by first), tap reasons, set how many, and save.',

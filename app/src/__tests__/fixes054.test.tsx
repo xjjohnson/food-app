@@ -95,6 +95,24 @@ describe('more page redesign', () => {
     const { odoo } = bakery();
     await open(odoo, '/reports', 'owner');
     expect(screen.getByTestId('rep-sales')).toBeTruthy();
+    expect(screen.getByTestId('report-numbers')).toBeTruthy();
+    expect(screen.queryByTestId('rep-packet')).toBeNull();
+    await fireEvent.press(screen.getByTestId('rep-section-money'));
+    await settle();
     expect(screen.getByTestId('rep-packet')).toBeTruthy();
+    expect(screen.getByTestId('money-owe')).toBeTruthy();
+    expect(screen.getByTestId('money-split')).toBeTruthy();
+  });
+
+  test('Sales shows a daily line and Year shows the column chart', async () => {
+    const { odoo } = bakery();
+    await open(odoo, '/reports', 'owner');
+    await fireEvent.press(screen.getByTestId('rep-sales'));
+    await settle();
+    expect(screen.getByTestId('report-daily')).toBeTruthy();
+    await fireEvent.press(screen.getAllByLabelText('Back')[0]!);
+    await fireEvent.press(screen.getByTestId('rep-years'));
+    await settle();
+    expect(screen.getByTestId('report-years')).toBeTruthy();
   });
 });

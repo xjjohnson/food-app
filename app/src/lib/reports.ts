@@ -15,11 +15,9 @@ type Client = Pick<OdooClient, 'call'>;
 export type Range = 'today' | 'week' | 'month' | 'lastmonth' | 'year';
 
 export const RANGES: { id: Range; label: string }[] = [
-  { id: 'today', label: 'Today' },
-  { id: 'week', label: '7 days' },
-  { id: 'month', label: 'This month' },
-  { id: 'lastmonth', label: 'Last month' },
-  { id: 'year', label: 'This year' },
+  { id: 'week', label: 'Week' },
+  { id: 'month', label: 'Month' },
+  { id: 'year', label: 'Year' },
 ];
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -168,3 +166,37 @@ export function breakEvenUnits(fixedCost: number, price: number, cost: number): 
   if (!(fixedCost > 0) || !(each > 0)) return null;
   return Math.ceil(fixedCost / each);
 }
+
+/** Sold on each day from..to (inclusive), as Odoo's own sales report and Point of Sale lines, one number per day. */
+export async function loadDaily(c: Client, from: string, to: string): Promise<number[]> {
+  const days: string[] = [];
+  for (let d = new Date(`${from}T12:00:00`); ymd(d) <= to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12)) days.push(ymd(d));
+  const by = new Map(days.map((d) => [d, 0]));
+  const rows = (await c.call('sale.report', 'search_read', [[['date', '>=', `${from} 00:00:00`], ['date', '<=', `${to} 23:59:59`], ['state', 'in', ['sale', 'done']]]], { fields: ['date', 'price_subtotal'] })) as Record<string, unknown>[];
+  for (const r of rows) {
+    const k = String(r.date ?? '').slice(0, 10);
+    if (by.has(k)) by.set(k, by.get(k)! + num(r.price_subtotal));
+  }
+  try {
+    const pos = (await c.call('pos.order.line', 'search_read', [[['create_date', '>=', `${from} 00:00:00`], ['create_date', '<=', `${to} 23:59:59`]]], { fields: ['create_date', 'price_subtotal'] })) as Record<string, unknown>[];
+    for (const r of pos) {
+      const k = String(r.create_date ?? '').slice(0, 10);
+      if (by.has(k)) by.set(k, by.get(k)! + num(r.price_subtotal));
+    }
+  } catch {
+    // No Point of Sale in this Odoo.
+  }
+  return days.map((d) => by.get(d)!);
+}
+
+/** Up to 'points' numbers for a line: days added into equal groups so a year still draws a short line. */
+export function thin(values: number[], points = 30): number[] {
+  if (values.length <= points) return values;
+  const size = Math.ceil(values.length / points);
+  const out: number[] = [];
+  for (let i = 0; i < values.length; i += size) out.push(values.slice(i, i + size).reduce((a, b) => a + b, 0));
+  return out;
+}
+
+/** How much more (or less) than last time, in whole percent; null when there is nothing to compare to. */
+export const changePct = (now: number, before: number): number | null => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
