@@ -505,6 +505,7 @@ export function ManagementScreen() {
       <SectionLabel>People and look</SectionLabel>
       <Row title="Units" detail="Odoo’s units and packagings, like lb, oz and case" onPress={() => setPage('units')} testID="open-units" />
       <Row title="People" detail="Roles for each person" onPress={() => setPage('people')} testID="open-people" />
+      <Row title="Suppliers" detail="Find, add or change a supplier" onPress={() => router.push('/contacts')} testID="open-suppliers" />
       <Row title="Brand" detail="Name, logo and colors from Odoo" onPress={() => setPage('brand')} testID="open-brand" />
       <SectionLabel>Selling</SectionLabel>
       <Row title="Website" detail="Switch products on or off the online shop" onPress={() => setPage('website')} testID="open-website" />
