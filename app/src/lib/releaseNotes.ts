@@ -11,7 +11,7 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    release: '0.1.190',
+    release: '0.1.191',
     changes: [
       'Money and reports is redone. Two tabs at the top: Reports and Money. Reports opens with this month’s total, a line of sales each day and how it compares with the same days last month, then Sales, Profit, Stock value and Year vs last as tiles.',
       'The Money tab shows what customers owe, bills due (late ones counted), a bar of money in against money out this month, then Bills due, Cash, Sales tax, Add an expense and the Accountant packet.',
