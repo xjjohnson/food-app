@@ -8,6 +8,7 @@ import { loadRules } from './ingredients';
 import type { OdooClient } from './odoo';
 import { loadAlerting } from './stock';
 import type { RoleId, Roles } from './roles';
+import { loadBoard } from './deliveryBoard';
 import { loadOrderStatus } from './sellStatus';
 
 type Client = Pick<OdooClient, 'call' | 'session'>;
@@ -69,6 +70,7 @@ export async function loadToday(c: Client, roles: Roles): Promise<TodayItem[]> {
   await add({ id: 'owed', title: 'Invoices not paid yet', area: 'invoices', role: 'sales' }, async () => {
     return count(c, 'account.move', [['move_type', '=', 'out_invoice'], ['state', '=', 'posted'], ['payment_state', 'in', ['not_paid', 'partial']]]);
   });
-  await add({ id: 'out-today', title: 'Deliveries and pickups due today', area: 'orders', role: 'shipping' }, () => count(c, 'stock.picking', [['picking_type_code', '=', 'outgoing'], ['state', 'in', ['assigned', 'confirmed', 'waiting']], ['scheduled_date', '<=', `${new Date().toISOString().slice(0, 10)} 23:59:59`]]));
+  // The same list the delivery board shows on its To pack side: due today or earlier, not packed, and not waiting on product.
+  await add({ id: 'out-today', title: 'Deliveries and pickups due today', area: 'orders', go: 'board:pack', role: 'shipping' }, async () => (await loadBoard(c)).filter((r) => r.step === 'pack' && !r.later && !r.short).length);
   return (await Promise.all(jobs)).filter((x): x is TodayItem => x !== null);
 }

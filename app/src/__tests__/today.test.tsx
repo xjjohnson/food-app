@@ -34,6 +34,10 @@ describe('today and product lookup', () => {
     expect(owner.map((t) => t.id)).toEqual(['batches', 'orders', 'expiring', 'low', 'deliveries', 'web-new', 'owed', 'out-today']);
     expect(owner.find((t) => t.id === 'orders')!.count).toBe(1);
     expect(owner.find((t) => t.id === 'orders')!.go).toBe('board:pack');
+    // Due today opens the delivery board and counts what its To pack side shows.
+    expect(owner.find((t) => t.id === 'out-today')!.go).toBe('board:pack');
+    expect(owner.find((t) => t.id === 'out-today')!.count).toBe(1);
+    expect(owner.find((t) => t.id === 'low')!.go).toBe('low');
   });
 
   test('lookup gives the price as Odoo has it, the photo, and stock by batch, soonest use-by first', async () => {
