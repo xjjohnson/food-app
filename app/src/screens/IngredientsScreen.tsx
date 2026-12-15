@@ -56,7 +56,7 @@ export function IngredientsScreen({ go }: { go?: string } = {}) {
   const menu = () => setPage({ p: 'menu' });
   const base = go === 'deliveries' ? 'deliveries' : 'menu';
   const toBase = (): Page => ({ p: base } as Page);
-  useLeaveAtBase(!!go, page.p === base);
+  useLeaveAtBase(!!go && go !== 'deliveries', page.p === base);
   useInnerBack(page.p === base ? null : () => setPage(upFrom(page, toBase())));
   switch (page.p) {
     case 'bought':
@@ -64,7 +64,7 @@ export function IngredientsScreen({ go }: { go?: string } = {}) {
     case 'shop':
       return <ShoppingPage onBack={menu} />;
     case 'history':
-      return <MoneyScreen kind="in" onBack={menu} />;
+      return <MoneyScreen kind="in" onBack={() => setPage(toBase())} />;
     case 'list':
       return <IngredientListScreen onBack={menu} />;
     case 'low':
@@ -79,6 +79,7 @@ export function IngredientsScreen({ go }: { go?: string } = {}) {
           <Card>
             <Row title="Check in a delivery" detail="Record what arrived, with batch numbers and use-by dates" onPress={() => setPage({ p: 'receipts' })} testID="del-receipts" />
             <Row title="Purchase orders" detail="Orders to suppliers: open, email, receive, send back" onPress={() => setPage({ p: 'pos' })} testID="del-pos" />
+            <Row title="Purchase history" detail="Every purchase and bill: date, store, total, paid or not" onPress={() => setPage({ p: 'history' })} testID="del-history" />
           </Card>
         </Screen>
       );
