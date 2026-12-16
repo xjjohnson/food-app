@@ -27,12 +27,16 @@ describe('online shop section', () => {
   test('the owner sees every shop row; others are turned away', async () => {
     const { odoo } = bakery();
     await open(odoo, '/shop', 'owner');
-    for (const id of ['products', 'categories', 'labels', 'settings', 'specials', 'carriers', 'pay', 'checkout', 'orders', 'carts', 'info']) expect(screen.getByTestId(`shop-${id}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('shop-tabs-orders'));
+    for (const id of ['orders', 'carts']) expect(screen.getByTestId(`shop-${id}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('shop-tabs-setup'));
+    for (const id of ['categories', 'labels', 'settings', 'specials', 'carriers', 'pay', 'checkout', 'info']) expect(screen.getByTestId(`shop-${id}`)).toBeTruthy();
   });
 
   test('a baker does not get the owner rows', async () => {
     const { odoo } = bakery();
     await open(odoo, '/shop', 'baker');
+    expect(screen.queryByTestId('shop-tabs')).toBeNull();
     expect(screen.queryByTestId('shop-pay')).toBeNull();
   });
 
@@ -40,6 +44,7 @@ describe('online shop section', () => {
     const { odoo } = bakery();
     odoo.create('website', { name: 'Shop', shop_ppg: 20, shop_ppr: 4 });
     await open(odoo, '/shop', 'owner');
+    await fireEvent.press(screen.getByTestId('shop-tabs-setup'));
     await fireEvent.press(screen.getByTestId('shop-settings'));
     await settle();
     await fireEvent.changeText(screen.getByTestId('f-shop_ppg'), '12');
@@ -71,6 +76,7 @@ describe('online shop section', () => {
     const { odoo } = bakery();
     const o = odoo.create('sale.order', { name: 'S1', partner_id: [5, 'Ann'], amount_total: 12, is_abandoned_cart: true, cart_recovery_email_sent: false, write_date: '2026-12-01 10:00:00' });
     await open(odoo, '/shop', 'owner');
+    await fireEvent.press(screen.getByTestId('shop-tabs-orders'));
     await fireEvent.press(screen.getByTestId('shop-carts'));
     await settle();
     await fireEvent.press(screen.getByTestId(`cart-${o}`));

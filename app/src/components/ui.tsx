@@ -201,7 +201,7 @@ export function Button({ label, onPress, kind = 'main', disabled, busy, testID }
 }
 
 /** A row with a title, optional detail under it, and a value or control on the right. */
-export function Row({ title, detail, value, onPress, right, testID, badge }: { title: string; detail?: string; value?: string; onPress?: () => void; right?: ReactNode; testID?: string; badge?: number }) {
+export function Row({ title, detail, value, onPress, right, testID, badge, icon }: { title: string; detail?: string; value?: string; onPress?: () => void; right?: ReactNode; testID?: string; badge?: number; icon?: string }) {
   const s = useUi();
   const fromTabs = useBadges().rows;
   const count = badge ?? (testID ? fromTabs[testID] : undefined);
@@ -211,7 +211,7 @@ export function Row({ title, detail, value, onPress, right, testID, badge }: { t
       <>
         {onPress && value === undefined && !right ? (
           <View style={s.tile}>
-            <Text style={s.tileText}>{title.charAt(0).toUpperCase()}</Text>
+            <Text style={s.tileText}>{icon ?? title.charAt(0).toUpperCase()}</Text>
             <Badge count={count} testID={testID ? `${testID}-badge` : undefined} style={{ position: 'absolute', top: -7, right: -7 }} />
           </View>
         ) : null}

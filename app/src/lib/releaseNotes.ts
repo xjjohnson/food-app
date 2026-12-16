@@ -11,6 +11,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.195',
+    changes: [
+      'More is now a to-do page for the owner. Under Needs you it lists overdue customers, new online orders and carts left behind (only the ones that are not zero), then Customers, Money, Online shop and Settings. The owner box now holds Business setup, with how many setup steps are done.',
+      'Online shop has three tabs: Products (switch each product on or off), Orders (Online orders and Left in cart) and Setup (Specials, Delivery and pickup, Ways to pay, Checkout, categories, labels, settings, info). A strip on top shows products showing, new orders and carts left.',
+      'Management is now Business setup. It has a search box, a Finish setting up list (products, ways to pay, delivery area, people, payment accounts), and six doors: Products and recipes, Where products sell, Online shop setup, Prices and payments, People and suppliers, Brand and Odoo.',
+      'Website, Point of Sale and Sales are one screen, Where products sell, with Online shop, Register and Sales buttons.',
+    ],
+    test: [
+      'Open More as the owner. Check Needs you lists only what is not zero, and the owner box says Business setup with a steps count.',
+      'Open Online shop. Switch a product off and on in Products, open Orders, then open Setup and tap Delivery and pickup.',
+      'Open Business setup. Type delivery in the search box and open a result. Open Where products sell and tap Register.',
+    ],
+  },
+  {
     release: '0.1.194',
     changes: [
       'Money and reports: Stock value, Profit, Year vs last and Sales now say Loading… while they read Odoo, instead of showing a blank page. Stock value only reads shelves that have something on them, so it loads faster.',

@@ -1,7 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
-import { Row, Screen, useUi } from '../components/ui';
+import { Row, Screen, SectionLabel, useUi } from '../components/ui';
+import { loadNeedsYou, loadSetupSteps, NeedsYou, SetupStep } from '../lib/needsYou';
 import { roleNames } from '../lib/roles';
 import { CustomerStatus, loadCustomerStatus } from '../lib/sellStatus';
 import { tabAreas } from '../lib/tabs';
@@ -9,12 +10,34 @@ import { useOdoo } from '../lib/useOdoo';
 import { useBrand } from '../lib/useBrand';
 import { useRoles } from '../lib/useRoles';
 
-/** A big quick button under the header. */
-function Quick({ label, onPress, testID }: { label: string; onPress: () => void; testID: string }) {
+/** A big quick button under the header: a small picture, the name, and a short line. */
+function Quick({ icon, label, detail, onPress, testID }: { icon: string; label: string; detail?: string; onPress: () => void; testID: string }) {
   const s = useUi();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={({ pressed }) => [s.card, { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', padding: 8 }, pressed && s.pressed]}>
-      <Text style={s.rowTitle}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={({ pressed }) => [s.card, { flexBasis: '47%', flexGrow: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 }, pressed && s.pressed]}>
+      <View style={s.tile}>
+        <Text style={s.tileText}>{icon}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.rowTitle}>{label}</Text>
+        {detail ? <Text style={s.muted}>{detail}</Text> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** One thing that needs the owner now: a warm card that opens the place to deal with it. */
+function Need({ icon, title, detail, onPress, testID }: { icon: string; title: string; detail: string; onPress: () => void; testID: string }) {
+  const s = useUi();
+  const { colors } = useBrand();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} testID={testID} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.warnBg, borderRadius: 14, padding: 12 }, pressed && s.pressed]}>
+      <Text style={{ fontSize: 22 }}>{icon}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={[s.rowTitle, { color: colors.warn }]}>{title}</Text>
+        <Text style={{ fontSize: 13, color: colors.warn }}>{detail}</Text>
+      </View>
+      <Text style={{ fontSize: 20, color: colors.warn }}>›</Text>
     </Pressable>
   );
 }
@@ -28,10 +51,16 @@ export function MoreScreen() {
   const { client, offline } = useOdoo();
   const [people, setPeople] = useState<CustomerStatus | null>(null);
   const money = tabAreas('sell', roles).some((a) => a.id === 'invoices');
+  const [need, setNeed] = useState<NeedsYou | null>(null);
+  const [steps, setSteps] = useState<SetupStep[] | null>(null);
   useFocusEffect(
     useCallback(() => {
       if (client && !offline && money) loadCustomerStatus(client).then(setPeople).catch(() => undefined);
-    }, [client, offline, money]),
+      if (client && !offline && roles.owner) {
+        loadNeedsYou(client).then(setNeed).catch(() => undefined);
+        loadSetupSteps(client).then(setSteps).catch(() => undefined);
+      }
+    }, [client, offline, money, roles.owner]),
   );
   return (
     <Screen title="More" back={false} testID="more-screen">
@@ -44,21 +73,37 @@ export function MoreScreen() {
           <Text style={{ fontSize: 15, color: colors.onAccent }}>{who}</Text>
         </View>
       </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Quick label="Settings" onPress={() => router.push('/settings')} testID="open-settings" />
-        {roles.owner ? <Quick label="Money" onPress={() => router.push('/reports')} testID="open-reports" /> : null}
-        {roles.owner ? <Quick label="Shop" onPress={() => router.push('/shop')} testID="open-shop" /> : null}
-      </View>
-      <Row
-        title="Customers"
-        detail={people ? `${people.customers} customers, ${people.owe} owe you${people.overdue ? `, ${people.overdue} overdue` : ''}` : 'Find, add or change a customer or supplier'}
-        onPress={() => router.push('/contacts')}
-        testID="open-contacts"
-      />
+      {roles.owner ? (
+        <>
+          <SectionLabel>Needs you</SectionLabel>
+          {need && need.overdue ? <Need icon="⚠️" title={`${need.overdue} ${need.overdue === 1 ? 'customer is' : 'customers are'} overdue`} detail="See who owes you" onPress={() => router.push('/contacts')} testID="need-overdue" /> : null}
+          {need && need.orders ? <Need icon="📦" title={`${need.orders} new online ${need.orders === 1 ? 'order' : 'orders'}`} detail="From the last 3 days" onPress={() => router.push({ pathname: '/shop', params: { tab: 'orders' } })} testID="need-orders" /> : null}
+          {need && need.carts ? <Need icon="🛒" title={`${need.carts} ${need.carts === 1 ? 'cart' : 'carts'} left behind`} detail="Send a reminder" onPress={() => router.push({ pathname: '/shop', params: { tab: 'orders' } })} testID="need-carts" /> : null}
+          {need && !need.overdue && !need.orders && !need.carts ? <Text style={s.muted} testID="need-clear">All clear. Nothing needs you right now.</Text> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <Quick icon="👤" label="Customers" detail={people ? `${people.customers} customers${people.overdue ? `, ${people.overdue} overdue` : ''}` : undefined} onPress={() => router.push('/contacts')} testID="open-contacts" />
+            <Quick icon="💰" label="Money" detail="Sales and reports" onPress={() => router.push('/reports')} testID="open-reports" />
+            <Quick icon="🛍️" label="Online shop" detail="Products, orders, setup" onPress={() => router.push('/shop')} testID="open-shop" />
+            <Quick icon="⚙️" label="Settings" detail="This phone" onPress={() => router.push('/settings')} testID="open-settings" />
+          </View>
+        </>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Quick icon="⚙️" label="Settings" onPress={() => router.push('/settings')} testID="open-settings" />
+          </View>
+          <Row
+            title="Customers"
+            detail={people ? `${people.customers} customers, ${people.owe} owe you${people.overdue ? `, ${people.overdue} overdue` : ''}` : 'Find, add or change a customer or supplier'}
+            onPress={() => router.push('/contacts')}
+            testID="open-contacts"
+          />
+        </>
+      )}
       {roles.owner ? (
         <View style={{ backgroundColor: colors.tint, borderRadius: 16, padding: 14, gap: 4 }} testID="owner-box">
           <Text style={s.label}>OWNER ONLY</Text>
-          <Row title="Management" detail="People, brand, setup" onPress={() => router.push('/management')} testID="open-management" />
+          <Row icon="🛠️" title="Business setup" detail={steps && steps.length ? `${steps.filter((x) => x.ok).length} of ${steps.length} steps done` : 'Products, people, brand, Odoo'} onPress={() => router.push('/management')} testID="open-management" />
         </View>
       ) : null}
     </Screen>

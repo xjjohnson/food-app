@@ -21,8 +21,10 @@ import { loadCosting, notAverage, setAverageCost } from '../lib/costing';
 import { useBrand } from '../lib/useBrand';
 import { useOdoo } from '../lib/useOdoo';
 import { useRoles } from '../lib/useRoles';
+import { loadSetupSteps, SetupStep } from '../lib/needsYou';
 
-type Page = 'products' | 'categories' | 'options' | 'units' | 'website' | 'pos' | 'sales' | 'people' | 'brand' | 'setup' | 'odoo' | 'payaccts';
+type Door = 'catalog' | 'money' | 'team' | 'business';
+type Page = Door | 'products' | 'categories' | 'options' | 'units' | 'website' | 'pos' | 'sales' | 'people' | 'brand' | 'setup' | 'odoo' | 'payaccts';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -392,6 +394,8 @@ export function ManagementScreen() {
   const [open, setOpen] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState('');
+  const [steps, setSteps] = useState<SetupStep[] | null>(null);
   const [page, setPage] = useState<Page | null>(null);
   useInnerBack(page ? () => setPage(null) : null);
 
@@ -412,9 +416,13 @@ export function ManagementScreen() {
     if (roles.owner && !offline) load();
   }, [roles.owner, offline, load]);
 
+  useEffect(() => {
+    if (client && roles.owner && !offline && !page) loadSetupSteps(client).then(setSteps).catch(() => undefined);
+  }, [client, roles.owner, offline, page]);
+
   if (!roles.owner)
     return (
-      <Screen title="Management">
+      <Screen title="Business setup">
         <Body>Only the owner can open this.</Body>
       </Screen>
     );
@@ -422,8 +430,6 @@ export function ManagementScreen() {
   if (page === 'products') return <ProductsScreen onBack={() => setPage(null)} />;
   if (page === 'categories') return <CategoriesScreen onBack={() => setPage(null)} />;
   if (page === 'units') return <UnitsScreen onBack={() => setPage(null)} />;
-  if (page === 'pos') return <WebsiteScreen channel="pos" onBack={() => setPage(null)} />;
-  if (page === 'sales') return <WebsiteScreen channel="sales" onBack={() => setPage(null)} />;
   if (page === 'website') return <WebsiteScreen onBack={() => setPage(null)} />;
   if (page === 'payaccts') return <PayAccountsPage onBack={() => setPage(null)} />;
   if (page === 'options') return <OptionsScreen onBack={() => setPage(null)} />;
@@ -496,28 +502,88 @@ export function ManagementScreen() {
       </Screen>
     );
 
+  const shopSetup = () => router.push({ pathname: '/shop', params: { tab: 'setup' } });
+  const LEAVES: Leaf[] = [
+    { id: 'products', door: 'catalog', icon: '🍯', title: 'Products', detail: 'Every product with its recipes, stock and batches', keys: 'recipes stock batches', run: () => setPage('products') },
+    { id: 'categories', door: 'catalog', icon: '🗂️', title: 'Product categories', detail: 'Add a category for the products you sell', keys: 'groups', run: () => setPage('categories') },
+    { id: 'options', door: 'catalog', icon: '📏', title: 'Options', detail: 'Sizes and types, like Can Size and Jar type, with default prices', keys: 'size jar variant attributes', run: () => setPage('options') },
+    { id: 'units', door: 'catalog', icon: '⚖️', title: 'Units', detail: 'Odoo’s units and packagings, like lb, oz and case', keys: 'measure packaging', run: () => setPage('units') },
+    { id: 'prices', door: 'money', icon: '💲', title: 'Prices', detail: 'Customer groups and price lists', keys: 'price list pricelist wholesale', run: () => router.push('/prices') },
+    { id: 'payaccts', door: 'money', icon: '💳', title: 'Payment accounts', detail: 'Which cash and bank accounts show when a customer pays', keys: 'cash bank venmo cash app', run: () => setPage('payaccts') },
+    { id: 'people', door: 'team', icon: '👥', title: 'People', detail: 'Roles for each person', keys: 'roles employees staff', run: () => setPage('people') },
+    { id: 'suppliers', door: 'team', icon: '🚚', title: 'Suppliers', detail: 'Find, add or change a supplier', keys: 'vendor contact', run: () => router.push('/contacts') },
+    { id: 'brand', door: 'business', icon: '🎨', title: 'Brand', detail: 'Name, logo and colors from Odoo', keys: 'logo color name company', run: () => setPage('brand') },
+    { id: 'events', door: 'business', icon: '📅', title: 'Events and booths', detail: 'Dates, place, bring-list and results', keys: 'market', run: () => router.push('/events') },
+    { id: 'mileage', door: 'business', icon: '🚗', title: 'Mileage', detail: 'Odometer readings with Odoo’s free Fleet app', keys: 'odometer fleet', run: () => router.push('/mileage') },
+    { id: 'setup', door: 'business', icon: '⚙️', title: 'Odoo setup', detail: 'Odoo settings, market stock and saved settings', keys: 'settings tracking lots expiry', run: () => setPage('setup') },
+    { id: 'odoo', door: 'business', icon: '🔌', title: 'Odoo connection', detail: 'Check and test database', keys: 'database test', run: () => setPage('odoo') },
+  ];
+  const DOORS: { id: Door | 'sell' | 'shop'; icon: string; title: string; detail: string }[] = [
+    { id: 'catalog', icon: '🍯', title: 'Products and recipes', detail: 'Products, categories, options, units' },
+    { id: 'sell', icon: '🌐', title: 'Where products sell', detail: 'Shop, register, sales: one screen' },
+    { id: 'shop', icon: '🛍️', title: 'Online shop setup', detail: 'Delivery, pay, checkout, look' },
+    { id: 'money', icon: '💲', title: 'Prices and payments', detail: 'Price lists, payment accounts' },
+    { id: 'team', icon: '👥', title: 'People and suppliers', detail: 'Roles, contacts' },
+    { id: 'business', icon: '🏡', title: 'Brand and Odoo', detail: 'Name, logo, events, connection' },
+  ];
+  const DOOR_TITLE: Record<Door, string> = { catalog: 'Products and recipes', money: 'Prices and payments', team: 'People and suppliers', business: 'Brand and Odoo' };
+  const openDoor = (d: (typeof DOORS)[number]['id']) => () => (d === 'sell' ? setPage('website') : d === 'shop' ? shopSetup() : setPage(d));
+  const leafRow = (l: Leaf, tid: string, where?: string) => <Row key={tid} icon={l.icon} title={l.title} detail={where ?? l.detail} onPress={l.run} testID={tid} />;
+  const stepGo: Record<SetupStep['id'], () => void> = { products: () => setPage('catalog'), pay: shopSetup, delivery: shopSetup, team: () => setPage('people'), payaccts: () => setPage('payaccts') };
+
+  if (page === 'catalog' || page === 'money' || page === 'team' || page === 'business')
+    return (
+      <Screen title={DOOR_TITLE[page]} subtitle="Business setup" testID={`door-${page}`}>
+        {LEAVES.filter((l) => l.door === page).map((l) => leafRow(l, `open-${l.id}`))}
+        {back}
+      </Screen>
+    );
+
+  const q = query.trim().toLowerCase();
+  const found = q ? LEAVES.filter((l) => `${l.title} ${l.detail} ${l.keys}`.toLowerCase().includes(q)) : [];
+  const SHOP_FINDS: Leaf[] = [
+    { id: 'shopdeliv', door: 'business', icon: '🚚', title: 'Delivery and pickup', detail: 'Online shop › Setup', keys: 'delivery area carrier pickup', run: shopSetup },
+    { id: 'shoppay', door: 'business', icon: '💵', title: 'Ways to pay', detail: 'Online shop › Setup', keys: 'pay payment', run: shopSetup },
+    { id: 'shopcheckout', door: 'business', icon: '✅', title: 'Checkout', detail: 'Online shop › Setup', keys: 'sign-in emails carts', run: shopSetup },
+    { id: 'shopspecials', door: 'business', icon: '🎟️', title: 'Specials', detail: 'Online shop › Setup', keys: 'discount codes coupon', run: shopSetup },
+    { id: 'shopareas', door: 'business', icon: '🗺️', title: 'Delivery areas', detail: 'Online shop › Setup', keys: 'delivery areas zones prices', run: shopSetup },
+    { id: 'board', door: 'business', icon: '🚚', title: 'Delivery board', detail: 'Sell › Orders', keys: 'delivery pickup pack', run: () => router.push('/area/orders?go=board:pack' as never) },
+    { id: 'sell', door: 'business', icon: '🌐', title: 'Where products sell', detail: 'Shop, register, sales', keys: 'website pos point of sale register online', run: () => setPage('website') },
+  ];
+  const shopFound = q ? SHOP_FINDS.filter((l) => `${l.title} ${l.detail} ${l.keys}`.toLowerCase().includes(q)) : [];
+  const all = [...found, ...shopFound];
+  const doneCount = steps?.filter((x) => x.ok).length ?? 0;
+
   return (
-    <Screen title="Management" subtitle="Owner only" testID="management-screen">
-      <SectionLabel>Products</SectionLabel>
-      <Row title="Products" detail="Every product with its recipes, stock and batches" onPress={() => setPage('products')} testID="open-products" />
-      <Row title="Product categories" detail="Add a category for the products you sell" onPress={() => setPage('categories')} testID="open-categories" />
-      <Row title="Options" detail="Sizes and types, like Can Size and Jar type, with default prices" onPress={() => setPage('options')} testID="open-options" />
-      <SectionLabel>People and look</SectionLabel>
-      <Row title="Units" detail="Odoo’s units and packagings, like lb, oz and case" onPress={() => setPage('units')} testID="open-units" />
-      <Row title="People" detail="Roles for each person" onPress={() => setPage('people')} testID="open-people" />
-      <Row title="Suppliers" detail="Find, add or change a supplier" onPress={() => router.push('/contacts')} testID="open-suppliers" />
-      <Row title="Brand" detail="Name, logo and colors from Odoo" onPress={() => setPage('brand')} testID="open-brand" />
-      <SectionLabel>Selling</SectionLabel>
-      <Row title="Website" detail="Switch products on or off the online shop" onPress={() => setPage('website')} testID="open-website" />
-      <Row title="Point of Sale" detail="Switch products on or off the register" onPress={() => setPage('pos')} testID="open-pos" />
-      <Row title="Sales" detail="Switch products on or off for sale" onPress={() => setPage('sales')} testID="open-sales" />
-      <Row title="Prices" detail="Customer groups and price lists" onPress={() => router.push('/prices')} testID="open-prices" />
-      <Row title="Events and booths" detail="Dates, place, bring-list and results" onPress={() => router.push('/events')} testID="open-events" />
-      <Row title="Payment accounts" detail="Which cash and bank accounts show when a customer pays" onPress={() => setPage('payaccts')} testID="open-payaccts" />
-      <Row title="Mileage" detail="Odometer readings with Odoo’s free Fleet app" onPress={() => router.push('/mileage')} testID="open-mileage" />
-      <SectionLabel>Odoo</SectionLabel>
-      <Row title="Odoo setup" detail="Odoo settings, market stock and saved settings" onPress={() => setPage('setup')} testID="open-setup" />
-      <Row title="Odoo connection" detail="Check and test database" onPress={() => setPage('odoo')} testID="open-odoo" />
+    <Screen title="Business setup" subtitle="Owner only" testID="management-screen">
+      <Field label="Search" placeholder="Find a setting, like “delivery”" value={query} onChangeText={setQuery} testID="setup-search" />
+      {q ? (
+        <>
+          <SectionLabel>{`${all.length} ${all.length === 1 ? 'match' : 'matches'}`}</SectionLabel>
+          {all.map((l) => leafRow(l, `find-${l.id}`))}
+          {!all.length ? <Body muted>Nothing found. Try another word.</Body> : null}
+        </>
+      ) : (
+        <>
+          {steps && steps.length ? (
+            <Card title={`Finish setting up · ${doneCount} of ${steps.length}`} testID="setup-steps">
+              {steps.map((st) => (st.ok ? <Row key={st.id} title={`✓  ${st.done}`} testID={`step-${st.id}`} /> : <Row key={st.id} title={`○  ${st.todo}`} onPress={stepGo[st.id]} testID={`step-${st.id}`} />))}
+            </Card>
+          ) : null}
+          <SectionLabel>Setup</SectionLabel>
+          {DOORS.map((d) => <Row key={d.id} icon={d.icon} title={d.title} detail={d.detail} onPress={openDoor(d.id)} testID={`door-open-${d.id}`} />)}
+        </>
+      )}
     </Screen>
   );
+}
+
+interface Leaf {
+  id: string;
+  door: Door;
+  icon: string;
+  title: string;
+  detail: string;
+  keys: string;
+  run: () => void;
 }
