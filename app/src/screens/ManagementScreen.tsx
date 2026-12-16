@@ -397,7 +397,13 @@ export function ManagementScreen() {
   const [query, setQuery] = useState('');
   const [steps, setSteps] = useState<SetupStep[] | null>(null);
   const [page, setPage] = useState<Page | null>(null);
-  useInnerBack(page ? () => setPage(null) : null);
+  const [from, setFrom] = useState<Door | null>(null);
+  /** Back goes up one step: from a page opened off a door, to that door; from anything else, to Business setup. */
+  const up = () => {
+    setPage(from && page !== from ? from : null);
+    setFrom(null);
+  };
+  useInnerBack(page ? up : null);
 
   const load = useCallback(async () => {
     if (!client) return;
@@ -427,14 +433,14 @@ export function ManagementScreen() {
       </Screen>
     );
 
-  if (page === 'products') return <ProductsScreen onBack={() => setPage(null)} />;
-  if (page === 'categories') return <CategoriesScreen onBack={() => setPage(null)} />;
-  if (page === 'units') return <UnitsScreen onBack={() => setPage(null)} />;
-  if (page === 'website') return <WebsiteScreen onBack={() => setPage(null)} />;
-  if (page === 'payaccts') return <PayAccountsPage onBack={() => setPage(null)} />;
-  if (page === 'options') return <OptionsScreen onBack={() => setPage(null)} />;
+  if (page === 'products') return <ProductsScreen onBack={up} />;
+  if (page === 'categories') return <CategoriesScreen onBack={up} />;
+  if (page === 'units') return <UnitsScreen onBack={up} />;
+  if (page === 'website') return <WebsiteScreen onBack={up} />;
+  if (page === 'payaccts') return <PayAccountsPage onBack={up} />;
+  if (page === 'options') return <OptionsScreen onBack={up} />;
 
-  const back = <Button label="Back" kind="plain" onPress={() => setPage(null)} testID="mgmt-back" />;
+  const back = <Button label="Back" kind="plain" onPress={up} testID="mgmt-back" />;
 
   if (page === 'people')
     return (
@@ -534,7 +540,7 @@ export function ManagementScreen() {
   if (page === 'catalog' || page === 'money' || page === 'team' || page === 'business')
     return (
       <Screen title={DOOR_TITLE[page]} subtitle="Business setup" testID={`door-${page}`}>
-        {LEAVES.filter((l) => l.door === page).map((l) => leafRow(l, `open-${l.id}`))}
+        {LEAVES.filter((l) => l.door === page).map((l) => leafRow({ ...l, run: () => { setFrom(page); l.run(); } }, `open-${l.id}`))}
         {back}
       </Screen>
     );
@@ -560,7 +566,7 @@ export function ManagementScreen() {
       {q ? (
         <>
           <SectionLabel>{`${all.length} ${all.length === 1 ? 'match' : 'matches'}`}</SectionLabel>
-          {all.map((l) => leafRow(l, `find-${l.id}`))}
+          {all.map((l) => leafRow({ ...l, run: () => { setFrom(null); l.run(); } }, `find-${l.id}`))}
           {!all.length ? <Body muted>Nothing found. Try another word.</Body> : null}
         </>
       ) : (
