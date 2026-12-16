@@ -54,18 +54,22 @@ describe('more page redesign', () => {
   test('Management is a page of card rows that open People, Brand, alerts and the Odoo pages', async () => {
     const { odoo } = bakery();
     await open(odoo, '/management', 'owner');
-    expect(screen.getByTestId('open-products')).toBeTruthy();
+    expect(screen.getByTestId('door-open-catalog')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('door-open-team'));
     await fireEvent.press(screen.getByTestId('open-people'));
     await settle();
     expect(screen.getByTestId('reload-people')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('mgmt-back'));
+    await fireEvent.press(screen.getByTestId('door-open-business'));
     await fireEvent.press(screen.getByTestId('open-setup'));
     await settle();
     expect(screen.getByTestId('move-settings-card')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('mgmt-back'));
+    await fireEvent.press(screen.getByTestId('door-open-business'));
     await fireEvent.press(screen.getByTestId('open-brand'));
     expect(screen.getByTestId('brand-card')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('mgmt-back'));
+    await fireEvent.press(screen.getByTestId('door-open-business'));
     await fireEvent.press(screen.getByTestId('open-odoo'));
     expect(screen.getByTestId('open-developer')).toBeTruthy();
   });
@@ -81,6 +85,7 @@ describe('more page redesign', () => {
   test('the Online shop and Money menus still open their pages with the new card rows', async () => {
     const { odoo } = bakery();
     await open(odoo, '/shop', 'owner');
+    await fireEvent.press(screen.getByTestId('shop-tabs-setup'));
     expect(screen.getByTestId('shop-carriers')).toBeTruthy();
     expect(screen.queryByTestId('shop-news')).toBeNull();
     expect(screen.queryByTestId('shop-closed')).toBeNull();
@@ -125,5 +130,45 @@ describe('report tiles never open blank', () => {
     expect(screen.getByTestId(`rep-${id}-page`)).toBeTruthy();
     expect(screen.queryByText('Loading…')).toBeNull();
     expect(screen.queryByText(/Couldn’t read/)).toBeNull();
+  });
+
+  test('More lists only what needs the owner, and Business setup shows steps', async () => {
+    const { odoo } = bakery();
+    odoo.create('sale.order', { name: 'S1', partner_id: [5, 'Ann'], amount_total: 12, is_abandoned_cart: true, cart_recovery_email_sent: false, write_date: '2026-12-01 10:00:00' });
+    await open(odoo, '/more', 'owner');
+    expect(screen.getByTestId('need-carts')).toBeTruthy();
+    expect(screen.queryByTestId('need-orders')).toBeNull();
+    expect(screen.queryByTestId('need-clear')).toBeNull();
+    expect(screen.getByTestId('open-shop')).toBeTruthy();
+    expect(screen.getByTestId('open-contacts')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('open-management'));
+    await settle();
+    expect(screen.getByTestId('setup-search')).toBeTruthy();
+    for (const d of ['catalog', 'sell', 'shop', 'money', 'team', 'business']) expect(screen.getByTestId(`door-open-${d}`)).toBeTruthy();
+  });
+
+  test('Business setup search finds a setting and Where products sell has three places', async () => {
+    const { odoo } = bakery();
+    await open(odoo, '/management', 'owner');
+    await fireEvent.changeText(screen.getByTestId('setup-search'), 'deliv');
+    await settle();
+    expect(screen.getByTestId('find-shopdeliv')).toBeTruthy();
+    expect(screen.queryByTestId('door-open-catalog')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('setup-search'), 'units');
+    expect(screen.getByTestId('find-units')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('setup-search'), '');
+    await fireEvent.press(screen.getByTestId('door-open-sell'));
+    await settle();
+    expect(screen.getByTestId('website-screen')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('sell-places-pos'));
+    await settle();
+    expect(screen.getByTestId('sell-places-sales')).toBeTruthy();
+  });
+
+  test('the Online shop opens on Products and shows its status strip', async () => {
+    const { odoo } = bakery();
+    await open(odoo, '/shop', 'owner');
+    expect(screen.getByTestId('shop-tabs-products')).toBeTruthy();
+    expect(screen.getByTestId('website-search')).toBeTruthy();
   });
 });

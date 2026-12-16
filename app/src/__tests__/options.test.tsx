@@ -84,6 +84,7 @@ describe('options (attributes)', () => {
     await signedInAs('justin@example.com');
     await renderRouter('src/app', { initialUrl: '/management' });
     await settle();
+    await fireEvent.press(screen.getByTestId('door-open-catalog'));
     await fireEvent.press(screen.getByTestId('open-options'));
     await settle();
     await waitFor(() => expect(screen.getByTestId('opt-1')).toBeTruthy());
@@ -110,6 +111,7 @@ describe('options (attributes)', () => {
     await signedInAs('justin@example.com');
     await renderRouter('src/app', { initialUrl: '/management' });
     await settle();
+    await fireEvent.press(screen.getByTestId('door-open-catalog'));
     await fireEvent.press(screen.getByTestId('open-products'));
     await settle();
     await waitFor(() => expect(screen.getByTestId(`product-${a}`)).toBeTruthy());
@@ -147,6 +149,7 @@ describe('options (attributes)', () => {
     await signedInAs('justin@example.com');
     await renderRouter('src/app', { initialUrl: '/management' });
     await settle();
+    await fireEvent.press(screen.getByTestId('door-open-catalog'));
     await fireEvent.press(screen.getByTestId('open-options'));
     await settle();
     await waitFor(() => expect(screen.getByTestId('opt-1')).toBeTruthy());

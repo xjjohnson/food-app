@@ -41,6 +41,7 @@ describe('units page', () => {
     odoo.declared['uom.uom'] = ['name', 'relative_factor', 'relative_uom_id', 'active'];
     const id = odoo.create('uom.uom', { name: 'oz', relative_factor: 1 });
     await open(odoo, 'owner');
+    await fireEvent.press(screen.getByTestId('door-open-catalog'));
     await fireEvent.press(screen.getByTestId('open-units'));
     await settle();
     expect(screen.getByTestId('units-list-screen')).toBeTruthy();
@@ -86,6 +87,7 @@ describe('units page', () => {
     odoo.declared['uom.uom'] = ['name', 'relative_factor', 'relative_uom_id', 'active'];
     odoo.create('uom.uom', { name: 'g' });
     await open(odoo, 'owner');
+    await fireEvent.press(screen.getByTestId('door-open-catalog'));
     await fireEvent.press(screen.getByTestId('open-units'));
     await settle();
     await waitFor(() => expect(screen.queryByText('Reading from Odoo…')).toBeNull(), { timeout: 4000 });

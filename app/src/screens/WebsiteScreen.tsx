@@ -34,8 +34,8 @@ export function groupShop(rows: ShopRow[], text: string, show: Show): { name: st
   return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, items]) => ({ name, items }));
 }
 
-/** Owner page: switch products on or off the online shop. Each switch is saved to Odoo through the queue. */
-export function WebsiteScreen({ onBack, channel = 'website' }: { onBack: () => void; channel?: Channel }) {
+/** The product switches for one place you sell. Each switch is saved to Odoo through the queue. */
+export function ShopSwitches({ channel }: { channel: Channel }) {
   const copy = COPY[channel];
   const { client, offline } = useOdoo();
   const { save } = useQueue();
@@ -47,6 +47,7 @@ export function WebsiteScreen({ onBack, channel = 'website' }: { onBack: () => v
   const [openCats, setOpenCats] = useState<string[]>([]);
 
   useEffect(() => {
+    setRows(null);
     if (!client || offline) return;
     loadShop(client, channel).then(setRows).catch((e) => setError(`Couldn’t read the products. ${why(e)}`));
   }, [client, offline, channel]);
@@ -68,7 +69,7 @@ export function WebsiteScreen({ onBack, channel = 'website' }: { onBack: () => v
   };
 
   return (
-    <Screen title={copy.title} subtitle={copy.sub} testID={channel === 'website' ? 'website-screen' : `${channel}-screen`}>
+    <>
       {offline && !rows ? <Body muted>No signal. The list needs Odoo.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
@@ -86,6 +87,23 @@ export function WebsiteScreen({ onBack, channel = 'website' }: { onBack: () => v
         );
       })}
       <Body muted>{copy.help}</Body>
+    </>
+  );
+}
+
+const PLACES: { id: Channel; label: string }[] = [
+  { id: 'website', label: 'Online shop' },
+  { id: 'pos', label: 'Register' },
+  { id: 'sales', label: 'Sales' },
+];
+
+/** Owner page: one screen for every place a product can be switched on or off. */
+export function WebsiteScreen({ onBack, channel: first = 'website' }: { onBack: () => void; channel?: Channel }) {
+  const [channel, setChannel] = useState<Channel>(first);
+  return (
+    <Screen title="Where products sell" subtitle={COPY[channel].sub} testID="website-screen">
+      <Segments options={PLACES} value={channel} onChange={setChannel} testID="sell-places" />
+      <ShopSwitches key={channel} channel={channel} />
       <Button label="Back" kind="plain" onPress={onBack} testID="website-back" />
     </Screen>
   );

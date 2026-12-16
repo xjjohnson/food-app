@@ -1,24 +1,29 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, SwitchRow } from '../components/ui';
+import { Text, View } from 'react-native';
+import { Body, Button, Card, ErrorText, Field, Row, Screen, SectionLabel, Segments, SwitchRow, useUi } from '../components/ui';
 import { useInnerBack } from '../lib/innerBack';
-import { CARRIER_SECTIONS, CHECKOUT_SECTIONS, PAY_SECTIONS, PUBLIC_CATEGORY_SECTIONS, RIBBON_SECTIONS, SHOP_INFO_SECTIONS, SHOP_SETTINGS_SECTIONS, Cart, Named, Provider, WebOrder, cartReminder, loadAbandoned, loadProviders, loadPublicCategories, loadRibbons, loadWebOrders, loadWebsiteId, Carrier, loadCarriers, loadReferrals, Referral, tagReferral, loadSpecials, Special, specialActive, specialChange, specialProblems } from '../lib/shop';
+import { CARRIER_SECTIONS, CHECKOUT_SECTIONS, PAY_SECTIONS, PUBLIC_CATEGORY_SECTIONS, RIBBON_SECTIONS, SHOP_INFO_SECTIONS, SHOP_SETTINGS_SECTIONS, Cart, Named, Provider, WebOrder, cartReminder, loadAbandoned, loadProviders, loadPublicCategories, loadRibbons, loadWebOrders, loadWebsiteId, loadShop, Carrier, loadCarriers, loadReferrals, Referral, tagReferral, loadSpecials, Special, specialActive, specialChange, specialProblems } from '../lib/shop';
+import { loadNeedsYou } from '../lib/needsYou';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { useRoles } from '../lib/useRoles';
 import type { Section } from '../lib/odooForm';
 import { GenericForm } from './GenericForm';
-import { WebsiteScreen } from './WebsiteScreen';
+import { ShopSwitches } from './WebsiteScreen';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const money = (n: number) => n.toFixed(2);
 const SAVED = (queued: boolean) => (queued ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
 
-type Page = 'menu' | 'products' | 'categories' | 'labels' | 'settings' | 'specials' | 'carriers' | 'pay' | 'checkout' | 'orders' | 'carts' | 'info';
+type Page = 'menu' | 'categories' | 'labels' | 'settings' | 'specials' | 'carriers' | 'pay' | 'checkout' | 'orders' | 'carts' | 'info';
 
 /** The online shop, for the owner: products, categories, labels, settings, ways to pay, checkout, orders and carts left behind. */
 export function ShopScreen() {
   const { roles } = useRoles();
   const [page, setPage] = useState<Page>('menu');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'orders' || params.tab === 'setup' ? params.tab : 'products');
   const back = () => setPage('menu');
   useInnerBack(page !== 'menu' ? back : null);
   if (!roles.owner)
@@ -27,7 +32,6 @@ export function ShopScreen() {
         <Body>Only the owner can open this.</Body>
       </Screen>
     );
-  if (page === 'products') return <WebsiteScreen onBack={back} />;
   if (page === 'categories') return <RecordList title="Shop categories" noun="Category" model="product.public.category" sections={PUBLIC_CATEGORY_SECTIONS} load={loadPublicCategories} empty="No shop categories yet." addLabel="Add a shop category" id="categories" onBack={back} />;
   if (page === 'labels') return <RecordList title="Labels" noun="Label" model="product.ribbon" sections={RIBBON_SECTIONS} load={loadRibbons} empty="No labels yet." addLabel="Add a label" id="labels" onBack={back} note="Labels show on product pictures. Put one on a product from its page." />;
   if (page === 'pay') return <RecordList title="Ways to pay" noun="Way to pay" model="payment.provider" sections={PAY_SECTIONS} load={loadProviders} empty="No ways to pay. Is Payment on in Odoo?" id="pay" onBack={back} note="Cash, Cash App and Venmo are set up in Odoo. Card payments are not used." />;
@@ -41,21 +45,64 @@ export function ShopScreen() {
   const go = (p: Page) => () => setPage(p);
   return (
     <Screen title="Online shop" testID="shop-screen">
-      <SectionLabel>The shop</SectionLabel>
-      <Row title="Products on the shop" detail="Show or hide each product" onPress={go('products')} testID="shop-products" />
-      <Row title="Shop categories" detail="The groups customers browse" onPress={go('categories')} testID="shop-categories" />
-      <Row title="Labels" detail="Tags on pictures, like New! or Sale" onPress={go('labels')} testID="shop-labels" />
-      <Row title="Shop settings" detail="How the shop looks and sorts" onPress={go('settings')} testID="shop-settings" />
-      <SectionLabel>Selling</SectionLabel>
-      <Row title="Specials" detail="Discount codes" onPress={go('specials')} testID="shop-specials" />
-      <Row title="Delivery and pickup" detail="Areas, prices and the pickup place" onPress={go('carriers')} testID="shop-carriers" />
-      <Row title="Ways to pay" detail="Turn each way to pay on or off" onPress={go('pay')} testID="shop-pay" />
-      <Row title="Checkout" detail="Sign-in, emails and carts left behind" onPress={go('checkout')} testID="shop-checkout" />
-      <SectionLabel>Customers</SectionLabel>
-      <Row title="Online orders" detail="Orders that came from the website" onPress={go('orders')} testID="shop-orders" />
-      <Row title="Left in cart" detail="Carts nobody paid, with a reminder button" onPress={go('carts')} testID="shop-carts" />
-      <Row title="Shop info" detail="Name, contact and social links" onPress={go('info')} testID="shop-info" />
+      <ShopStats />
+      <Segments options={TABS} value={tab} onChange={setTab} testID="shop-tabs" />
+      {tab === 'products' ? <ShopSwitches channel="website" /> : null}
+      {tab === 'orders' ? (
+        <>
+          <Row icon="📦" title="Online orders" detail="Orders that came from the website" onPress={go('orders')} testID="shop-orders" />
+          <Row icon="🛒" title="Left in cart" detail="Carts nobody paid, with a reminder button" onPress={go('carts')} testID="shop-carts" />
+        </>
+      ) : null}
+      {tab === 'setup' ? (
+        <>
+          <SectionLabel>Selling</SectionLabel>
+          <Row icon="🎟️" title="Specials" detail="Discount codes" onPress={go('specials')} testID="shop-specials" />
+          <Row icon="🚚" title="Delivery and pickup" detail="Areas, prices and the pickup place" onPress={go('carriers')} testID="shop-carriers" />
+          <Row icon="💵" title="Ways to pay" detail="Turn each way to pay on or off" onPress={go('pay')} testID="shop-pay" />
+          <Row icon="✅" title="Checkout" detail="Sign-in, emails and carts left behind" onPress={go('checkout')} testID="shop-checkout" />
+          <SectionLabel>Look and info</SectionLabel>
+          <Row icon="🗂️" title="Shop categories" detail="The groups customers browse" onPress={go('categories')} testID="shop-categories" />
+          <Row icon="🔖" title="Labels" detail="Tags on pictures, like New! or Sale" onPress={go('labels')} testID="shop-labels" />
+          <Row icon="🎛️" title="Shop settings" detail="How the shop looks and sorts" onPress={go('settings')} testID="shop-settings" />
+          <Row icon="ℹ️" title="Shop info" detail="Name, contact and social links" onPress={go('info')} testID="shop-info" />
+        </>
+      ) : null}
     </Screen>
+  );
+}
+
+type Tab = 'products' | 'orders' | 'setup';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'products', label: 'Products' },
+  { id: 'orders', label: 'Orders' },
+  { id: 'setup', label: 'Setup' },
+];
+
+/** A strip on top: products showing, new orders and carts left behind, all counted by Odoo. */
+function ShopStats() {
+  const { client, offline } = useOdoo();
+  const s = useUi();
+  const [n, setN] = useState<{ showing: number; orders: number; carts: number } | null>(null);
+  useEffect(() => {
+    if (!client || offline) return;
+    Promise.all([loadShop(client, 'website').then((r) => r.filter((x) => x.onShop).length).catch(() => null), loadNeedsYou(client)]).then(([showing, need]) => {
+      if (showing !== null) setN({ showing, orders: need.orders, carts: need.carts });
+    });
+  }, [client, offline]);
+  if (!n) return null;
+  const cell = (v: number, l: string, id: string) => (
+    <View style={{ flex: 1, alignItems: 'center' }} testID={`shop-stat-${id}`}>
+      <Text style={[s.rowTitle, { fontSize: 22 }]}>{v}</Text>
+      <Text style={s.muted}>{l}</Text>
+    </View>
+  );
+  return (
+    <View style={[s.card, { flexDirection: 'row' }]} testID="shop-stats">
+      {cell(n.showing, 'showing', 'showing')}
+      {cell(n.orders, 'new orders', 'orders')}
+      {cell(n.carts, 'carts left', 'carts')}
+    </View>
   );
 }
 
