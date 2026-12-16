@@ -60,14 +60,17 @@ describe('more page redesign', () => {
     await settle();
     expect(screen.getByTestId('reload-people')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('mgmt-back'));
+    await fireEvent.press(screen.getByTestId('mgmt-back'));
     await fireEvent.press(screen.getByTestId('door-open-business'));
     await fireEvent.press(screen.getByTestId('open-setup'));
     await settle();
     expect(screen.getByTestId('move-settings-card')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('mgmt-back'));
+    await fireEvent.press(screen.getByTestId('mgmt-back'));
     await fireEvent.press(screen.getByTestId('door-open-business'));
     await fireEvent.press(screen.getByTestId('open-brand'));
     expect(screen.getByTestId('brand-card')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('mgmt-back'));
     await fireEvent.press(screen.getByTestId('mgmt-back'));
     await fireEvent.press(screen.getByTestId('door-open-business'));
     await fireEvent.press(screen.getByTestId('open-odoo'));
@@ -170,5 +173,19 @@ describe('report tiles never open blank', () => {
     await open(odoo, '/shop', 'owner');
     expect(screen.getByTestId('shop-tabs-products')).toBeTruthy();
     expect(screen.getByTestId('website-search')).toBeTruthy();
+  });
+
+  test('Back from a page opened off a door returns to that door, then to Business setup', async () => {
+    const { odoo } = bakery();
+    await open(odoo, '/management', 'owner');
+    await fireEvent.press(screen.getByTestId('door-open-catalog'));
+    await fireEvent.press(screen.getByTestId('open-units'));
+    await settle();
+    await fireEvent.press(screen.getByTestId('back'));
+    await settle();
+    expect(screen.getByTestId('door-catalog')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('back'));
+    await settle();
+    expect(screen.getByTestId('setup-search')).toBeTruthy();
   });
 });

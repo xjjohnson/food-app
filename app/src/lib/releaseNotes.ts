@@ -11,6 +11,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.196',
+    changes: [
+      'Back fix in Business setup: Back from a page you opened off a door (like Units under Products and recipes) now goes back to that door, not past it to the top of Business setup.',
+    ],
+    test: [
+      'Open Business setup, Products and recipes, then Units. Tap Back and check you are on Products and recipes. Tap Back again for Business setup, and once more for More.',
+      'Open Online shop, Setup, Delivery and pickup. Tap Back twice and check you end on More.',
+    ],
+  },
+  {
     release: '0.1.195',
     changes: [
       'More is now a to-do page for the owner. Under Needs you it lists overdue customers, new online orders and carts left behind (only the ones that are not zero), then Customers, Money, Online shop and Settings. The owner box now holds Business setup, with how many setup steps are done.',
