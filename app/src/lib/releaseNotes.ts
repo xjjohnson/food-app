@@ -11,6 +11,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.197',
+    changes: [
+      'The app now notices when signal drops while it is open, says so, and carries on by itself when signal is back. Lists and counts stay as last seen instead of saying "No recipes yet" or "All clear".',
+      'With weak signal, Save no longer spins for minutes. After about half a minute (a minute for bigger steps like confirming an order) the change is kept on the phone and sent later.',
+      'Changes waiting to go to Odoo are safer: a save made while others are being sent is never lost, and changing the same thing twice without signal no longer blocks itself.',
+      'A new contact, supplier, product or ingredient saved without signal that has the same name as one in Odoo now asks if it is the same one. Before, yours was quietly dropped.',
+      'Evening dates are right: after 6 PM, payments, bills, late and due today used tomorrow’s date. Order, batch and report dates also show the day it was here.',
+    ],
+    test: [
+      'Open Recipes and Batches, then turn on airplane mode. Open them again: a "No signal" bar shows and the lists are still there. Turn airplane mode off and wait about 15 seconds: the bar goes away.',
+      'In airplane mode, change the same contact twice. Turn signal back on and check both changes are in Odoo and nothing is stuck under Waiting to send.',
+      'In airplane mode, add a contact with the same name as one you have. With signal back, open Waiting to send and pick "It’s a different one, add mine".',
+      'After 6 PM, mark a test order paid and check the date in Odoo is today.',
+    ],
+  },
+  {
     release: '0.1.196',
     changes: [
       'Back fix in Business setup: Back from a page you opened off a door (like Units under Products and recipes) now goes back to that door, not past it to the top of Business setup.',

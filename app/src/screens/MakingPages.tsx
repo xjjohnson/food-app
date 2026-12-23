@@ -72,7 +72,7 @@ export function WeekPage({ onBack }: { onBack: () => void }) {
         const list = (batches ?? []).filter((b) => b.day === d);
         return (
           <Card key={d} title={dayName(d)}>
-            {!list.length ? <Body muted>Nothing planned.</Body> : null}
+            {batches && !list.length ? <Body muted>Nothing planned.</Body> : null}
             {list.map((b) => (
               <Row key={b.id} title={`${fmtQty(b.qty)} ${b.product}`} detail={`${b.name} · ${b.state === 'draft' || b.state === 'confirmed' ? 'planned' : 'started'}`} onPress={() => setMoving(b)} testID={`week-batch-${b.id}`} />
             ))}

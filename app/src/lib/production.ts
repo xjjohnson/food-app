@@ -11,6 +11,7 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
+import { ymd } from './dates';
 import { m2oId, type OdooClient } from './odoo';
 import type { NewChange } from './queue';
 
@@ -265,11 +266,7 @@ export async function loadBatchDetail(c: Client, id: number): Promise<BatchDetai
 /** Ingredient lines Odoo says are short (started batches only; a planned batch hasn't set anything aside yet). */
 export const shortIngredients = (d: BatchDetail) => (d.state === 'draft' ? [] : d.ingredients.filter((i) => i.state !== 'assigned' && i.state !== 'done' && i.state !== 'cancel'));
 
-/** "2026-11-25" in the phone's own calendar. */
-export function ymd(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+export { ymd };
 
 /** Today plus a number of days, as "YYYY-MM-DD". */
 export function addDays(from: Date, days: number): string {

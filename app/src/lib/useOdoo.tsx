@@ -6,7 +6,11 @@ import { deviceSnapshots } from './dbSnapshots';
 import { log } from './log';
 import { forDb, loadQueue } from './queue';
 import { Fetch, ODOO_STORAGE_KEY, OdooClient, OdooError, OdooLogin, OdooSession } from './odoo';
+import { useAppForeground } from './useAppForeground';
 import { deviceSecrets, SecretStore } from './secrets';
+
+/** While Odoo can't be reached, ask again this often. */
+export const PING_MS = 15_000;
 
 const WRONG_DB = 'The data on this phone belongs to a different Odoo database. Use the Developer screen, Switch database, so nothing is sent to the wrong one.';
 
@@ -82,6 +86,7 @@ export function OdooProvider({ children, fetchFn, secrets: givenSecrets }: { chi
       try {
         const c = await OdooClient.signIn(doFetch, login, secret);
         c.onKeyExpired = () => keyExpiredRef.current();
+        c.onSignal = (ok) => signalRef.current(c, ok);
         if (n !== attempt.current) return false;
         const keep: Saved = { url: c.session.url, db: c.session.db, login: c.session.login, session: c.session };
         setSaved(keep);
@@ -101,6 +106,7 @@ export function OdooProvider({ children, fetchFn, secrets: givenSecrets }: { chi
           if (!same) {
             const kept = new OdooClient(doFetch, cached, secret);
             kept.onKeyExpired = () => keyExpiredRef.current();
+            kept.onSignal = (ok) => signalRef.current(kept, ok);
             setClient(kept);
           }
           setOffline(true);
@@ -168,6 +174,25 @@ export function OdooProvider({ children, fetchFn, secrets: givenSecrets }: { chi
     // Saved copies of Odoo's answers go too, so the next person on this phone never sees them.
     void clearCache(AsyncStorage);
   }, [secrets]);
+
+  // Signal can go and come back at any time, not only when the app opens. The client tells us; an old client is ignored.
+  const signalRef = useRef<(c: OdooClient, ok: boolean) => void>(() => undefined);
+  signalRef.current = (c, ok) => {
+    if (c !== current.current || offlineRef.current === !ok) return;
+    offlineRef.current = !ok;
+    log.info('app', ok ? 'Odoo can be reached again' : "Odoo can't be reached: working offline");
+    setOffline(!ok);
+  };
+  const offlineRef = useRef(offline);
+  offlineRef.current = offline;
+  useEffect(() => {
+    if (!offline || !client || status !== 'signedIn') return;
+    const t = setInterval(() => void client.ping(), PING_MS);
+    return () => clearInterval(t);
+  }, [offline, client, status]);
+  useAppForeground(() => {
+    if (offline && client) void client.ping();
+  });
 
   const refresh = useCallback(async () => {
     const secret = saved ? await secrets.get(SECRET_KEY) : null;

@@ -14,6 +14,7 @@ import { loadPlaces, Place } from '../lib/places';
 import { Recall, recallLot, recallText } from '../lib/recall';
 import { PhotosCard } from './PhotosCard';
 import { useCachedLoad } from '../lib/useCachedLoad';
+import { ymd } from '../lib/dates';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { GenericForm } from './GenericForm';
@@ -69,7 +70,7 @@ function InStock({ onBack }: { onBack: () => void }) {
     return () => clearTimeout(t);
   }, [text]);
   // The last list shows at once; Odoo is read behind it.
-  const { data: rows, error: loadError } = useCachedLoad<InStockRow[]>(`stock/in/${kind}/${q.trim().toLowerCase()}`, () => loadInStock(client!, q, kind), [client, q, kind], { enabled: !!client && !offline });
+  const { data: rows, error: loadError } = useCachedLoad<InStockRow[]>(`stock/in/${kind}/${q.trim().toLowerCase()}`, () => loadInStock(client!, q, kind), [client, q, kind], { enabled: !!client });
   const error = loadError ? `Couldn’t read stock from Odoo. ${why(loadError)}` : '';
 
   const show = async (r: InStockRow) => {
@@ -132,7 +133,7 @@ function CountStock({ onBack }: { onBack: () => void }) {
     const t = setTimeout(() => setQ(text), 250);
     return () => clearTimeout(t);
   }, [text]);
-  const { data: rows, error: loadError } = useCachedLoad<InStockRow[]>(`stock/count/${kind}/${q.trim().toLowerCase()}`, () => loadInStock(client!, q, kind), [client, q, kind], { enabled: !!client && !offline && !product });
+  const { data: rows, error: loadError } = useCachedLoad<InStockRow[]>(`stock/count/${kind}/${q.trim().toLowerCase()}`, () => loadInStock(client!, q, kind), [client, q, kind], { enabled: !!client && !product });
   const groups: CountGroup[] = rows ? groupForCount(rows) : [];
   const listError = loadError ? `Couldn’t read products from Odoo. ${why(loadError)}` : '';
 
@@ -442,7 +443,7 @@ function FindBatch({ onBack }: { onBack: () => void }) {
           <Card title="Who to tell if there is a recall" testID="recall-card">
             {recall.customers.length ? recall.customers.map((n) => <Body key={n}>{n}</Body>) : <Body muted>No customer has had this batch yet.</Body>}
             <Button label="Share label text" kind="plain" onPress={async () => { if (client) Share.share({ message: await labelText(client, recall.trace) }); }} testID="share-label" />
-            <Button label="Share traceability sheet" kind="plain" onPress={() => Share.share({ message: recallText(recall, new Date().toISOString().slice(0, 10)) })} testID="share-trace" />
+            <Button label="Share traceability sheet" kind="plain" onPress={() => Share.share({ message: recallText(recall, ymd()) })} testID="share-trace" />
           </Card>
         ) : null}
         <PhotosCard model="stock.lot" resId={trace.lot.id} recordName={`batch ${trace.lot.name}`} testID="lot-photos" />

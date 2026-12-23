@@ -14,8 +14,8 @@ export function SellTab() {
   const { client, offline } = useOdoo();
   const has = (id: string) => tabAreas('sell', roles).some((a) => a.id === id);
   // The last saved numbers show at once; Odoo's fresh ones replace them.
-  const ordersLoad = useCachedLoad<OrderStatus>('sell/order-status', () => loadOrderStatus(client!), [client], { enabled: !!client && !offline && has('orders') });
-  const peopleLoad = useCachedLoad<CustomerStatus>('sell/customer-status', () => loadCustomerStatus(client!), [client], { enabled: !!client && !offline && has('invoices') });
+  const ordersLoad = useCachedLoad<OrderStatus>('sell/order-status', () => loadOrderStatus(client!), [client], { enabled: !!client && has('orders') });
+  const peopleLoad = useCachedLoad<CustomerStatus>('sell/customer-status', () => loadCustomerStatus(client!), [client], { enabled: !!client && has('invoices') });
   const orders = ordersLoad.data;
   const people = peopleLoad.data;
   // The colored buttons point the inline board at a side; a new key reloads it there.

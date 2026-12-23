@@ -1,5 +1,7 @@
+import { isNoSignal, orKeep } from '../lib/odoo';
+import { localDay } from '../lib/dates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, SwitchRow } from '../components/ui';
 import { loadSettings, settingChange } from '../lib/appSettings';
 import { DaySheetRow, loadDaySheet, loadResults, loadSessions, marketKey, Session, SessionResults, takeFromLine, takeToLine, TakeRow, totalsFromLine, totalsKey, totalsMatch, totalsToLine, sellThrough } from '../lib/marketDay';
@@ -38,22 +40,30 @@ export function useTyped(key: string, on?: { model: string; id: number } | null)
   const local = `markettyped/v1/${db}/${on ? `${on.model}.${on.id}.` : ''}${key}`;
   const onModel = on?.model;
   const onId = on?.id;
+  const shownFor = useRef('');
   useEffect(() => {
     let live = true;
-    setValue(undefined);
+    // Losing signal must not clear what is on screen; only another day or market does.
+    if (shownFor.current === local && offline) return;
+    if (shownFor.current !== local) setValue(undefined);
+    const show = (v: string) => {
+      shownFor.current = local;
+      setValue(v);
+    };
     (async () => {
       const mine = await AsyncStorage.getItem(local).catch(() => null);
-      if (live && mine !== null) setValue(mine);
+      if (live && mine !== null) show(mine);
       if (client && !offline) {
         let theirs: string | undefined;
         try {
           if (onModel && onId) theirs = await loadNote(client, onModel, onId, key);
           if (theirs === undefined) theirs = (await loadSettings(client))[key];
-        } catch {
+        } catch (e) {
+          if (isNoSignal(e) && shownFor.current === local) return;
           theirs = undefined;
         }
-        if (live && mine === null) setValue(theirs ?? '');
-      } else if (live && mine === null) setValue('');
+        if (live && mine === null) show(theirs ?? '');
+      } else if (live && mine === null) show('');
     })();
     return () => {
       live = false;
@@ -74,9 +84,11 @@ export function useTyped(key: string, on?: { model: string; id: number } | null)
 export function useEventOnDay(day: string, version = 0): { id: number; name: string } | null {
   const { client, db, offline } = useOdoo();
   const [ev, setEv] = useState<{ id: number; name: string } | null>(null);
+  const shownDay = useRef('');
   useEffect(() => {
     let live = true;
-    setEv(null);
+    if (shownDay.current !== day) setEv(null);
+    shownDay.current = day;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
     const mem = `eventday/v1/${db}/${day}`;
     (async () => {
@@ -89,8 +101,8 @@ export function useEventOnDay(day: string, version = 0): { id: number; name: str
         const found = await eventOnDay(client, day);
         if (live) setEv(found);
         if (found) await AsyncStorage.setItem(mem, JSON.stringify(found)).catch(() => undefined);
-      } catch {
-        if (live) setEv(null);
+      } catch (e) {
+        if (live) setEv(orKeep(e, null));
       }
     })();
     return () => {
@@ -159,7 +171,7 @@ export function ResultsPage({ onBack }: { onBack: () => void }) {
   }, [client, offline]);
   if (res)
     return (
-      <Page title={`${res.session.register} ${(res.session.stop || res.session.start).slice(0, 10)}`} onBack={() => setRes(null)} testID="results-page">
+      <Page title={`${res.session.register} ${localDay(res.session.stop || res.session.start)}`} onBack={() => setRes(null)} testID="results-page">
         <Card title={`Sold ${money(res.total)}`} testID="results-total">
           <Row title="Orders" value={String(res.orders)} />
           {res.byWay.map((w) => (
@@ -179,7 +191,7 @@ export function ResultsPage({ onBack }: { onBack: () => void }) {
         <Row
           key={s.id}
           title={`${s.register || s.name}`}
-          detail={`${(s.stop || s.start).slice(0, 10)} · ${s.state === 'closed' ? 'closed' : 'open'}`}
+          detail={`${localDay(s.stop || s.start)} · ${s.state === 'closed' ? 'closed' : 'open'}`}
           testID={`session-${s.id}`}
           onPress={async () => {
             try {
@@ -273,7 +285,7 @@ export function TakePage({ onBack }: { onBack: () => void }) {
 
 /** Units rung up on one date, by product id, from the Point of Sale. */
 async function loadDaySheetSold(c: NonNullable<ReturnType<typeof useOdoo>['client']>, date: string): Promise<Record<number, number>> {
-  const sessions = (await loadSessions(c, 40)).filter((s) => (s.stop || s.start).slice(0, 10) === date);
+  const sessions = (await loadSessions(c, 40)).filter((s) => localDay(s.stop || s.start) === date);
   const out: Record<number, number> = {};
   for (const s of sessions) {
     const orders = (await c.call('pos.order', 'search_read', [[['session_id', '=', s.id]]], { fields: ['id'] })) as { id: number }[];
@@ -302,7 +314,7 @@ export function TotalsPage({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (!client || offline) return;
     (async () => {
-      const sessions = (await loadSessions(client, 40)).filter((s) => (s.stop || s.start).slice(0, 10) === date);
+      const sessions = (await loadSessions(client, 40)).filter((s) => localDay(s.stop || s.start) === date);
       const by = new Map<string, number>();
       for (const s of sessions) for (const w of (await loadResults(client, s)).byWay) by.set(w.way, (by.get(w.way) ?? 0) + w.amount);
       setWays([...by.entries()].map(([way, amount]) => ({ way, amount })));

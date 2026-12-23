@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { adoptChange, forDb, loadQueue, NewChange, QueuedChange, removeChange, retryChange, saveOrQueue, sendMineAnyway, SaveOutcome, sendQueue, SendResult } from './queue';
+import { addSameName, adoptChange, forDb, loadQueue, NewChange, QueuedChange, removeChange, retryChange, saveOrQueue, sendMineAnyway, SaveOutcome, sendQueue, SendResult } from './queue';
 import { useAppForeground } from './useAppForeground';
 import { useOdoo } from './useOdoo';
 
@@ -16,6 +16,8 @@ interface QueueApi {
   save: (change: NewChange) => Promise<SaveOutcome>;
   sendNow: () => Promise<SendResult | null>;
   retry: (id: string) => Promise<void>;
+  /** Odoo has one with the same name; add this one too. */
+  addAnyway: (id: string) => Promise<void>;
   /** Send a change another person made, as the person signed in now. */
   sendAsMe: (id: string) => Promise<void>;
   /** The record changed in Odoo; send this one over it. */
@@ -30,7 +32,7 @@ const Ctx = createContext<QueueApi | null>(null);
  * to the screen, and every minute while anything is waiting.
  */
 export function QueueProvider({ children }: { children: ReactNode }) {
-  const { client, db, offline, refresh, keyExpired } = useOdoo();
+  const { client, db, offline, keyExpired } = useOdoo();
   const [items, setItems] = useState<QueuedChange[]>([]);
   const [sending, setSending] = useState(false);
   const [last, setLast] = useState<SendResult | null>(null);
@@ -52,7 +54,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       setSending(true);
       try {
         // Signed in from saved details without signal: check Odoo is back first.
-        if (offline) await refresh();
+        if (offline && !(await client.ping())) return null;
         const r = await sendQueue(client, AsyncStorage, db, Date.now(), true);
         setLast(r);
         if (r.loginNeeded) keyExpired();
@@ -65,7 +67,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     })();
     running.current = run;
     return run;
-  }, [client, db, offline, refresh, reload, keyExpired]);
+  }, [client, db, offline, reload, keyExpired]);
 
   // Send after signing in, and when signal comes back.
   useEffect(() => {
@@ -115,6 +117,15 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     [reload, sendNow],
   );
 
+  const addAnyway = useCallback(
+    async (id: string) => {
+      await addSameName(AsyncStorage, id);
+      await reload();
+      sendNow();
+    },
+    [reload, sendNow],
+  );
+
   const retry = useCallback(
     async (id: string) => {
       await retryChange(AsyncStorage, id);
@@ -132,7 +143,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     [reload],
   );
 
-  const api = useMemo(() => ({ items, sending, last, save, sendNow, retry, sendAsMe, sendMine, remove }), [items, sending, last, save, sendNow, retry, sendAsMe, sendMine, remove]);
+  const api = useMemo(() => ({ items, sending, last, save, sendNow, retry, sendAsMe, sendMine, addAnyway, remove }), [items, sending, last, save, sendNow, retry, sendAsMe, sendMine, addAnyway, remove]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
 

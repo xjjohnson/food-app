@@ -1,3 +1,4 @@
+import { isNoSignal } from '../lib/odoo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen } from '../components/ui';
 import { checkInChanges, checkOutChanges, findMarketPlace, loadStockAt } from '../lib/marketStock';
@@ -21,14 +22,14 @@ function useMarketStock() {
   const { client, offline } = useOdoo();
   const [state, setState] = useState<{ market: Place; inMarket: PlaceStock[]; main: PlaceStock[] } | null | false>(null);
   const load = useCallback(async () => {
-    if (!client || offline) return setState(false);
+    if (!client || offline) return setState((s) => s || false);
     const market = await findMarketPlace(client);
     if (!market) return setState(false);
     const s = await loadStockAt(client, market);
     setState({ market, inMarket: s.market, main: s.main });
   }, [client, offline]);
   useEffect(() => {
-    load().catch(() => setState(false));
+    load().catch((e) => setState((s) => (isNoSignal(e) && s) || false));
   }, [load]);
   return { state, load };
 }

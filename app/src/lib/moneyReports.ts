@@ -7,6 +7,7 @@
  *
  * Kept free of React; the client is passed in.
  */
+import { dayEnd, dayStart } from './dates';
 import { loadMoney, MoneyRow } from './money';
 import type { OdooClient } from './odoo';
 import { rangeDays, Range } from './reports';
@@ -70,7 +71,7 @@ export async function loadCashDates(c: Client, from: string, to: string): Promis
   const pays = (await c.call('account.payment', 'search_read', [[['date', '>=', from], ['date', '<=', to], ['state', 'in', ['paid', 'in_process', 'posted']]]], { fields: ['journal_id', 'amount', 'payment_type'] })) as Record<string, unknown>[];
   for (const p of pays) add(m2o(p.journal_id)[1] || 'Other', p.payment_type === 'inbound' ? num(p.amount) : 0, p.payment_type === 'outbound' ? num(p.amount) : 0);
   try {
-    const pos = (await c.call('pos.payment', 'search_read', [[['payment_date', '>=', `${from} 00:00:00`], ['payment_date', '<=', `${to} 23:59:59`]]], { fields: ['payment_method_id', 'amount'] })) as Record<string, unknown>[];
+    const pos = (await c.call('pos.payment', 'search_read', [[['payment_date', '>=', dayStart(from)], ['payment_date', '<=', dayEnd(to)]]], { fields: ['payment_method_id', 'amount'] })) as Record<string, unknown>[];
     for (const p of pos) add(`Market: ${m2o(p.payment_method_id)[1] || 'Other'}`, num(p.amount) > 0 ? num(p.amount) : 0, num(p.amount) < 0 ? -num(p.amount) : 0);
   } catch {
     // No Point of Sale.

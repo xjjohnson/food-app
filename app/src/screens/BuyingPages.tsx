@@ -1,3 +1,5 @@
+import { orKeep } from '../lib/odoo';
+import { ymd } from '../lib/dates';
 import { useEffect, useState } from 'react';
 import { Linking, Modal, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen } from '../components/ui';
@@ -123,14 +125,14 @@ export function MileageScreen() {
   const [car, setCar] = useState<Vehicle | null>(null);
   const [readings, setReadings] = useState<Reading[]>([]);
   const [value, setValue] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(ymd());
   const [msg, setMsg] = useState('');
   useInnerBack(car ? () => setCar(null) : null);
   useEffect(() => {
     if (client && !offline) loadVehicles(client).then(setCars);
   }, [client, offline]);
   useEffect(() => {
-    if (client && car) loadReadings(client, car.id).then(setReadings).catch(() => setReadings([]));
+    if (client && car) loadReadings(client, car.id).then(setReadings).catch((e) => setReadings(orKeep(e, [])));
   }, [client, car, msg]);
   if (!roles.owner)
     return (

@@ -4,8 +4,9 @@
  * (due before today and not yet delivered). Customers: how many, who owes,
  * and who is past the due date.
  */
+import { localDay, ymd } from './dates';
 import { loadBoard } from './deliveryBoard';
-import type { OdooClient } from './odoo';
+import { isNoSignal, type OdooClient } from './odoo';
 
 type Client = Pick<OdooClient, 'call'>;
 
@@ -25,7 +26,7 @@ export interface CustomerStatus {
   overdue: number;
 }
 
-const startOfDay = (now: Date) => now.toISOString().slice(0, 10);
+const startOfDay = (now: Date) => ymd(now);
 
 /** Counts from the sold board: Odoo's own delivery steps. */
 export async function loadOrderStatus(c: Client, now = new Date()): Promise<OrderStatus> {
@@ -38,7 +39,7 @@ export async function loadOrderStatus(c: Client, now = new Date()): Promise<Orde
     toPack: rows.filter((r) => r.step === 'pack' && !r.short).length,
     needs: rows.filter((r) => r.step === 'pack' && r.short).length,
     notPaid: unpaid.length,
-    late: open.filter((r) => r.date.slice(0, 10) < today).length,
+    late: open.filter((r) => localDay(r.date) < today).length,
   };
 }
 
@@ -47,7 +48,8 @@ export async function loadCustomerStatus(c: Client, now = new Date()): Promise<C
   const count = async (model: string, domain: unknown[]) => {
     try {
       return (await c.call(model, 'search_count', [domain])) as number;
-    } catch {
+    } catch (e) {
+      if (isNoSignal(e)) throw e;
       return 0;
     }
   };

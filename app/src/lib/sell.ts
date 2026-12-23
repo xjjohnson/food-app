@@ -9,6 +9,7 @@
  *
  * Kept free of React; the client is passed in.
  */
+import { localDay } from './dates';
 import type { Section } from './odooForm';
 import type { OdooClient } from './odoo';
 import type { NewChange } from './queue';
@@ -75,7 +76,7 @@ export interface QuoteRow {
 }
 
 const m2oName = (v: unknown) => (Array.isArray(v) ? String(v[1] ?? '') : '');
-const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) : '');
+const day = localDay;
 
 /** Open quotes and confirmed orders, newest first. */
 export async function loadQuotes(c: Client): Promise<QuoteRow[]> {

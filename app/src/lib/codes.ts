@@ -1,4 +1,5 @@
 /** Short readable codes the app makes when a person leaves one blank. */
+import { ymd } from './dates';
 import type { OdooClient } from './odoo';
 
 type Client = Pick<OdooClient, 'call'>;
@@ -34,6 +35,6 @@ export async function freeProductCode(c: Client, name: string): Promise<string> 
 
 /** A readable, steady Reference for a new recipe: PBC-2026-12-06-k4. The two last characters keep two recipes made on one day apart. */
 export function recipeCode(name: string, now = Date.now()): string {
-  const day = new Date(now).toISOString().slice(0, 10);
+  const day = ymd(new Date(now));
   return `${initials(name)}-${day}-${Math.random().toString(36).slice(2, 4)}`;
 }

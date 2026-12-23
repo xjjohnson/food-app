@@ -8,6 +8,7 @@
  *
  * Kept free of React; the client is passed in.
  */
+import { dayStart, ymd } from './dates';
 import { loadSettings, settingChange } from './appSettings';
 import type { Section } from './odooForm';
 import type { OdooClient } from './odoo';
@@ -56,8 +57,8 @@ export interface WebOrder {
 
 /** Website orders from the last few days, newest first. */
 export async function loadWebOrders(c: Client, days = 3, now = new Date()): Promise<WebOrder[]> {
-  const since = new Date(now.getTime() - days * 86400000).toISOString().slice(0, 10);
-  const rows = (await c.call('sale.order', 'search_read', [[['website_id', '!=', false], ['state', 'in', ['draft', 'sent', 'sale']], ['date_order', '>=', `${since} 00:00:00`]]], { fields: ['name', 'partner_id', 'amount_total', 'date_order', 'state'], order: 'id desc', limit: 50 })) as Record<string, unknown>[];
+  const since = dayStart(ymd(new Date(now.getTime() - days * 86400000)));
+  const rows = (await c.call('sale.order', 'search_read', [[['website_id', '!=', false], ['state', 'in', ['draft', 'sent', 'sale']], ['date_order', '>=', since]]], { fields: ['name', 'partner_id', 'amount_total', 'date_order', 'state'], order: 'id desc', limit: 50 })) as Record<string, unknown>[];
   return rows.slice().sort((a, b) => (b.id as number) - (a.id as number)).map((r) => ({ id: r.id as number, name: String(r.name), customer: Array.isArray(r.partner_id) ? String(r.partner_id[1] ?? '') : '', total: Number(r.amount_total ?? 0), date: String(r.date_order ?? '').slice(0, 16), state: String(r.state) }));
 }
 

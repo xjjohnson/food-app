@@ -1,5 +1,6 @@
+import { useCachedLoad } from '../lib/useCachedLoad';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { Row, Screen, SectionLabel, useUi } from '../components/ui';
 import { loadNeedsYou, loadSetupSteps, NeedsYou, SetupStep } from '../lib/needsYou';
@@ -48,19 +49,24 @@ export function MoreScreen() {
   const { brand, name, colors } = useBrand();
   const s = useUi();
   const who = roleNames(roles) || 'No role yet';
-  const { client, offline } = useOdoo();
-  const [people, setPeople] = useState<CustomerStatus | null>(null);
+  const { client } = useOdoo();
   const money = tabAreas('sell', roles).some((a) => a.id === 'invoices');
-  const [need, setNeed] = useState<NeedsYou | null>(null);
-  const [steps, setSteps] = useState<SetupStep[] | null>(null);
+  // The last saved numbers show at once, and stay when there is no signal; Odoo's fresh ones replace them.
+  const own = { enabled: !!client, ownerOnly: true, isOwner: roles.owner };
+  const { data: people, reload: reloadPeople } = useCachedLoad<CustomerStatus>('sell/customer-status', () => loadCustomerStatus(client!), [client], { enabled: !!client && money });
+  const { data: need, reload: reloadNeed } = useCachedLoad<NeedsYou>('more/needs-you', () => loadNeedsYou(client!), [client], own);
+  const { data: steps, reload: reloadSteps } = useCachedLoad<SetupStep[]>('more/setup-steps', () => loadSetupSteps(client!), [client], own);
+  const first = useRef(true);
   useFocusEffect(
     useCallback(() => {
-      if (client && !offline && money) loadCustomerStatus(client).then(setPeople).catch(() => undefined);
-      if (client && !offline && roles.owner) {
-        loadNeedsYou(client).then(setNeed).catch(() => undefined);
-        loadSetupSteps(client).then(setSteps).catch(() => undefined);
+      if (first.current) {
+        first.current = false;
+        return;
       }
-    }, [client, offline, money, roles.owner]),
+      reloadPeople();
+      reloadNeed();
+      reloadSteps();
+    }, [reloadPeople, reloadNeed, reloadSteps]),
   );
   return (
     <Screen title="More" back={false} testID="more-screen">

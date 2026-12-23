@@ -3,7 +3,7 @@
  * does step by step, which database it is for, and why Odoo refused it, in
  * plain language. Reads the queue only; nothing here sends or changes.
  */
-import type { QueuedChange } from './queue';
+import { SAME_NAME_WORDS, type QueuedChange } from './queue';
 
 const STEP_WORDS: Record<string, string> = {
   receive: 'Receive the delivery',
@@ -37,6 +37,7 @@ export const dbName = (db: string) => db.split('|')[1] ?? db;
 export function plainReason(error: string | undefined): string {
   const e = (error ?? '').trim();
   if (!e) return 'Odoo gave no reason.';
+  if (e === SAME_NAME_WORDS) return e;
   const l = e.toLowerCase();
   if (l.includes('access') || l.includes('not allowed') || l.includes('permission')) return `You don’t have permission for this in Odoo. Ask the owner to check your rights. (${e})`;
   if (l.includes('does not exist') || l.includes('missing record') || l.includes('has been deleted')) return `Something it needs was deleted in Odoo. (${e})`;

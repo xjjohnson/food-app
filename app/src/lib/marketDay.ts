@@ -10,6 +10,7 @@
  *
  * Kept free of React; the client is passed in.
  */
+import { localDay } from './dates';
 import type { OdooClient } from './odoo';
 
 type Client = Pick<OdooClient, 'call'>;
@@ -101,7 +102,7 @@ export async function loadDaySheet(c: Client, markets = 3): Promise<{ rows: DayS
   const ids = [...by.keys()];
   const stock = ids.length ? ((await c.call('product.product', 'read', [ids], { fields: ['qty_available'] })) as { id: number; qty_available?: number }[]) : [];
   for (const r of by.values()) r.onHand = num(stock.find((s) => s.id === r.productId)?.qty_available);
-  return { rows: [...by.values()].sort((a, b) => (b.last[0] ?? 0) - (a.last[0] ?? 0) || a.name.localeCompare(b.name)), dates: sessions.map((s) => (s.stop || s.start).slice(0, 10)) };
+  return { rows: [...by.values()].sort((a, b) => (b.last[0] ?? 0) - (a.last[0] ?? 0) || a.name.localeCompare(b.name)), dates: sessions.map((s) => localDay(s.stop || s.start)) };
 }
 
 export interface PriceRow {

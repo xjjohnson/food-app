@@ -4,8 +4,9 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
+import { dayStart, ymd } from './dates';
 import { loadRules } from './ingredients';
-import type { OdooClient } from './odoo';
+import { isNoSignal, type OdooClient } from './odoo';
 import { loadAlerting } from './stock';
 import type { RoleId, Roles } from './roles';
 import { loadBoard } from './deliveryBoard';
@@ -51,7 +52,9 @@ export async function loadToday(c: Client, roles: Roles): Promise<TodayItem[]> {
       (async () => {
         try {
           return { ...item, count: await get() };
-        } catch {
+        } catch (e) {
+          // No signal is not "nothing waiting": let the caller keep the last numbers.
+          if (isNoSignal(e)) throw e;
           // Not readable for this person: skip it.
           return null;
         }
@@ -66,7 +69,7 @@ export async function loadToday(c: Client, roles: Roles): Promise<TodayItem[]> {
   await add({ id: 'expiring', title: 'Batches close to their use-by date', area: 'stock', role: 'inventory' }, async () => (await loadAlerting(c)).length);
   await add({ id: 'low', title: 'Ingredients running low', area: 'ingredients', go: 'low', role: 'inventory' }, async () => (await loadRules(c, true)).length);
   await add({ id: 'deliveries', title: 'Deliveries to check in', area: 'ingredients', go: 'receipts', role: 'inventory' }, () => count(c, 'stock.picking', [['picking_type_code', '=', 'incoming'], ['state', '=', 'assigned']]));
-  await add({ id: 'web-new', title: 'New website orders (last 3 days)', area: 'orders', role: 'shipping' }, () => count(c, 'sale.order', [['website_id', '!=', false], ['state', '=', 'sale'], ['date_order', '>=', `${new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)} 00:00:00`]]));
+  await add({ id: 'web-new', title: 'New website orders (last 3 days)', area: 'orders', role: 'shipping' }, () => count(c, 'sale.order', [['website_id', '!=', false], ['state', '=', 'sale'], ['date_order', '>=', dayStart(ymd(new Date(Date.now() - 3 * 86400000)))]]));
   await add({ id: 'owed', title: 'Invoices not paid yet', area: 'invoices', role: 'sales' }, async () => {
     return count(c, 'account.move', [['move_type', '=', 'out_invoice'], ['state', '=', 'posted'], ['payment_state', 'in', ['not_paid', 'partial']]]);
   });

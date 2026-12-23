@@ -4,6 +4,7 @@
  * (the delivery is done in Odoo), Delivered (a note on the sale order, posted
  * from the app, because Odoo has no step for it). Read only except that note.
  */
+import { dayStart, localDay, ymd } from './dates';
 import { m2oId, type OdooClient } from './odoo';
 import { needsProduct, pickupSales } from './orders';
 import { partnerFields } from './partnerFields';
@@ -44,10 +45,9 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** Deliveries still to do (due later ones are marked), plus ones done in the last 2 days (so Delivered can be ticked). */
 export async function loadBoard(c: Client, now = new Date()): Promise<BoardOrder[]> {
-  const day = (d: Date) => d.toISOString().slice(0, 10);
-  const since = `${day(new Date(now.getTime() - 2 * 86400000))} 00:00:00`;
+  const since = dayStart(ymd(new Date(now.getTime() - 2 * 86400000)));
   // Delivered orders stay on the Not paid list until paid, so look back further for them.
-  const wide = `${day(new Date(now.getTime() - 60 * 86400000))} 00:00:00`;
+  const wide = dayStart(ymd(new Date(now.getTime() - 60 * 86400000)));
   const fields = ['name', 'origin', 'partner_id', 'state', 'scheduled_date', 'sale_id', 'date_done'];
   const open = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['assigned', 'confirmed', 'waiting']]]], { fields, order: 'scheduled_date asc, id asc', limit: 80 })) as Record<string, unknown>[];
   const recent = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', '=', 'done'], ['date_done', '>=', wide]]], { fields, order: 'scheduled_date asc, id asc', limit: 80 })) as Record<string, unknown>[];
@@ -84,7 +84,7 @@ export async function loadBoard(c: Client, now = new Date()): Promise<BoardOrder
         ...(step === 'delivered' ? { paid: paidSales.has(saleId) } : {}),
         ...(pickups.has(saleId) ? { pickup: true } : {}),
         ...(!picked && short.has(r.id as number) ? { short: true } : {}),
-        ...(!picked && str(r.scheduled_date).slice(0, 10) > day(now) ? { later: true } : {}),
+        ...(!picked && localDay(r.scheduled_date) > ymd(now) ? { later: true } : {}),
       };
     });
 }

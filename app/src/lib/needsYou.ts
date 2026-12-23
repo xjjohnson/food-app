@@ -3,9 +3,10 @@
  * what needs the owner now, and which setup steps are still open.
  * A part Odoo cannot answer is left out (or counts as 0), never guessed.
  */
+import { dayStart, ymd } from './dates';
 import { loadSettings } from './appSettings';
 import { PAY_SETTING, parsePayIds } from './deliveryPay';
-import type { OdooClient } from './odoo';
+import { isNoSignal, type OdooClient } from './odoo';
 import { loadCustomerStatus } from './sellStatus';
 
 type Client = Pick<OdooClient, 'call'>;
@@ -21,15 +22,16 @@ export interface NeedsYou {
 const count = async (c: Client, model: string, domain: unknown[]): Promise<number> => {
   try {
     return (await c.call(model, 'search_count', [domain])) as number;
-  } catch {
+  } catch (e) {
+    if (isNoSignal(e)) throw e;
     return 0;
   }
 };
 
 export async function loadNeedsYou(c: Client, now = new Date()): Promise<NeedsYou> {
-  const since = `${new Date(now.getTime() - 3 * 86400000).toISOString().slice(0, 10)} 00:00:00`;
+  const since = dayStart(ymd(new Date(now.getTime() - 3 * 86400000)));
   const [people, orders, carts] = await Promise.all([
-    loadCustomerStatus(c, now).catch(() => ({ customers: 0, owe: 0, overdue: 0 })),
+    loadCustomerStatus(c, now),
     count(c, 'sale.order', [['website_id', '!=', false], ['state', '=', 'sale'], ['date_order', '>=', since]]),
     count(c, 'sale.order', [['is_abandoned_cart', '=', true], ['cart_recovery_email_sent', '=', false]]),
   ]);
@@ -50,7 +52,8 @@ export async function loadSetupSteps(c: Client): Promise<SetupStep[]> {
   const ask = async (model: string, domain: unknown[]): Promise<number | null> => {
     try {
       return (await c.call(model, 'search_count', [domain])) as number;
-    } catch {
+    } catch (e) {
+      if (isNoSignal(e)) throw e;
       return null;
     }
   };
@@ -63,7 +66,8 @@ export async function loadSetupSteps(c: Client): Promise<SetupStep[]> {
   let accts: number | null = null;
   try {
     accts = parsePayIds((await loadSettings(c as never))[PAY_SETTING]).length;
-  } catch {
+  } catch (e) {
+    if (isNoSignal(e)) throw e;
     accts = null;
   }
   const steps: SetupStep[] = [];

@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments, useUi } from '../components/ui';
 import { BULK_WORDS, BulkResult, groupByStep, runBulk } from '../lib/batchBulk';
@@ -7,6 +7,8 @@ import { useQueue } from '../lib/useQueue';
 import type { Palette } from '../lib/palette';
 import { batchStep, fmtQty, groupRecipes, loadBatches, loadRecipes, qtyWords, Batch, Recipe, stateLabel } from '../lib/production';
 import { groupJars, JarRow, loadExpiring, loadInStock } from '../lib/stock';
+import type { OdooClient } from '../lib/odoo';
+import { useCachedLoad } from '../lib/useCachedLoad';
 import { useOdoo } from '../lib/useOdoo';
 import { useStyles } from '../lib/useBrand';
 
@@ -64,28 +66,47 @@ export function MakeStats({ batches, testID }: { batches: Batch[] | null; testID
   );
 }
 
+/** Reads a list again each time its page comes back into view (the first read is the page's own). */
+function useReloadOnFocus(reload: () => void) {
+  const first = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (first.current) first.current = false;
+      else reload();
+    }, [reload]),
+  );
+}
+
+/** Says when a list is an older copy, or couldn't be read, so an old or missing list never looks like an empty one. */
+function LoadNote({ load, what }: { load: { data: unknown; error: unknown }; what: string }) {
+  const { offline } = useOdoo();
+  if (!offline && !load.error) return null;
+  const why = offline ? 'No signal.' : `Couldn’t read the ${what} from Odoo.`;
+  return <Body muted>{load.data ? `${why} This is what the phone saw last.` : `${why} The ${what} will show when Odoo can be reached.`}</Body>;
+}
+
+async function loadJars(c: OdooClient): Promise<JarRow[]> {
+  const [rows, soon] = await Promise.all([loadInStock(c, '', 'made'), loadExpiring(c, 14).catch(() => [])]);
+  const days = new Map<string, number>();
+  for (const l of soon) if (!days.has(l.product) || l.days < days.get(l.product)!) days.set(l.product, l.days);
+  return rows.map((r) => ({ ...r, soon: days.get(r.name) }));
+}
+
 /** Batches: stage tabs with counts, a card per batch with how far along it is. Select moves several one step at once. */
 export function MakeBatchesScreen() {
   const { client, offline } = useOdoo();
   const { save } = useQueue();
   const s = useStyles(makeStyles);
   const ui = useUi();
-  const [batches, setBatches] = useState<Batch[] | null>(null);
+  const batchesLoad = useCachedLoad<Batch[]>('make/batches', () => loadBatches(client!).then((b) => [...b.open, ...b.done]), [client], { enabled: !!client });
+  const { data: batches, reload } = batchesLoad;
+  useReloadOnFocus(reload);
   const [stage, setStage] = useState<Stage | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState('');
   const [results, setResults] = useState<BulkResult[]>([]);
-  const reload = useCallback(() => {
-    if (!client || offline) return Promise.resolve();
-    return loadBatches(client).then((b) => setBatches([...b.open, ...b.done])).catch(() => setBatches([]));
-  }, [client, offline]);
-  useFocusEffect(
-    useCallback(() => {
-      reload();
-    }, [reload]),
-  );
   const inStage = (id: Stage) => (batches ?? []).filter((b) => stageOf(b.state) === id);
   // The board opens on the first stage that has a batch.
   const active: Stage = stage ?? STAGES.find((x) => inStage(x.id).length > 0)?.id ?? 'planned';
@@ -121,7 +142,7 @@ export function MakeBatchesScreen() {
     const r = await runBulk(client, save, step, list);
     setResults(r);
     setPicked((p) => p.filter((id) => r.some((x) => x.id === id && !x.ok)));
-    await reload();
+    reload();
     setBusy('');
   };
   const failed = results.filter((r) => !r.ok);
@@ -145,6 +166,7 @@ export function MakeBatchesScreen() {
   ) : null;
   return (
     <Screen title="Batches" testID="make-batches-screen" footer={bar}>
+      <LoadNote load={batchesLoad} what="batches" />
       <Button label="Start a batch" onPress={() => router.push('/area/production?go=start')} testID="make-start-batch" />
       <View testID="make-batches">
         <Segments<Stage> options={STAGES.map((x) => ({ id: x.id, label: `${x.label} (${inStage(x.id).length})` }))} value={active} onChange={goStage} testID="make-stages" />
@@ -206,20 +228,16 @@ export function MakeBatchesScreen() {
 
 /** Recipes: one card per product, its sizes listed inside, so names stop repeating. */
 export function MakeRecipesScreen() {
-  const { client, offline } = useOdoo();
-  const [recipes, setRecipes] = useState<Recipe[] | null>(null);
+  const { client } = useOdoo();
+  const recipesLoad = useCachedLoad<Recipe[]>('make/recipes', () => loadRecipes(client!), [client], { enabled: !!client });
+  const recipes = recipesLoad.data;
   const [text, setText] = useState('');
-  useFocusEffect(
-    useCallback(() => {
-      if (!client || offline) return;
-      loadRecipes(client).then(setRecipes).catch(() => setRecipes([]));
-    }, [client, offline]),
-  );
+  useReloadOnFocus(recipesLoad.reload);
   const groups = recipes ? groupRecipes(recipes, text) : null;
   return (
     <Screen title="Recipes" testID="make-recipes-screen">
       <>
-        {offline ? <Body muted>No signal. Recipes show when the phone is back online.</Body> : null}
+        <LoadNote load={recipesLoad} what="recipes" />
         {recipes && recipes.length > 8 ? <Field label="Find a recipe" value={text} onChangeText={setText} testID="make-recipe-search" /> : null}
         <View style={{ gap: 12 }} testID="recipe-box">
           {groups?.map((g) => (
@@ -239,25 +257,17 @@ export function MakeRecipesScreen() {
 
 /** Jars in stock: one card per product, sizes as chips, empty sizes faded, low stock flagged. */
 export function MakeJarsScreen() {
-  const { client, offline } = useOdoo();
+  const { client } = useOdoo();
   const s = useStyles(makeStyles);
-  const [recipes, setRecipes] = useState<Recipe[] | null>(null);
-  const [jars, setJars] = useState<JarRow[] | null>(null);
+  const recipesLoad = useCachedLoad<Recipe[]>('make/recipes', () => loadRecipes(client!), [client], { enabled: !!client });
+  const jarsLoad = useCachedLoad<JarRow[]>('make/jars-soon', () => loadJars(client!), [client], { enabled: !!client });
+  const recipes = recipesLoad.data;
+  const jars = jarsLoad.data;
+  const reloadRecipes = recipesLoad.reload;
+  const reloadJars = jarsLoad.reload;
+  useReloadOnFocus(useCallback(() => { reloadRecipes(); reloadJars(); }, [reloadRecipes, reloadJars]));
   const [showEmpty, setShowEmpty] = useState(false);
   const [text, setText] = useState('');
-  useFocusEffect(
-    useCallback(() => {
-      if (!client || offline) return;
-      loadRecipes(client).then(setRecipes).catch(() => setRecipes([]));
-      Promise.all([loadInStock(client, '', 'made'), loadExpiring(client, 14).catch(() => [])])
-        .then(([rows, soon]) => {
-          const days = new Map<string, number>();
-          for (const l of soon) if (!days.has(l.product) || l.days < days.get(l.product)!) days.set(l.product, l.days);
-          setJars(rows.map((r) => ({ ...r, soon: days.get(r.name) })));
-        })
-        .catch(() => setJars([]));
-    }, [client, offline]),
-  );
   // Ingredients are not jars: leave out anything a recipe uses as an ingredient.
   // A jar that is also made here (for example one that goes into a gift pack) still counts as a jar.
   const madeIds = new Set((recipes ?? []).map((r) => r.productId));
@@ -265,7 +275,7 @@ export function MakeJarsScreen() {
   const shown = jars ? groupJars(jars, { ingredientIds, showEmpty, text }) : null;
   return (
     <Screen title="Jars in stock" testID="make-jars-screen">
-      {offline ? <Body muted>No signal. Stock shows when the phone is back online.</Body> : null}
+      <LoadNote load={jarsLoad} what="stock" />
       {jars && jars.length > 8 ? <Field label="Find a jar" value={text} onChangeText={setText} testID="make-jar-search" /> : null}
       <View style={{ gap: 12 }} testID="make-jars">
         {shown?.map((g) => (

@@ -9,6 +9,7 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
+import { localDay } from './dates';
 import { m2oId, type OdooClient } from './odoo';
 import type { Expect, NewChange } from './queue';
 
@@ -128,7 +129,7 @@ export async function loadDraft(c: Client, model: string, id: number, defs: Fiel
     else if (d.kind === 'many') out[d.name] = await relNames(c, d.relation!, Array.isArray(v) ? (v as number[]) : []);
     else if (d.kind === 'html') out[d.name] = typeof v === 'string' ? strip(v) : '';
     else if (d.kind === 'long' && typeof v === 'string' && looksLikeHtml(v)) out[d.name] = strip(v);
-    else if (d.kind === 'date') out[d.name] = typeof v === 'string' ? v.slice(0, 10) : '';
+    else if (d.kind === 'date') out[d.name] = localDay(v);
     else if (d.kind === 'num' || d.kind === 'whole' || d.kind === 'color') out[d.name] = v === false || v === undefined || v === null ? '' : String(v);
     else out[d.name] = typeof v === 'string' ? v : '';
   }

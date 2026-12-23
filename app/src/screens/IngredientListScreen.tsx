@@ -1,3 +1,5 @@
+import { useSteady } from '../lib/useSteady';
+import { ymd } from '../lib/dates';
 import { OdooError } from '../lib/odoo';
 import { CONFLICT_SCREEN } from '../lib/queue';
 import { useInnerBack } from '../lib/innerBack';
@@ -67,7 +69,7 @@ export function IngredientListScreen({ onBack }: { onBack: () => void }) {
   useInnerBack(open !== null ? () => { setOpen(null); setTick((n) => n + 1); } : choosing ? () => setChoosing(false) : null);
 
   // The last categories and list show at once; Odoo is read behind them.
-  const catsLoad = useCachedLoad<Named[]>('ingredients/categories', () => loadCategories(client!), [client], { enabled: !!client && !offline });
+  const catsLoad = useCachedLoad<Named[]>('ingredients/categories', () => loadCategories(client!), [client], { enabled: !!client });
   const cats: Named[] = catsLoad.data ?? [];
   useEffect(() => {
     if (catsLoad.data) {
@@ -81,7 +83,7 @@ export function IngredientListScreen({ onBack }: { onBack: () => void }) {
     const t = setTimeout(() => setQ(text), 250);
     return () => clearTimeout(t);
   }, [text]);
-  const listLoad = useCachedLoad<IngredientRow[]>(`ingredients/list/${cat?.id ?? 'all'}/${q.trim().toLowerCase()}`, () => loadIngredients(client!, cat?.id ?? null, q), [client, cat, q, tick], { enabled: !!client && !offline && cat !== undefined });
+  const listLoad = useCachedLoad<IngredientRow[]>(`ingredients/list/${cat?.id ?? 'all'}/${q.trim().toLowerCase()}`, () => loadIngredients(client!, cat?.id ?? null, q), [client, cat, q, tick], { enabled: !!client && cat !== undefined });
   const list: IngredientRow[] = listLoad.data ?? [];
   const error = listLoad.error ? `Couldn’t read ingredients from Odoo. ${why(listLoad.error)}` : '';
 
@@ -129,14 +131,14 @@ export function IngredientListScreen({ onBack }: { onBack: () => void }) {
       {list.map((i) => (
         <Row key={i.id} title={i.name} detail={`${i.variants > 1 ? `${i.variants} variants` : ''}${owner && i.variants > 1 ? ' · ' : ''}${owner ? `Cost ${money(i.cost)}` : ''}` || undefined} value={`${fmtQty(i.onHand)} ${i.unit}`.trim()} onPress={() => setOpen(i.id)} testID={`ingredient-${i.id}`} />
       ))}
-      {cat !== undefined && !list.length && !error ? <Body muted>No ingredients here yet.</Body> : null}
+      {listLoad.data && !list.length ? <Body muted>No ingredients here yet.</Body> : null}
       <Button label="Back" kind="plain" onPress={onBack} />
     </Screen>
   );
 }
 
 export function IngredientForm({ id, defaultCategory, onBack, onCreated }: { id: number | null; defaultCategory: Named | null; onBack: () => void; onCreated?: (name: string) => void }) {
-  const { client, offline } = useOdoo();
+  const { client, offline: noSignal } = useOdoo();
   const { save } = useQueue();
   const [ing, setIng] = useState<Ingredient | null>(null);
   const [cats, setCats] = useState<Named[]>([]);
@@ -156,6 +158,9 @@ export function IngredientForm({ id, defaultCategory, onBack, onCreated }: { id:
   const [busy, setBusy] = useState(false);
   const [avg, setAvg] = useState(false);
   const catId = category?.id ?? 0;
+  // What is typed stays when signal goes or comes back.
+  const typed = ing ? name !== ing.name || catId !== (ing.categoryId ?? 0) || cost !== String(ing.cost) || reference !== ing.reference || barcode !== ing.barcode || taxIds.join() !== ing.taxIds.join() : !!name;
+  const offline = useSteady(noSignal, typed);
   useEffect(() => {
     if (!client || offline || !id || !catId) {
       setAvg(false);
@@ -200,7 +205,7 @@ export function IngredientForm({ id, defaultCategory, onBack, onCreated }: { id:
     try {
       const r = await save(change);
       setNote(r.status === 'queued' ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
-      await load();
+      if (r.status !== 'queued') await load();
       return true;
     } catch (e) {
       setError(e instanceof OdooError && e.kind === 'conflict' ? CONFLICT_SCREEN : `Odoo said no: ${why(e)}`);
@@ -460,7 +465,7 @@ export function IngredientHub({ id, onBack }: { id: number; onBack: () => void }
                   setTab('vendors');
                   return;
                 }
-                const [change] = draftOrderChanges([{ productId: vids[0] ?? 0, name: ing.name, qty: Math.max(first.minQty, 1), supplierId: first.partnerId, supplier: first.vendor }], new Date().toISOString().slice(0, 10));
+                const [change] = draftOrderChanges([{ productId: vids[0] ?? 0, name: ing.name, qty: Math.max(first.minQty, 1), supplierId: first.partnerId, supplier: first.vendor }], ymd());
                 if (change && (await run(change))) setNote(`A draft order to ${first.vendor} is made. Open Buy to check and confirm it.`);
               }}
             />

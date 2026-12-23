@@ -1,3 +1,4 @@
+import { orKeep } from '../lib/odoo';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments, Sheet, useUi } from '../components/ui';
@@ -101,8 +102,8 @@ export function AttributesScreen({ templateId, productName, onBack, onChanged }:
   const attributeId = sheet?.kind === 'addValue' ? sheet.line.attributeId : mode?.kind === 'addLine' && picked ? picked.id : 0;
   useEffect(() => {
     if (!client || offline) return;
-    if (mode?.kind === 'addLine' && !picked) loadAttributes(client).then(setAttrs).catch(() => setAttrs([]));
-    if (attributeId) loadAttributeValues(client, attributeId).then(setKnown).catch(() => setKnown([]));
+    if (mode?.kind === 'addLine' && !picked) loadAttributes(client).then(setAttrs).catch((e) => setAttrs(orKeep(e, [])));
+    if (attributeId) loadAttributeValues(client, attributeId).then(setKnown).catch((e) => setKnown(orKeep(e, [])));
   }, [client, offline, mode, picked, attributeId]);
 
   const clear = () => {

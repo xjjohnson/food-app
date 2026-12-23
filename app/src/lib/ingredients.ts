@@ -11,6 +11,7 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
+import { localDay } from './dates';
 import { m2oId, type OdooClient } from './odoo';
 import type { NewChange } from './queue';
 import { searchProducts } from './stock';
@@ -90,7 +91,7 @@ export function newSupplierChange(name: string, phone: string, email: string): N
     model: 'res.partner',
     method: 'create',
     args: [{ name: name.trim(), ...(phone.trim() ? { phone: phone.trim() } : {}), ...(email.trim() ? { email: email.trim() } : {}), company_type: 'company' }],
-    already: { model: 'res.partner', domain: [['name', '=', name.trim()]] },
+    already: { model: 'res.partner', domain: [['name', '=', name.trim()]], byName: true },
   };
 }
 
@@ -308,7 +309,7 @@ export interface PurchaseRow {
 /** Recent purchase orders, newest first. */
 export async function loadPurchaseOrders(c: Pick<OdooClient, 'call'>): Promise<PurchaseRow[]> {
   const rows = (await c.call('purchase.order', 'search_read', [[]], { fields: ['name', 'partner_id', 'state', 'date_order'], order: 'id desc', limit: 30 })) as Record<string, unknown>[];
-  return rows.map((r) => ({ id: r.id as number, name: String(r.name), vendor: Array.isArray(r.partner_id) ? String(r.partner_id[1]) : '', state: String(r.state ?? ''), date: typeof r.date_order === 'string' ? r.date_order.slice(0, 10) : '' }));
+  return rows.map((r) => ({ id: r.id as number, name: String(r.name), vendor: Array.isArray(r.partner_id) ? String(r.partner_id[1]) : '', state: String(r.state ?? ''), date: localDay(r.date_order) }));
 }
 
 export const poStateLabel = (s: string) => ({ draft: 'Quote', sent: 'Quote sent', 'to approve': 'To approve', purchase: 'Ordered', done: 'Done', cancel: 'Cancelled' })[s] ?? s;

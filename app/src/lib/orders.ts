@@ -9,6 +9,7 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
+import { localDay, ymd } from './dates';
 import { m2oId, type OdooClient } from './odoo';
 import { planBatchChange } from './plan';
 import type { NewChange } from './queue';
@@ -77,7 +78,7 @@ export async function loadOrders(c: Client, allSales = false): Promise<Order[]> 
   })) as Record<string, unknown>[];
   const pickups = await pickupSales(c, rows.map((r) => m2oId(r.sale_id)).filter(Boolean));
   const short = await needsProduct(c, rows.map((r) => ({ id: r.id as number, state: String(r.state) })));
-  return rows.map((r) => ({ id: r.id as number, name: String(r.name ?? ''), origin: String(r.origin || ''), customer: nameOf(r.partner_id), state: String(r.state), date: typeof r.scheduled_date === 'string' ? r.scheduled_date.slice(0, 10) : '', ...(pickups.has(m2oId(r.sale_id)) ? { pickup: true } : {}), ...(short.has(r.id as number) ? { short: true } : {}) }));
+  return rows.map((r) => ({ id: r.id as number, name: String(r.name ?? ''), origin: String(r.origin || ''), customer: nameOf(r.partner_id), state: String(r.state), date: localDay(r.scheduled_date), ...(pickups.has(m2oId(r.sale_id)) ? { pickup: true } : {}), ...(short.has(r.id as number) ? { short: true } : {}) }));
 }
 
 export async function loadPackLines(c: Client, pickingId: number): Promise<PackLine[]> {
@@ -111,7 +112,7 @@ export async function loadLotStock(c: Client, productId: number | number[]): Pro
  * last, so they are only used when nothing else can fill the order (and are
  * marked expired). Returns what it could cover and how much is still short.
  */
-export function oldestFirst(stock: LotStock[], qty: number, today = new Date().toISOString().slice(0, 10)): { picks: LotPick[]; short: number } {
+export function oldestFirst(stock: LotStock[], qty: number, today = ymd()): { picks: LotPick[]; short: number } {
   const past = (s: LotStock) => !!s.useBy && s.useBy < today;
   const order = [...stock].sort((a, b) => Number(past(a)) - Number(past(b)) || (a.useBy || '9999-99-99').localeCompare(b.useBy || '9999-99-99') || a.lot.localeCompare(b.lot));
   const picks: LotPick[] = [];
@@ -130,7 +131,7 @@ export function oldestFirst(stock: LotStock[], qty: number, today = new Date().t
  * dropped). Each batch is held to what is on the shelf, and the total is held
  * to what the order needs, so nothing over-takes.
  */
-export function picksFromAmounts(stock: LotStock[], amounts: Record<number, number>, need: number, today = new Date().toISOString().slice(0, 10)): { picks: LotPick[]; short: number } {
+export function picksFromAmounts(stock: LotStock[], amounts: Record<number, number>, need: number, today = ymd()): { picks: LotPick[]; short: number } {
   const picks: LotPick[] = [];
   let left = need;
   for (const s of stock) {

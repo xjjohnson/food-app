@@ -88,7 +88,7 @@ function ShopStats() {
     if (!client || offline) return;
     Promise.all([loadShop(client, 'website').then((r) => r.filter((x) => x.onShop).length).catch(() => null), loadNeedsYou(client)]).then(([showing, need]) => {
       if (showing !== null) setN({ showing, orders: need.orders, carts: need.carts });
-    });
+    }).catch(() => undefined);
   }, [client, offline]);
   if (!n) return null;
   const cell = (v: number, l: string, id: string) => (
