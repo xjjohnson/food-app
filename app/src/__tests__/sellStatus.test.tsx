@@ -65,7 +65,7 @@ describe('Sell status buttons', () => {
     expect(screen.getByTestId('open-contacts')).toBeTruthy();
   });
 
-  test('Packed opens the board on Ready and To pack on To pack', async () => {
+  test('the colored boxes are the tabs: tapping one rings it, and the counts show once', async () => {
     const { odoo } = bakery();
     seed(odoo, new Date().toISOString().slice(0, 10));
     odoo.addEmployee('Tester', odoo.addUser({ login: 'role@example.com' }).id, ['owner']);
@@ -81,7 +81,12 @@ describe('Sell status buttons', () => {
     await settle();
     await fireEvent.press(screen.getByTestId('status-packed'));
     await settle();
-    expect(screen.getByTestId('board-stages-packed').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('status-packed').props.accessibilityState.selected).toBe(true);
+    expect(screen.queryByTestId('board-stages')).toBeNull();
+    expect(screen.queryByTestId('board-waiting')).toBeNull();
+    await fireEvent.press(screen.getByTestId('status-topack'));
+    expect(screen.getByTestId('status-topack').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('status-packed').props.accessibilityState.selected).toBe(false);
   });
 });
 

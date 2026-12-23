@@ -5,9 +5,10 @@ import { routeLink } from '../lib/buying';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { Body, Button, Card, ErrorText, Screen, Row, SectionLabel, Segments } from '../components/ui';
+import { Body, Button, Card, ErrorText, Screen, Row, SectionLabel, Segments, StatusButtons } from '../components/ui';
 import { useBrand } from '../lib/useBrand';
 import { BoardOrder, deliveredChange, loadBoard, mapLink, STEP_WORDS, Step } from '../lib/deliveryBoard';
+import type { OrderStatus } from '../lib/sellStatus';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 import { PhotosCard } from './PhotosCard';
@@ -22,7 +23,7 @@ const copyKey = (db: string) => `board/v1/${db}`;
 /** Stops in zip order (no zip last), so the drive and the Maps link follow a sensible route. */
 const byZip = <T extends { id: number; zip?: string | null }>(l: T[]): T[] => [...l].sort((a, z) => Number(!a.zip) - Number(!z.zip) || String(a.zip ?? '').localeCompare(String(z.zip ?? '')) || a.id - z.id);
 
-export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start, inline }: { onBack: () => void; onPack: (o: BoardOrder) => void; onWaiting?: () => void; start?: string; inline?: boolean }) {
+export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start, inline, counts }: { /** Last saved counts, shown in the boxes until the board is read. */ counts?: OrderStatus | null; onBack: () => void; onPack: (o: BoardOrder) => void; onWaiting?: () => void; start?: string; inline?: boolean }) {
   const { colors } = useBrand();
   const { client, db, offline } = useOdoo();
   const { save, items } = useQueue();
@@ -182,13 +183,28 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
     );
   };
 
+  // On the Sell page the colored boxes are the tabs, so each count shows once.
+  const boxes = (
+    <StatusButtons
+      testID="order-status"
+      on={{ pack: 'status-topack', packed: 'status-packed', delivered: 'status-notpaid' }[mode]}
+      items={[
+        { label: 'Packed', count: list ? count('packed') : (counts?.packed ?? null), tone: 'good', onPress: () => setStage('packed'), testID: 'status-packed' },
+        { label: 'To pack', count: list ? count('pack') : (counts?.toPack ?? null), tone: 'warn', onPress: () => setStage('pack'), testID: 'status-topack' },
+        { label: 'Not paid', count: list ? count('delivered') : (counts?.notPaid ?? null), tone: 'warn', onPress: () => setStage('delivered'), testID: 'status-notpaid' },
+        { label: 'Waiting for stock', count: list ? needsCount : (counts?.needs ?? null), tone: 'bad', onPress: () => onWaiting?.(), testID: 'status-waiting' },
+      ]}
+    />
+  );
+
   const content = (
     <>
+      {inline ? boxes : null}
       {fromPhone ? <Body muted>No signal. Showing what the phone saw last.</Body> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {!list ? <Body muted>{busy ? 'Loading…' : 'Nothing to show yet. Connect to Odoo to load the board.'}</Body> : null}
       {list && !list.length ? <Body muted>No deliveries or pickups for today.</Body> : null}
-      {list && list.length ? (
+      {!inline && list && list.length ? (
         <View style={{ flexDirection: 'row', backgroundColor: colors.tint, borderRadius: 14, padding: 4 }} testID="board-stages" accessibilityRole="radiogroup">
           {modes.map((m) => {
             const on = m === mode;
@@ -241,7 +257,7 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
           </View>
         );
       }) : null}
-      {onWaiting ? <Row title="Waiting for stock" detail={needsCount ? `${needsCount} ${needsCount === 1 ? 'order needs' : 'orders need'} product first. Add it to what to make.` : 'Orders that can’t be packed yet, and what to make'} badge={needsCount} onPress={onWaiting} testID="board-waiting" /> : null}
+      {onWaiting && !inline ? <Row title="Waiting for stock" detail={needsCount ? `${needsCount} ${needsCount === 1 ? 'order needs' : 'orders need'} product first. Add it to what to make.` : 'Orders that can’t be packed yet, and what to make'} badge={needsCount} onPress={onWaiting} testID="board-waiting" /> : null}
       <Pressable onPress={load} accessibilityRole="button" accessibilityLabel="Refresh" style={{ alignItems: 'center', padding: 12 }}>
         <Text style={{ fontSize: 15, color: colors.muted }}>{busy ? 'Refreshing…' : 'Refresh'}</Text>
       </Pressable>

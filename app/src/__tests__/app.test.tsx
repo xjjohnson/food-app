@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { dbId, setDbKind } from '../lib/dbSwitch';
 import { setPretendOffline } from '../lib/devFlags';
@@ -157,11 +157,22 @@ describe('the whole app', () => {
 });
 
 describe('the plus button', () => {
-  test('shows a baker only the batch button on Today, and no plus button there', async () => {
+  test('sits in the top corner of every tab and offers a baker only a batch', async () => {
     await signedInAs('baker@example.com');
     await renderRouter('src/app', { initialUrl: '/' });
     await settle();
-    expect(screen.queryByTestId('plus-button')).toBeNull();
+    expect(within(screen.getByTestId('tab-bar')).queryByTestId('plus-button')).toBeNull();
+    for (const tab of ['tab-index', 'tab-make', 'tab-more']) {
+      await fireEvent.press(screen.getByTestId(tab));
+      await settle();
+      expect(screen.getByTestId('open-search-top')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('plus-button'));
+      expect(screen.getByTestId('plus-batch')).toBeTruthy();
+      expect(screen.queryByTestId('plus-quote')).toBeNull();
+      await fireEvent.press(screen.getByTestId('plus-shade'));
+    }
+    await fireEvent.press(screen.getByTestId('tab-index'));
+    await settle();
     expect(screen.getByTestId('today-quick-batch')).toBeTruthy();
     expect(screen.queryByTestId('today-quick-quote')).toBeNull();
     expect(screen.queryByTestId('today-quick-bought')).toBeNull();

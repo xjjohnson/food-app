@@ -1,3 +1,4 @@
+import { TabTools } from '../components/TabTools';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { useCachedLoad } from '../lib/useCachedLoad';
@@ -42,7 +43,7 @@ export function MakeScreen() {
   const products = new Set((recipes ?? []).map((r) => r.name.replace(/\s*\([^()]*\)\s*$/, ''))).size;
 
   return (
-    <Screen title="Make" back={false} testID="tab-screen-make">
+    <Screen title="Make" back={false} right={<TabTools />} testID="tab-screen-make">
       {has('production') ? <Button label="Start a batch" onPress={() => router.push('/area/production?go=start')} testID="make-start-batch" /> : null}
       {has('production') ? <MakeStats batches={batches} testID="make-stats" /> : null}
       <SectionLabel>Your kitchen</SectionLabel>
