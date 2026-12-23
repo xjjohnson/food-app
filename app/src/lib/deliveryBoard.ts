@@ -49,8 +49,8 @@ export async function loadBoard(c: Client, now = new Date()): Promise<BoardOrder
   // Delivered orders stay on the Not paid list until paid, so look back further for them.
   const wide = dayStart(ymd(new Date(now.getTime() - 60 * 86400000)));
   const fields = ['name', 'origin', 'partner_id', 'state', 'scheduled_date', 'sale_id', 'date_done'];
-  const open = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['assigned', 'confirmed', 'waiting']]]], { fields, order: 'scheduled_date asc, id asc', limit: 80 })) as Record<string, unknown>[];
-  const recent = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', '=', 'done'], ['date_done', '>=', wide]]], { fields, order: 'scheduled_date asc, id asc', limit: 80 })) as Record<string, unknown>[];
+  const open = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', 'in', ['assigned', 'confirmed', 'waiting']]]], { fields, order: 'scheduled_date asc, id asc', limit: 500 })) as Record<string, unknown>[];
+  const recent = (await c.call('stock.picking', 'search_read', [[['picking_type_code', '=', 'outgoing'], ['state', '=', 'done'], ['date_done', '>=', wide]]], { fields, order: 'date_done desc, id desc', limit: 500 })) as Record<string, unknown>[];
   const rows = [...open, ...recent].sort((a, b) => String(a.scheduled_date).localeCompare(String(b.scheduled_date)));
   if (!rows.length) return [];
   const partnerIds = [...new Set(rows.map((r) => m2oId(r.partner_id)).filter(Boolean))];
