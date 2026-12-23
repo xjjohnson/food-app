@@ -8,6 +8,7 @@
  *
  * Kept free of React; the client is passed in.
  */
+import { dayEnd, dayStart, localDay, ymd } from './dates';
 import type { OdooClient } from './odoo';
 
 type Client = Pick<OdooClient, 'call'>;
@@ -20,7 +21,6 @@ export const RANGES: { id: Range; label: string }[] = [
   { id: 'year', label: 'Year' },
 ];
 
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** First and last day (YYYY-MM-DD) of a range. */
 export function rangeDays(r: Range, now = new Date()): { from: string; to: string } {
@@ -66,7 +66,7 @@ export async function loadSold(c: Client, from: string, to: string): Promise<Sol
   }
   const fields = (await c.call('sale.report', 'fields_get', [], { attributes: ['string'] })) as Record<string, unknown>;
   const hasMargin = 'margin' in fields;
-  const sales = (await c.call('sale.report', 'search_read', [[['date', '>=', `${from} 00:00:00`], ['date', '<=', `${to} 23:59:59`], ['state', 'in', ['sale', 'done']]]], { fields: ['product_id', 'product_uom_qty', 'price_subtotal', ...(hasMargin ? ['margin'] : [])] })) as Record<string, unknown>[];
+  const sales = (await c.call('sale.report', 'search_read', [[['date', '>=', dayStart(from)], ['date', '<=', dayEnd(to)], ['state', 'in', ['sale', 'done']]]], { fields: ['product_id', 'product_uom_qty', 'price_subtotal', ...(hasMargin ? ['margin'] : [])] })) as Record<string, unknown>[];
   for (const s of sales) {
     const [id, name] = m2o(s.product_id);
     if (!id || shipping.has(id)) continue;
@@ -76,7 +76,7 @@ export async function loadSold(c: Client, from: string, to: string): Promise<Sol
     if (hasMargin) r.margin = (r.margin ?? 0) + num(s.margin);
   }
   try {
-    const pos = (await c.call('pos.order.line', 'search_read', [[['create_date', '>=', `${from} 00:00:00`], ['create_date', '<=', `${to} 23:59:59`]]], { fields: ['product_id', 'qty', 'price_subtotal'] })) as Record<string, unknown>[];
+    const pos = (await c.call('pos.order.line', 'search_read', [[['create_date', '>=', dayStart(from)], ['create_date', '<=', dayEnd(to)]]], { fields: ['product_id', 'qty', 'price_subtotal'] })) as Record<string, unknown>[];
     for (const s of pos) {
       const [id, name] = m2o(s.product_id);
       if (!id) continue;
@@ -137,10 +137,10 @@ export async function loadStockValue(c: Client): Promise<StockValue> {
 export async function loadYears(c: Client, now = new Date()): Promise<{ thisYear: number[]; lastYear: number[]; year: number }> {
   const year = now.getFullYear();
   const one = async (y: number) => {
-    const rows = (await c.call('sale.report', 'search_read', [[['date', '>=', `${y}-01-01 00:00:00`], ['date', '<=', `${y}-12-31 23:59:59`], ['state', 'in', ['sale', 'done']]]], { fields: ['date', 'price_subtotal'] })) as Record<string, unknown>[];
+    const rows = (await c.call('sale.report', 'search_read', [[['date', '>=', dayStart(`${y}-01-01`)], ['date', '<=', dayEnd(`${y}-12-31`)], ['state', 'in', ['sale', 'done']]]], { fields: ['date', 'price_subtotal'] })) as Record<string, unknown>[];
     const months = new Array<number>(12).fill(0);
     for (const r of rows) {
-      const m = Number(String(r.date ?? '').slice(5, 7)) - 1;
+      const m = Number(localDay(r.date).slice(5, 7)) - 1;
       if (m >= 0 && m < 12) months[m]! += num(r.price_subtotal);
     }
     return months;
@@ -172,15 +172,15 @@ export async function loadDaily(c: Client, from: string, to: string): Promise<nu
   const days: string[] = [];
   for (let d = new Date(`${from}T12:00:00`); ymd(d) <= to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12)) days.push(ymd(d));
   const by = new Map(days.map((d) => [d, 0]));
-  const rows = (await c.call('sale.report', 'search_read', [[['date', '>=', `${from} 00:00:00`], ['date', '<=', `${to} 23:59:59`], ['state', 'in', ['sale', 'done']]]], { fields: ['date', 'price_subtotal'] })) as Record<string, unknown>[];
+  const rows = (await c.call('sale.report', 'search_read', [[['date', '>=', dayStart(from)], ['date', '<=', dayEnd(to)], ['state', 'in', ['sale', 'done']]]], { fields: ['date', 'price_subtotal'] })) as Record<string, unknown>[];
   for (const r of rows) {
-    const k = String(r.date ?? '').slice(0, 10);
+    const k = localDay(r.date);
     if (by.has(k)) by.set(k, by.get(k)! + num(r.price_subtotal));
   }
   try {
-    const pos = (await c.call('pos.order.line', 'search_read', [[['create_date', '>=', `${from} 00:00:00`], ['create_date', '<=', `${to} 23:59:59`]]], { fields: ['create_date', 'price_subtotal'] })) as Record<string, unknown>[];
+    const pos = (await c.call('pos.order.line', 'search_read', [[['create_date', '>=', dayStart(from)], ['create_date', '<=', dayEnd(to)]]], { fields: ['create_date', 'price_subtotal'] })) as Record<string, unknown>[];
     for (const r of pos) {
-      const k = String(r.create_date ?? '').slice(0, 10);
+      const k = localDay(r.create_date);
       if (by.has(k)) by.set(k, by.get(k)! + num(r.price_subtotal));
     }
   } catch {

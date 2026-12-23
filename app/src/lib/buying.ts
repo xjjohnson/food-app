@@ -6,6 +6,7 @@
  * Odoo or on the purchase screen. Mileage shows only when Fleet is installed.
  * Kept free of React; the client is passed in.
  */
+import { localDay } from './dates';
 import { loadAllergens } from './allergens';
 import { m2oId, type OdooClient } from './odoo';
 import type { NewChange } from './queue';
@@ -13,7 +14,7 @@ import type { BatchTrace } from './stock';
 
 type Client = Pick<OdooClient, 'call'>;
 
-const day = (v: unknown) => String(v ?? '').slice(0, 10);
+const day = localDay;
 const nm = (v: unknown) => (Array.isArray(v) ? String(v[1] ?? '') : '');
 
 // ---- Supplier scorecard ----

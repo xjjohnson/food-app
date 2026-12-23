@@ -5,6 +5,7 @@ import type { Draft, FieldDef, Val } from '../lib/odooForm';
 import type { NewChange } from '../lib/queue';
 import { blankRow, modelMissing, loadRows, rowChanges, rowProblems, rowTitle, type SubRow, type SubSpec } from '../lib/subRecords';
 import { useOdoo } from '../lib/useOdoo';
+import { useSteady } from '../lib/useSteady';
 import { useQueue } from '../lib/useQueue';
 import { FormFields, RelationPicker } from './FormFields';
 
@@ -27,7 +28,7 @@ export function SubRecordsEditor({ spec, domain, base, label, addLabel, canEdit 
   /** After a product is picked: other values to fill in (its unit). */
   afterPick?: (client: NonNullable<ReturnType<typeof useOdoo>['client']>, field: FieldDef, value: Val) => Promise<Draft>;
 }) {
-  const { client, offline } = useOdoo();
+  const { client, offline: noSignal } = useOdoo();
   const { save } = useQueue();
   const [before, setBefore] = useState<SubRow[] | null>(null);
   const [rows, setRows] = useState<SubRow[]>([]);
@@ -36,6 +37,8 @@ export function SubRecordsEditor({ spec, domain, base, label, addLabel, canEdit 
   const [missing, setMissing] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  // What is typed stays when signal goes or comes back.
+  const offline = useSteady(noSignal, !!before && rows !== before);
   useInnerBack(picking ? () => setPicking(null) : null);
 
   useEffect(() => {
@@ -71,7 +74,7 @@ export function SubRecordsEditor({ spec, domain, base, label, addLabel, canEdit 
     );
   }
 
-  if (offline) return <Body muted>No signal. The lines come from Odoo, so they show when the phone is back online.</Body>;
+  if (offline && !before) return <Body muted>No signal. The lines come from Odoo, so they show when the phone is back online.</Body>;
   if (missing) return <Body muted>{spec.missingNote}</Body>;
   return (
     <>

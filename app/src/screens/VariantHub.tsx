@@ -1,3 +1,4 @@
+import { orKeep } from '../lib/odoo';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -52,7 +53,7 @@ export function VariantHub({ variantId, productName, lots, recipes, onChanged }:
     loadSizeValues(client, variantId).then(setValues);
     loadStockInfo(client, [variantId]).then(setStock).catch(() => undefined);
     loadMadeBatches(client, [variantId]).then(setMade).catch(() => undefined);
-    loadMoveHistory(client, variantId).then(setHistory).catch(() => setHistory([]));
+    loadMoveHistory(client, variantId).then(setHistory).catch((e) => setHistory(orKeep(e, [])));
   }, [client, offline, variantId]);
 
   const mine = recipes.filter((r) => r.productId === variantId);

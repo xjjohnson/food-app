@@ -1,3 +1,6 @@
+import { useCachedLoad } from '../lib/useCachedLoad';
+import { orKeep } from '../lib/odoo';
+import { ymd } from '../lib/dates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { draftOrderChanges } from '../lib/buying';
 import { useRouter } from 'expo-router';
@@ -37,16 +40,14 @@ function Plan({ recipes, tab, setTab, onBack }: TabProps) {
   const needs = useMemo(() => planNeeds(plan), [plan]);
 
   useEffect(() => {
-    if (!client || offline || !needs.length) {
-      setRows([]);
-      return;
-    }
+    if (!needs.length) setRows([]);
+    if (!client || offline || !needs.length) return;
     loadNeedRows(client, needs).then(setRows).catch((e) => setError(`Couldn’t read stock. ${why(e)}`));
   }, [client, offline, needs]);
 
   useEffect(() => {
     if (!client || offline) return;
-    loadPlanned(client, recipes).then(setSaved).catch(() => setSaved([]));
+    loadPlanned(client, recipes).then(setSaved).catch((e) => setSaved(orKeep(e, [])));
   }, [client, offline, recipes, note]);
 
   const run = async (make: (p: PlanLine) => ReturnType<typeof planBatchChange>, done: string) => {
@@ -118,7 +119,7 @@ function Plan({ recipes, tab, setTab, onBack }: TabProps) {
         {recipes.map((r) => (
           <Row key={r.id} title={r.name} detail={`Makes ${qtyWords(r.makes, r.unit)}`} onPress={() => setAdding(r)} testID={`plan-recipe-${r.id}`} />
         ))}
-        {!recipes.length ? <Body muted>No recipes yet.</Body> : null}
+        {!recipes.length ? <Body muted>{offline ? 'No signal, and this phone has not seen the recipes yet.' : 'No recipes yet.'}</Body> : null}
       </Card>
       <Button label="Back" kind="plain" onPress={onBack} />
     </Screen>
@@ -127,22 +128,19 @@ function Plan({ recipes, tab, setTab, onBack }: TabProps) {
 
 function Shopping({ recipes, tab, setTab, onBack }: TabProps) {
   const { client, db, offline } = useOdoo();
-  const [list, setList] = useState<ShopRow[] | null>(null);
+  // Used in the shop, where signal is often bad: the last list shows until Odoo gives a fresh one.
+  const { data: list, error: loadError } = useCachedLoad<ShopRow[]>(
+    'make/shopping-list',
+    async () => loadShoppingList(client!, await loadNeedRows(client!, planNeeds(await loadPlanned(client!, recipes)))),
+    [client, recipes],
+    { enabled: !!client },
+  );
   const [ticked, setTicked] = useState<number[]>([]);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const { save } = useQueue();
   const router = useRouter();
   const [made, setMade] = useState(false);
-
-  useEffect(() => {
-    if (!client || offline) return;
-    (async () => {
-      const planned = await loadPlanned(client, recipes);
-      const rows = await loadNeedRows(client, planNeeds(planned));
-      setList(await loadShoppingList(client, rows));
-    })().catch((e) => setError(`Couldn’t build the list from Odoo. ${why(e)}`));
-  }, [client, offline, recipes]);
 
   useEffect(() => {
     if (!db) return;
@@ -159,7 +157,8 @@ function Shopping({ recipes, tab, setTab, onBack }: TabProps) {
   return (
     <Screen title="Shopping list" testID="shop-screen">
       <Segments options={TABS} value={tab} onChange={setTab} testID="plan-tabs" />
-      {offline ? <Body muted>No signal. The list is made from Odoo, so it shows when the phone is back online.</Body> : null}
+      {offline ? <Body muted>{list ? 'No signal. This is the last list the phone saw.' : 'No signal. The list is made from Odoo, so it shows when the phone is back online.'}</Body> : null}
+      {loadError && !offline ? <ErrorText>{`Couldn’t build the list from Odoo. ${why(loadError)}`}</ErrorText> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {list && !list.length ? <Body muted>Nothing to buy: the planned batches have what they need and nothing is running low.</Body> : null}
       {groups.map((g) => (
@@ -177,7 +176,7 @@ function Shopping({ recipes, tab, setTab, onBack }: TabProps) {
           onPress={async () => {
             setMsg('');
             const chosen = list.some((r) => ticked.includes(r.productId)) ? list.filter((r) => ticked.includes(r.productId)) : list;
-            const changes = draftOrderChanges(chosen.map((r) => ({ productId: r.productId, name: r.name, qty: r.buy, supplierId: r.supplierId ?? 0, supplier: r.supplier, uomId: r.uomId })), new Date().toISOString().slice(0, 10));
+            const changes = draftOrderChanges(chosen.map((r) => ({ productId: r.productId, name: r.name, qty: r.buy, supplierId: r.supplierId ?? 0, supplier: r.supplier, uomId: r.uomId })), ymd());
             if (!changes.length) return setMsg('No item has a usual supplier yet, so there is nothing to order.');
             try {
               let queued = false;

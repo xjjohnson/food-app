@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onDevFlags, rolePreview } from './devFlags';
 import { log } from './log';
 import { MyRoles, NO_ROLES, readMyRoles, Roles } from './roles';
@@ -40,6 +40,7 @@ export function RolesProvider({ children }: { children: ReactNode }) {
   useEffect(() => onDevFlags(() => tick((n) => n + 1)), []);
 
   const uid = client?.session.uid ?? 0;
+  const forUid = useRef(0);
 
   const reload = useCallback(async () => {
     if (!client) return;
@@ -60,8 +61,13 @@ export function RolesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    setMine(null);
-    if (!uid) return;
+    if (!uid) {
+      setMine(null);
+      return;
+    }
+    // Losing or finding signal is not a new person: only a different one clears what is shown.
+    if (forUid.current !== uid) setMine(null);
+    forUid.current = uid;
     (async () => {
       // The saved roles first, so screens show at once (and without signal).
       try {

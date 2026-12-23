@@ -1,3 +1,4 @@
+import { orKeep } from '../lib/odoo';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, MiniButton, Row, Screen, SectionLabel, Segments, Sheet, useUi } from '../components/ui';
@@ -53,11 +54,11 @@ export function WastePage({ onBack }: { onBack: () => void }) {
     const t = setTimeout(() => setQ(text), 250);
     return () => clearTimeout(t);
   }, [text]);
-  const { data: rows, error: loadError } = useCachedLoad<InStockRow[]>(`stock/waste/${kind}/${q.trim().toLowerCase()}`, () => loadInStock(client!, q, kind), [client, q, kind], { enabled: !!client && !offline });
+  const { data: rows, error: loadError } = useCachedLoad<InStockRow[]>(`stock/waste/${kind}/${q.trim().toLowerCase()}`, () => loadInStock(client!, q, kind), [client, q, kind], { enabled: !!client });
   useEffect(() => {
     if (!client || offline) return;
-    loadExpiring(client, 7).then(setSoon).catch(() => setSoon([]));
-    loadRecentWaste(client).then(setRecent).catch(() => setRecent([]));
+    loadExpiring(client, 7).then(setSoon).catch((e) => setSoon(orKeep(e, [])));
+    loadRecentWaste(client).then(setRecent).catch((e) => setRecent(orKeep(e, [])));
   }, [client, offline, tick]);
 
   const groups: CountGroup[] = rows ? groupForCount(rows) : [];

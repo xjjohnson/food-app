@@ -6,6 +6,7 @@ import { useOdooIfAny } from './useOdoo';
 /**
  * Shows the last saved answer at once, then reads Odoo in the background and
  * swaps in the fresh answer (and saves it for next time).
+ * Without signal the saved answer stays on screen; only `data` null means nothing is known.
  * `key` names the data (include search words and filters). Pass `enabled` false to wait.
  * `ownerOnly` data is only saved and shown when `ownerOnly` is true for this person.
  */
@@ -20,6 +21,7 @@ export function useCachedLoad<T>(key: string, load: () => Promise<T>, deps: Depe
   const loadRef = useRef(load);
   loadRef.current = load;
   const enabled = opts.enabled !== false;
+  const offline = !!odoo?.offline;
   const allowed = !opts.ownerOnly || !!opts.isOwner;
 
   useEffect(() => {
@@ -31,6 +33,11 @@ export function useCachedLoad<T>(key: string, load: () => Promise<T>, deps: Depe
         if (alive && c !== null) setData((cur) => cur ?? c);
       });
     }
+    // No signal: the last saved answer is what there is. It is read again when signal is back.
+    if (offline)
+      return () => {
+        alive = false;
+      };
     setRefreshing(true);
     loadRef
       .current()
@@ -46,7 +53,7 @@ export function useCachedLoad<T>(key: string, load: () => Promise<T>, deps: Depe
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, db, uid, enabled, allowed, tick, ...deps]);
+  }, [key, db, uid, enabled, allowed, offline, tick, ...deps]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { data, error, refreshing, reload };

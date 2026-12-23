@@ -1,5 +1,7 @@
+import { useCachedLoad } from '../lib/useCachedLoad';
+import { orKeep } from '../lib/odoo';
 import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, SwitchRow } from '../components/ui';
 import { GenericForm } from './GenericForm';
 import { SubRecordsEditor, unitAfterProduct } from './SubRecordsEditor';
@@ -15,6 +17,7 @@ import { MoneyScreen } from './MoneyScreen';
 import { BoughtScreen } from './BoughtScreen';
 import { PoActions } from './PoActions';
 import { useOdoo } from '../lib/useOdoo';
+import { useSteady } from '../lib/useSteady';
 import { useQueue } from '../lib/useQueue';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -126,14 +129,9 @@ export function IngredientsScreen({ go }: { go?: string } = {}) {
 
 function ShoppingPage({ onBack }: { onBack: () => void }) {
   const { client, offline } = useOdoo();
-  const [recipes, setRecipes] = useState<Awaited<ReturnType<typeof loadRecipes>> | null>(null);
-  useEffect(() => {
-    if (!client || offline) {
-      setRecipes([]);
-      return;
-    }
-    loadRecipes(client).then(setRecipes).catch(() => setRecipes([]));
-  }, [client, offline]);
+  const { data, error } = useCachedLoad('make/recipes', () => loadRecipes(client!), [client], { enabled: !!client });
+  const none = useMemo(() => [], []);
+  const recipes = data ?? (offline || error ? none : null);
   if (!recipes) return <Screen title="Shopping list"><Body muted>Loading…</Body></Screen>;
   return <PlanScreen recipes={recipes} start="shop" onBack={onBack} />;
 }
@@ -147,7 +145,7 @@ function PoLinesPreview({ id, onEdit, onCheckIn }: { id: number; onEdit: () => v
     client
       .call('purchase.order.line', 'search_read', [[['order_id', '=', id]]], { fields: ['product_id', 'name', 'product_qty', 'price_unit'], order: 'id asc' })
       .then((rows) => setLines((rows as Record<string, unknown>[]).map((r) => ({ id: r.id as number, name: Array.isArray(r.product_id) ? String(r.product_id[1] ?? '') : String(r.name ?? ''), qty: Number(r.product_qty ?? 0), price: Number(r.price_unit ?? 0) }))))
-      .catch(() => setLines([]));
+      .catch((e) => setLines(orKeep(e, [])));
   }, [client, offline, id]);
   return (
     <>
@@ -452,9 +450,11 @@ function Receipts({ onBack, onOpen }: { onBack: () => void; onOpen: (r: Receipt)
 }
 
 function CheckIn({ receipt, onBack }: { receipt: Receipt; onBack: () => void }) {
-  const { client, offline } = useOdoo();
+  const { client, offline: noSignal } = useOdoo();
   const { save } = useQueue();
   const [lines, setLines] = useState<ReceiptLine[] | null>(null);
+  // What is typed stays when signal goes or comes back.
+  const offline = useSteady(noSignal, !!lines);
   const [qty, setQty] = useState<Record<number, string>>({});
   const [lot, setLot] = useState<Record<number, string>>({});
   const [useBy, setUseBy] = useState<Record<number, string>>({});

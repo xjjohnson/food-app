@@ -60,7 +60,7 @@ export function newProductChange(v: { name: string; price: number; shelfLife: nu
     model: 'product.template',
     method: 'create',
     args: [{ name: v.name.trim(), list_price: v.price, sale_ok: true, ...(hasShelfLife && v.shelfLife !== null ? { expiration_time: v.shelfLife } : {}) }],
-    already: { model: 'product.template', domain: [['name', '=', v.name.trim()]] },
+    already: { model: 'product.template', domain: [['name', '=', v.name.trim()]], byName: true },
   };
 }
 
@@ -117,7 +117,7 @@ export const newContactChange = (v: { name: string; phone: string; email: string
   model: 'res.partner',
   method: 'create',
   args: [{ name: v.name.trim(), ...(v.phone.trim() ? { phone: v.phone.trim() } : {}), ...(v.email.trim() ? { email: v.email.trim() } : {}) }],
-  already: { model: 'res.partner', domain: [['name', '=', v.name.trim()]] },
+  already: { model: 'res.partner', domain: [['name', '=', v.name.trim()]], byName: true },
 });
 
 // ----------------------------------------------------------------- batches

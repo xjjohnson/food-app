@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { setDbKind } from '../lib/dbSwitch';
-import { ODOO_STORAGE_KEY } from '../lib/odoo';
+import { ODOO_STORAGE_KEY, toOdooTime } from '../lib/odoo';
 import { TABS } from '../lib/tabs';
 import { forgetStarted } from '../screens/ProductionScreen';
 import { deviceSecrets } from '../lib/secrets';
@@ -122,8 +122,7 @@ describe('Money and reports', () => {
   test('opens on this month’s numbers, from Odoo’s own totals', async () => {
     const { odoo } = bakery();
     const jelly = odoo.create('product.product', { name: 'Grape jelly', display_name: 'Grape jelly', sale_ok: true, standard_price: 2, list_price: 6 });
-    const today = new Date().toISOString().slice(0, 10);
-    odoo.create('sale.report', { product_id: [jelly, 'Grape jelly'], product_uom_qty: 5, price_subtotal: 30, date: `${today} 10:00:00`, state: 'sale' });
+    odoo.create('sale.report', { product_id: [jelly, 'Grape jelly'], product_uom_qty: 5, price_subtotal: 30, date: toOdooTime(Date.now()), state: 'sale' });
     await open(odoo, '/', 'Owner');
     await fireEvent.press(screen.getByTestId('tab-more'));
     await settle();

@@ -5,13 +5,14 @@
  * The app works out no price, tax, cost or margin. Cost fields are read only
  * for the owner (`owner` true); other roles never ask Odoo for them.
  */
+import { localDay } from './dates';
 import type { OdooClient } from './odoo';
 
 type Client = Pick<OdooClient, 'call'>;
 
 const num = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0);
 const name2 = (v: unknown) => (Array.isArray(v) ? String(v[1] ?? '') : '');
-const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) : '');
+const day = localDay;
 
 export type ProductFilter = 'all' | 'sellall' | 'sold' | 'pos' | 'off' | 'ingredients' | 'archived';
 

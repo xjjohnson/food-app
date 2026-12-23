@@ -10,6 +10,6 @@ describe('codes', () => {
     expect(nextCode('PBC', [])).toBe('PBC-01');
   });
   it('makes a readable recipe code', () => {
-    expect(recipeCode('Peanut Butter Cookies', Date.UTC(2026, 11, 6))).toMatch(/^PBC-2026-12-06-[a-z0-9]{2}$/);
+    expect(recipeCode('Peanut Butter Cookies', new Date(2026, 11, 6, 21).getTime())).toMatch(/^PBC-2026-12-06-[a-z0-9]{2}$/);
   });
 });

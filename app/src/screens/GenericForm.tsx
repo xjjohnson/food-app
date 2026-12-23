@@ -9,6 +9,7 @@ import { allFields, blankValue, changedValues, formProblems, expectFor, loadDraf
 import { OdooError } from '../lib/odoo';
 import type { NewChange } from '../lib/queue';
 import { useOdoo } from '../lib/useOdoo';
+import { useSteady } from '../lib/useSteady';
 import { useQueue } from '../lib/useQueue';
 import { FormFields, RelationPicker } from './FormFields';
 
@@ -53,7 +54,7 @@ export interface GenericFormProps {
  * pickers for linked records. Fields this Odoo doesn't have are left out.
  */
 export function GenericForm({ model, recordId, title, sections: all, required = [], uniqueField = 'name', defaults = {}, noun, extraTabs = [], onCreated, saveLabel, onBack, embedded, testID }: GenericFormProps) {
-  const { client, offline } = useOdoo();
+  const { client, offline: noSignal } = useOdoo();
   const { save } = useQueue();
   const [sections, setSections] = useState<Section[]>([]);
   const [before, setBefore] = useState<Draft | null>(null);
@@ -65,6 +66,8 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [avgCost, setAvgCost] = useState(false);
+  // What is typed stays when signal goes or comes back.
+  const offline = useSteady(noSignal, !!before && draft !== before);
   useInnerBack(picking ? () => setPicking(null) : null);
   const categoryId = ((draft.categ_id as { id?: number } | null | undefined)?.id) ?? 0;
   useEffect(() => {
@@ -148,9 +151,13 @@ export function GenericForm({ model, recordId, title, sections: all, required = 
         if (!vals.default_code) delete vals.default_code;
       }
       const uniq = vals[uniqueField];
+      // A new order has no name to look for, so it carries a token: sent twice over a weak signal, it is still made once.
+      const token = `food-app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const byToken = typeof uniq !== 'string' && ['sale.order', 'purchase.order'].includes(model) && !vals.origin;
+      const already = typeof uniq === 'string' ? { model, domain: [[uniqueField, '=', uniq]], ...(uniqueField === 'name' ? { byName: true } : {}) } : byToken ? { model, domain: [['origin', '=', token]] } : null;
       const change: NewChange = recordId
         ? { label: `${noun} ${label}`, model, method: 'write', args: [[recordId], vals], ...(!force && expectFor(model, recordId, before) ? { expect: expectFor(model, recordId, before)! } : {}) }
-        : { label: `New ${noun.toLowerCase()}: ${label}`, model, method: 'create', args: [vals], ...(typeof uniq === 'string' ? { already: { model, domain: [[uniqueField, '=', uniq]] } } : {}) };
+        : { label: `New ${noun.toLowerCase()}: ${label}`, model, method: 'create', args: [byToken ? { ...vals, origin: token } : vals], ...(already ? { already } : {}) };
       const r = await save(change);
       setNote(r.status === 'queued' ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
       const madeId = !recordId && r.status === 'saved' ? (r as { result?: unknown }).result : undefined;

@@ -15,6 +15,7 @@ import { KitRow, loadKits } from '../lib/recipe';
 import { blankRecipe, BomType, copyRecipe, loadRecipe, loadVariants, isPositive, moveLine, newKey, newRecipeChange, productInfo, Recipe, recipeChanges, RecipeLine, recipeProblems, Unit } from '../lib/recipe';
 import { ProductRow, searchProducts } from '../lib/stock';
 import { useOdoo } from '../lib/useOdoo';
+import { useSteady } from '../lib/useSteady';
 import { useQueue } from '../lib/useQueue';
 import { useRoles } from '../lib/useRoles';
 import { Choose } from './IngredientListScreen';
@@ -204,10 +205,12 @@ type Section = 'lines' | 'byproducts';
 type Picking = null | { k: 'copyProduct' } | { k: 'product' } | { k: 'variant' } | { k: 'unit' } | { k: 'lineUnit'; section: Section; key: string } | { k: 'add'; section: Section };
 
 function RecipeForm({ id, kit, initial, onCopy, onBack, onProduct }: { id: number | null; kit?: boolean; initial?: Recipe; onCopy?: (r: Recipe) => void; onBack: () => void; onProduct?: (templateId: number) => void }) {
-  const { client, offline } = useOdoo();
+  const { client, offline: noSignal } = useOdoo();
   const { save } = useQueue();
   const [before, setBefore] = useState<Recipe | null>(null);
   const [draft, setDraft] = useState<Recipe>(initial ?? (kit ? { ...blankRecipe(), type: 'phantom' } : blankRecipe()));
+  // What is typed stays when signal goes or comes back.
+  const offline = useSteady(noSignal, before ? draft !== before : !!draft.templateId);
   const [units, setUnits] = useState<Unit[]>([]);
   const [variants, setVariants] = useState<Unit[]>([]);
   const [picking, setPicking] = useState<Picking>(id || initial ? null : { k: 'product' });

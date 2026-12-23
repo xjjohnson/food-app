@@ -1,3 +1,4 @@
+import { ymd } from '../lib/dates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
@@ -14,7 +15,7 @@ import { PhotosCard } from './PhotosCard';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const journalKey = (db: string) => `money/journals/${db}`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => ymd();
 
 /**
  * What to do next on a purchase order, in order: Confirm it, Check in the

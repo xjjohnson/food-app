@@ -1,3 +1,4 @@
+import { orKeep } from '../lib/odoo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -8,6 +9,7 @@ import { Checkout, handOverChanges, loadCheckout, loadFree, loadLotStock, loadOr
 import { DeliveryBoardScreen } from './DeliveryBoardScreen';
 import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
 import { useOdoo } from '../lib/useOdoo';
+import { useSteady } from '../lib/useSteady';
 import { useQueue } from '../lib/useQueue';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -55,7 +57,7 @@ export function OrdersScreen({ go }: { go?: string } = {}) {
         const list = await loadOrders(client, waiting);
         setOrders(list);
         setFromPhone(false);
-        loadToMake(client, list.filter((o) => !readyToPack(o) || o.short)).then(setToMake).catch(() => setToMake([]));
+        loadToMake(client, list.filter((o) => !readyToPack(o) || o.short)).then(setToMake).catch((e) => setToMake(orKeep(e, [])));
         if (!waiting) await AsyncStorage.setItem(copyKey(db), JSON.stringify(list));
         return;
       } catch (e) {
@@ -180,9 +182,11 @@ function LotSheet({ item, onSave, onClose }: { item: Planned; onSave: (picks: Lo
 }
 
 function PackOrder({ order, onBack }: { order: Order; onBack: () => void }) {
-  const { client, offline } = useOdoo();
+  const { client, offline: noSignal } = useOdoo();
   const { save } = useQueue();
   const [plan, setPlan] = useState<Planned[] | null>(null);
+  // What is typed stays when signal goes or comes back.
+  const offline = useSteady(noSignal, !!plan);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');

@@ -2,7 +2,7 @@ import { useInnerBack } from '../lib/innerBack';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { Body, Button, Card, Row } from '../components/ui';
-import { m2oId } from '../lib/odoo';
+import { m2oId, orKeep } from '../lib/odoo';
 import { fmtQty, loadRecipes, qtyWords, type Recipe } from '../lib/production';
 import { findPackagingField, loadLots, loadVariants, PRODUCT_SECTIONS, type LotRow, type VariantRow } from '../lib/productForm';
 import type { Section } from '../lib/odooForm';
@@ -34,13 +34,10 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
   useInnerBack(variant ? () => setVariant(null) : managing ? () => setManaging(false) : null);
 
   useEffect(() => {
-    if (!client || offline) {
-      setPackSection(null);
-      return;
-    }
+    if (!client || offline) return;
     findPackagingField(client)
       .then((f) => setPackSection(f ? { id: 'packs', title: 'Packagings', fields: [{ name: f.name, label: 'Packagings', kind: 'many', relation: f.relation, hint: 'Units this product is also sold in, like Pack of 6. New units are made in Odoo, under Inventory, Configuration, Units of Measure.' }] } : null))
-      .catch(() => setPackSection(null));
+      .catch((e) => setPackSection(orKeep(e, null)));
   }, [client, offline]);
 
   useEffect(() => {
@@ -59,7 +56,7 @@ export function ProductForm({ productId, templateId, onBack, onRecipe }: { produ
       const mine = rs.filter((r) => vs.some((v) => v.id === r.productId) || r.templateId === t);
       setRecipeList(mine);
       setRecipe(mine[0] ?? null);
-    })().catch(() => setTmplId(0));
+    })().catch((e) => setTmplId(orKeep(e, 0)));
   }, [client, offline, productId, templateId, reload]);
 
   if (variant) {

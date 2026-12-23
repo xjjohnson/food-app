@@ -7,6 +7,7 @@
  * picks a recipe for you: "Keep" on a test only opens the new-version step.
  * Kept free of React; the client is passed in.
  */
+import { dayEnd, dayStart, localDay } from './dates';
 import { type Settings, settingChange } from './appSettings';
 import type { OdooClient } from './odoo';
 import type { NewChange } from './queue';
@@ -32,7 +33,7 @@ export interface WeekBatch {
 /** Planned and open batches for the week. A batch with no day is left out. */
 export async function loadWeek(c: Client, from = new Date()): Promise<WeekBatch[]> {
   const days = weekDays(from);
-  const rows = (await c.call('mrp.production', 'search_read', [[['state', 'in', ['draft', 'confirmed', 'progress']], ['date_start', '>=', `${days[0]} 00:00:00`], ['date_start', '<=', `${days[6]} 23:59:59`]]], { fields: ['name', 'product_id', 'product_qty', 'state', 'date_start'], limit: 100 })) as Record<string, unknown>[];
+  const rows = (await c.call('mrp.production', 'search_read', [[['state', 'in', ['draft', 'confirmed', 'progress']], ['date_start', '>=', dayStart(days[0]!)], ['date_start', '<=', dayEnd(days[6]!)]]], { fields: ['name', 'product_id', 'product_qty', 'state', 'date_start'], limit: 100 })) as Record<string, unknown>[];
   return rows
     .map((r) => ({
       id: r.id as number,
@@ -40,7 +41,7 @@ export async function loadWeek(c: Client, from = new Date()): Promise<WeekBatch[
       product: Array.isArray(r.product_id) ? String(r.product_id[1] ?? '') : '',
       qty: Number(r.product_qty ?? 0),
       state: String(r.state ?? ''),
-      day: String(r.date_start ?? '').slice(0, 10),
+      day: localDay(r.date_start),
     }))
     .sort((a, z) => a.day.localeCompare(z.day) || a.id - z.id);
 }
@@ -56,7 +57,7 @@ export async function loadOtherPlanned(c: Client, from = new Date()): Promise<We
       product: Array.isArray(r.product_id) ? String(r.product_id[1] ?? '') : '',
       qty: Number(r.product_qty ?? 0),
       state: String(r.state ?? ''),
-      day: typeof r.date_start === 'string' ? r.date_start.slice(0, 10) : '',
+      day: localDay(r.date_start),
     }))
     .filter((b) => !days.includes(b.day))
     .sort((a, z) => a.id - z.id);
@@ -220,7 +221,7 @@ export interface EventRow {
 export async function loadEvents(c: Client): Promise<EventRow[]> {
   const rows = (await c.call('event.event', 'search_read', [[]], { fields: ['name', 'date_begin', 'address_id'], limit: 60 })) as Record<string, unknown>[];
   return rows
-    .map((r) => ({ id: r.id as number, name: String(r.name ?? ''), start: String(r.date_begin ?? '').slice(0, 10), place: Array.isArray(r.address_id) ? String(r.address_id[1] ?? '') : '' }))
+    .map((r) => ({ id: r.id as number, name: String(r.name ?? ''), start: localDay(r.date_begin), place: Array.isArray(r.address_id) ? String(r.address_id[1] ?? '') : '' }))
     .sort((a, z) => z.start.localeCompare(a.start));
 }
 

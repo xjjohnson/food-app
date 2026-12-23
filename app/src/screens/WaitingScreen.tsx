@@ -11,7 +11,7 @@ const when = (t: number) => new Date(t).toLocaleString();
 export function WaitingScreen() {
   const { offline } = useOdoo();
   const { roles } = useRoles();
-  const { items, sending, sendNow, retry, sendAsMe, sendMine, remove, last } = useQueue();
+  const { items, sending, sendNow, retry, sendAsMe, sendMine, addAnyway, remove, last } = useQueue();
   return (
     <Screen title="Waiting to send" testID="waiting-screen">
       <Card>
@@ -33,13 +33,18 @@ export function WaitingScreen() {
           {x.state === 'stuck' ? (
             <>
               <ErrorText>{`Why it failed: ${plainReason(x.error)}`}</ErrorText>
-              <Body muted>Nothing after this is sent until it is sorted, so things reach Odoo in order. Fix it in Odoo and try again.</Body>
-              {x.conflict ? (
+              <Body muted>{`Nothing after this is sent until it is sorted, so things reach Odoo in order.${x.sameName ? '' : ' Fix it in Odoo and try again.'}`}</Body>
+              {x.sameName ? (
+                <>
+                  <Button label="It’s the same one, use Odoo’s" onPress={() => remove(x.id)} testID={`use-theirs-${x.id}`} />
+                  <Button label="It’s a different one, add mine" kind="plain" onPress={() => addAnyway(x.id)} testID={`add-mine-${x.id}`} />
+                </>
+              ) : x.conflict ? (
                 <Button label="Send mine anyway" kind="danger" onPress={() => sendMine(x.id)} testID={`send-mine-${x.id}`} />
               ) : (
                 <Button label="Try again" onPress={() => retry(x.id)} testID={`retry-${x.id}`} />
               )}
-              {roles.owner ? (
+              {x.sameName ? null : roles.owner ? (
               <Button
                   label="Remove without sending"
                   kind="danger"

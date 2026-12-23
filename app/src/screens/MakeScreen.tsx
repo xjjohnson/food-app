@@ -16,7 +16,7 @@ export function MakeScreen() {
   const areas = tabAreas('make', roles);
   const has = (id: string) => areas.some((a) => a.id === id);
   // The last saved numbers show at once; Odoo's fresh ones replace them.
-  const on = !!client && !offline;
+  const on = !!client;
   const recipesLoad = useCachedLoad<Recipe[]>('make/recipes', () => loadRecipes(client!), [client], { enabled: on && has('production') });
   const batchesLoad = useCachedLoad<Batch[]>('make/batches', () => loadBatches(client!).then((b) => [...b.open, ...b.done]), [client], { enabled: on && has('production') });
   const jarsLoad = useCachedLoad<JarRow[]>('make/jars', () => loadInStock(client!, '', 'made').then((r) => r.map((x) => ({ ...x }))), [client], { enabled: on && has('stock') });

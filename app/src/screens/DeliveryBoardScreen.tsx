@@ -1,3 +1,4 @@
+import { localDay, ymd } from '../lib/dates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { routeLink } from '../lib/buying';
 import { useFocusEffect } from 'expo-router';
@@ -80,11 +81,11 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
   // Deliveries have a route and stops; pickups have none. Both are on the board.
   const deliveries = list ? byZip(list.filter((o) => !o.pickup)) : [];
   const pickups = list ? list.filter((o) => o.pickup) : [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymd();
   const waiting = new Set(items.filter((i) => i.step?.kind === 'note').map((i) => (i.step as { resId: number }).resId));
 
   const stepOf = (o: BoardOrder): Step => (waiting.has(o.saleId) ? 'delivered' : o.step);
-  const isLate = (o: BoardOrder) => stepOf(o) !== 'delivered' && o.date.slice(0, 10) < today;
+  const isLate = (o: BoardOrder) => stepOf(o) !== 'delivered' && localDay(o.date) < today;
   const keep = (o: BoardOrder) => !lateOnly || isLate(o);
   const inMode = (o: BoardOrder, m: Step) => stepOf(o) === m && keep(o) && (m !== 'delivered' || o.paid !== true) && !(m === 'pack' && o.short);
   const needsCount = list ? list.filter((o) => stepOf(o) === 'pack' && o.short).length : 0;
@@ -113,7 +114,7 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
     try {
       await save(deliveredChange(o));
       // The invoice is made now; the payment is chosen on the card that opens.
-      await save(salePayChange(o.saleId, o.origin || o.name, null, '', new Date().toISOString().slice(0, 10)));
+      await save(salePayChange(o.saleId, o.origin || o.name, null, '', ymd()));
       setStage('delivered');
       await load();
     } catch (e) {
@@ -305,7 +306,7 @@ function PackCard({ o, late, onPack }: { o: BoardOrder; late: boolean; onPack: (
           <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>{late ? 'Late' : 'To pack'}</Text>
         </View>
       </View>
-      <Body muted>{`${o.origin || o.name}${o.pickup ? ' · Pickup' : ''}${o.date ? ` · ${o.date.slice(0, 10)}` : ''}`}</Body>
+      <Body muted>{`${o.origin || o.name}${o.pickup ? ' · Pickup' : ''}${o.date ? ` · ${localDay(o.date)}` : ''}`}</Body>
       {lines.map((l) => (
         <Pressable key={l.id} onPress={() => setTicked({ ...ticked, [l.id]: !ticked[l.id] })} accessibilityRole="checkbox" accessibilityState={{ checked: !!ticked[l.id] }} accessibilityLabel={l.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, borderTopWidth: 1, borderTopColor: colors.line }}>
           <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: ticked[l.id] ? colors.accent : 'transparent' }}>
@@ -365,7 +366,7 @@ function PaymentCard({ order, onPaid }: { order: BoardOrder; onPaid?: () => void
   const pay = async (label: string, journalId: number | null) => {
     setError('');
     try {
-      const out = await save(salePayChange(order.saleId, name, journalId, label, new Date().toISOString().slice(0, 10)));
+      const out = await save(salePayChange(order.saleId, name, journalId, label, ymd()));
       const queued = out.status === 'queued';
       if (journalId) {
         setPaid(true);
@@ -423,7 +424,7 @@ function DoneRow({ o, waitingToSend, onPaid }: { o: BoardOrder; waitingToSend: b
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{o.customer || o.origin || o.name}</Text>
-          <Text style={{ fontSize: 14, color: colors.muted }}>{`${o.origin || o.name}${o.date ? ` · ${o.date.slice(0, 10)}` : ''}`}</Text>
+          <Text style={{ fontSize: 14, color: colors.muted }}>{`${o.origin || o.name}${o.date ? ` · ${localDay(o.date)}` : ''}`}</Text>
         </View>
         {paid !== null ? (
           <Text style={{ fontSize: 15, fontWeight: '800', color: paid ? '#2F7D52' : '#C26A0E' }} testID={`board-paid-${o.id}`}>

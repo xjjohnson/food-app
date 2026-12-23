@@ -1,3 +1,4 @@
+import { ymd } from '../lib/dates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -55,7 +56,7 @@ function LogPage({ kind, onBack, prefill = '' }: { kind: LogKind; onBack: () => 
   const [started, setStarted] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymd();
   const cacheKey = `logform/v1/${db}/${kind.id}`;
 
   const load = useCallback(async () => {

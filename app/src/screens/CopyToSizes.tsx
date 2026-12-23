@@ -6,7 +6,7 @@ import { useInnerBack } from '../lib/innerBack';
 import type { Recipe as RecipeRow } from '../lib/production';
 import type { VariantRow } from '../lib/productForm';
 import { copyRecipe, isJarPart, isPositive, loadRecipe, newKey, newRecipeChange, productInfo, productUnit, type Recipe } from '../lib/recipe';
-import { m2oId, type OdooClient } from '../lib/odoo';
+import { m2oId, type OdooClient, orKeep } from '../lib/odoo';
 import { useOdoo } from '../lib/useOdoo';
 import { useQueue } from '../lib/useQueue';
 
@@ -71,7 +71,7 @@ export function CopyToSizes({ main, variants: all, recipes, only, onBack, onDone
   useInnerBack(swapping ? () => setSwapping(null) : onBack);
   useEffect(() => {
     if (!swapping || !client || offline) return;
-    searchProducts(client, text).then(setFound).catch(() => setFound([]));
+    searchProducts(client, text).then(setFound).catch((e) => setFound(orKeep(e, [])));
   }, [swapping, text, client, offline]);
   const hasOwn = (id: number) => recipes.some((r) => !r.main && r.productId === id);
 

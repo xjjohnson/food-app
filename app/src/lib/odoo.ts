@@ -32,16 +32,55 @@ export interface OdooSession extends OdooLogin {
   serverVersion: string;
 }
 
-export type Fetch = (url: string, init: { method: 'POST' | 'GET'; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+export type Fetch = (url: string, init: { method: 'POST' | 'GET'; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
-/** network: no signal or wrong address. login: Odoo said no. server: Odoo refused the change. conflict: the record changed in Odoo after the person opened it. */
+/** network: no signal or wrong address. login: Odoo said no. server: Odoo refused the change. conflict: the record changed in Odoo after the person opened it. same: Odoo already has one with this name. */
 export class OdooError extends Error {
   constructor(
     message: string,
-    readonly kind: 'network' | 'login' | 'server' | 'conflict',
+    readonly kind: 'network' | 'login' | 'server' | 'conflict' | 'same',
   ) {
     super(message);
   }
+}
+
+/** True when a call failed because Odoo couldn't be reached, so what the screen already shows should stay. */
+export const isNoSignal = (e: unknown) => e instanceof OdooError && e.kind === 'network';
+
+/** For a list that couldn't be read: keep what is shown when there is no signal, else show it as empty. */
+export const orKeep =
+  <T, E>(e: unknown, empty: E) =>
+  (shown: T): T | E =>
+    isNoSignal(e) ? shown : empty;
+
+/** How long to wait for Odoo before treating a call as no signal. Buttons that make Odoo work (confirm, validate) and photos get longer. */
+export const WAIT_MS = { normal: 30_000, action: 60_000, big: 120_000, ping: 8_000 };
+
+function waitFor(name: string, body: string | undefined): number {
+  if ((body?.length ?? 0) > 100_000) return WAIT_MS.big;
+  return /[./](search_read|read|search|search_count|fields_get|name_search|has_group|write|create|version|sign in)$|^sign in$/.test(name) ? WAIT_MS.normal : WAIT_MS.action;
+}
+
+/** A fetch, and reading its answer, that gives up after a while. A phone with one bar can otherwise wait for minutes. */
+function limited(fetchFn: Fetch, ms: number): Fetch {
+  return async (url, init) => {
+    const stop = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('Odoo took too long to answer.'));
+        stop.abort();
+      }, ms);
+    });
+    late.catch(() => undefined);
+    try {
+      const res = await Promise.race([fetchFn(url, { ...init, signal: stop.signal }), late]);
+      const answer = await Promise.race([res.json().then((v) => ({ v }), (e: unknown) => ({ e })), late]);
+      return { ok: res.ok, status: res.status, json: async () => { if ('e' in answer) throw answer.e; return answer.v; } };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 }
 
 /** Tidies what was typed: adds https://, drops a trailing slash and /web or /odoo paths. */
@@ -79,11 +118,11 @@ function callName(service: string, method: string, args: unknown[]): string {
   return `${service}.${method}`;
 }
 
-async function rpc(fetchFn: Fetch, url: string, service: string, method: string, args: unknown[]): Promise<unknown> {
+async function rpc(fetchFn: Fetch, url: string, service: string, method: string, args: unknown[], wait?: number): Promise<unknown> {
   const name = callName(service, method, args);
   const started = Date.now();
   try {
-    const result = await rpcOnce(fetchFn, url, service, method, args);
+    const result = await rpcOnce(fetchFn, url, service, method, args, wait ?? 0);
     const ms = Date.now() - started;
     // Quick reads are left out: hundreds of them hide what matters. Writes, slow calls and failures stay.
     const quickRead = /\.(search_read|read|search_count|search|fields_get|has_group|name_search|name_get)$/.test(name);
@@ -95,17 +134,14 @@ async function rpc(fetchFn: Fetch, url: string, service: string, method: string,
   }
 }
 
-async function rpcOnce(fetchFn: Fetch, url: string, service: string, method: string, args: unknown[]): Promise<unknown> {
+async function rpcOnce(fetchFn: Fetch, url: string, service: string, method: string, args: unknown[], wait: number): Promise<unknown> {
   let res;
   try {
     if (pretendOffline()) throw new Error('Pretend offline is on (Developer screen).');
     if (weakSignal() === 'slow') await new Promise((r) => setTimeout(r, SLOW_MS));
     if (flakyDrop()) throw new Error('Weak signal test: this call was dropped (Developer screen).');
-    res = await fetchFn(`${url}/jsonrpc`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { service, method, args }, id: ++rpcId }),
-    });
+    const body = JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { service, method, args }, id: ++rpcId });
+    res = await limited(fetchFn, wait || waitFor(callName(service, method, args), body))(`${url}/jsonrpc`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
   } catch {
     throw new OdooError("Couldn't reach Odoo. Check the address and the phone's internet.", 'network');
   }
@@ -132,16 +168,17 @@ async function rpcOnce(fetchFn: Fetch, url: string, service: string, method: str
 class Json2Missing extends Error {}
 
 /** Asks Odoo the newer way: POST /json/2/<model>/<method>, API key in the header, named arguments. */
-async function json2Once(fetchFn: Fetch, url: string, db: string, key: string, path: string, body: Record<string, unknown>): Promise<unknown> {
+async function json2Once(fetchFn: Fetch, url: string, db: string, key: string, path: string, body: Record<string, unknown>, wait: number): Promise<unknown> {
   let res;
   try {
     if (pretendOffline()) throw new Error('Pretend offline is on (Developer screen).');
     if (weakSignal() === 'slow') await new Promise((r) => setTimeout(r, SLOW_MS));
     if (flakyDrop()) throw new Error('Weak signal test: this call was dropped (Developer screen).');
-    res = await fetchFn(`${url}/json/2/${path}`, {
+    const text = JSON.stringify(body);
+    res = await limited(fetchFn, wait || waitFor(path, text))(`${url}/json/2/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=utf-8', Authorization: `bearer ${key}`, 'X-Odoo-Database': db },
-      body: JSON.stringify(body),
+      body: text,
     });
   } catch {
     throw new OdooError("Couldn't reach Odoo. Check the address and the phone's internet.", 'network');
@@ -172,10 +209,10 @@ async function json2Once(fetchFn: Fetch, url: string, db: string, key: string, p
   throw new OdooError(`Odoo answered with an error (${res.status}). Check the address.`, 'network');
 }
 
-async function json2(fetchFn: Fetch, url: string, db: string, key: string, path: string, body: Record<string, unknown>): Promise<unknown> {
+async function json2(fetchFn: Fetch, url: string, db: string, key: string, path: string, body: Record<string, unknown>, wait = 0): Promise<unknown> {
   const started = Date.now();
   try {
-    const result = await json2Once(fetchFn, url, db, key, path, body);
+    const result = await json2Once(fetchFn, url, db, key, path, body, wait);
     const ms = Date.now() - started;
     const quickRead = /\/(search_read|read|search_count|search|fields_get|has_group|name_search|name_get)$/.test(path);
     if (!quickRead || ms >= SLOW_CALL_MS) log.info('odoo', `${path.replace('/', '.')} ok ${ms} ms${ms >= SLOW_CALL_MS ? ' (slow)' : ''}`);
@@ -197,6 +234,9 @@ export const m2oId = (v: unknown): number => (Array.isArray(v) && typeof v[0] ==
 export class OdooClient {
   /** Set by the app: called once Odoo has really stopped accepting this person's key. */
   onKeyExpired?: () => void;
+  /** Set by the app: called with false once Odoo really can't be reached, and with true as soon as it answers. */
+  onSignal?: (ok: boolean) => void;
+  private pinging: Promise<boolean> | null = null;
 
   /**
    * Which way calls go. 'json2' is Odoo 19's newer way (the old /jsonrpc is going away in Odoo 20).
@@ -247,7 +287,7 @@ export class OdooClient {
     let serverVersion = '';
     try {
       if (mode === 'json2') {
-        const res = await fetchFn(`${url}/web/version`, { method: 'GET', headers: {} });
+        const res = await limited(fetchFn, WAIT_MS.ping)(`${url}/web/version`, { method: 'GET', headers: {} });
         const v = (await res.json()) as { version?: unknown; server_version?: unknown } | null;
         serverVersion = typeof v?.version === 'string' ? v.version : typeof v?.server_version === 'string' ? v.server_version : '';
       }
@@ -269,8 +309,13 @@ export class OdooClient {
   /** Any model method: call('mrp.production', 'search_read', [domain], { fields }). */
   async call(model: string, method: string, args: unknown[] = [], kwargs: Record<string, unknown> = {}): Promise<unknown> {
     try {
-      return await this.send(model, method, args, kwargs);
+      const r = await this.send(model, method, args, kwargs);
+      this.onSignal?.(true);
+      return r;
     } catch (e) {
+      // One slow or dropped call is not "no signal": ask Odoo something tiny to be sure. The caller doesn't wait for it.
+      if (isNoSignal(e)) void this.ping();
+      else this.onSignal?.(true);
       if (e instanceof OdooError && e.kind === 'login' && this.onKeyExpired) {
         // Odoo says "access denied": is the key dead, or is this just something this person may not do?
         const works = await this.keyStillWorks();
@@ -279,6 +324,25 @@ export class OdooClient {
       }
       throw e;
     }
+  }
+
+  /** Asks Odoo for almost nothing, to learn whether it can be reached, and tells the app. */
+  ping(): Promise<boolean> {
+    this.pinging ??= (async () => {
+      const ask = { domain: [['id', '=', this.session.uid]], fields: ['id'], limit: 1 };
+      let ok = true;
+      try {
+        const { url, db, uid } = this.session;
+        if (this.mode === 'json2' && !forceOldConnection()) await json2(this.fetchFn, url, db, this.secret, 'res.users/search_read', ask, WAIT_MS.ping);
+        else await rpc(this.fetchFn, url, 'object', 'execute_kw', [db, uid, this.secret, 'res.users', 'search_read', [ask.domain], { fields: ask.fields, limit: 1 }], WAIT_MS.ping);
+      } catch (e) {
+        ok = !isNoSignal(e);
+      }
+      this.pinging = null;
+      this.onSignal?.(ok);
+      return ok;
+    })();
+    return this.pinging;
   }
 
   /** One call, the new way when it can be, the old way when it can't. */

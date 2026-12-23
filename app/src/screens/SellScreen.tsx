@@ -1,3 +1,4 @@
+import { ymd } from '../lib/dates';
 import { useEffect, useMemo, useState } from 'react';
 import { Share } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, ListRow, Row, Screen } from '../components/ui';
@@ -11,7 +12,6 @@ import { LinesScreen, unitAfterProduct } from './SubRecordsEditor';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const money = (n: number) => n.toFixed(2);
-const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 type Page = { p: 'menu' } | { p: 'list' } | { p: 'products' } | { p: 'quote'; id?: number; lines?: boolean };
 
