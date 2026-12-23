@@ -1,3 +1,4 @@
+import { cash, niceDay } from '../lib/format';
 import { isNoSignal, orKeep } from '../lib/odoo';
 import { localDay } from '../lib/dates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -11,7 +12,7 @@ import { useQueue } from '../lib/useQueue';
 import { useProductSearch } from './StockExtras';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const money = (n: number) => n.toFixed(2);
+const money = cash;
 const qty = (n: number) => String(Math.round(n * 100) / 100);
 const today = () => {
   const d = new Date();
@@ -171,7 +172,7 @@ export function ResultsPage({ onBack }: { onBack: () => void }) {
   }, [client, offline]);
   if (res)
     return (
-      <Page title={`${res.session.register} ${localDay(res.session.stop || res.session.start)}`} onBack={() => setRes(null)} testID="results-page">
+      <Page title={`${res.session.register} ${niceDay(res.session.stop || res.session.start)}`} onBack={() => setRes(null)} testID="results-page">
         <Card title={`Sold ${money(res.total)}`} testID="results-total">
           <Row title="Orders" value={String(res.orders)} />
           {res.byWay.map((w) => (
@@ -191,7 +192,7 @@ export function ResultsPage({ onBack }: { onBack: () => void }) {
         <Row
           key={s.id}
           title={`${s.register || s.name}`}
-          detail={`${localDay(s.stop || s.start)} · ${s.state === 'closed' ? 'closed' : 'open'}`}
+          detail={`${niceDay(s.stop || s.start)} · ${s.state === 'closed' ? 'closed' : 'open'}`}
           testID={`session-${s.id}`}
           onPress={async () => {
             try {

@@ -1,3 +1,4 @@
+import { cash } from '../lib/format';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, MiniButton, Row, Screen, Segments, SwitchRow } from '../components/ui';
@@ -8,7 +9,7 @@ import { useQueue } from '../lib/useQueue';
 import { useRoles } from '../lib/useRoles';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const money = (n: number) => `$${n.toFixed(2)}`;
+const money = cash;
 
 interface Draft extends AttrDefValue {
   isNew?: boolean;

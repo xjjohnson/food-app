@@ -1,3 +1,4 @@
+import { cash, niceDay } from '../lib/format';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -13,7 +14,7 @@ import { GenericForm } from './GenericForm';
 import { ShopSwitches } from './WebsiteScreen';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const money = (n: number) => n.toFixed(2);
+const money = cash;
 const SAVED = (queued: boolean) => (queued ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
 
 type Page = 'menu' | 'categories' | 'labels' | 'settings' | 'specials' | 'carriers' | 'pay' | 'checkout' | 'orders' | 'carts' | 'info';
@@ -155,7 +156,7 @@ function OnlineOrders({ onBack }: { onBack: () => void }) {
       <Body muted>Orders from the website in the last 30 days. Open an order from Orders to work on it.</Body>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {rows && !rows.length ? <Body muted>No online orders in the last 30 days.</Body> : null}
-      {rows?.map((o) => <Row key={o.id} title={`${o.name} · ${o.customer || 'Guest'}`} detail={`${o.date} · ${stateWords[o.state] ?? o.state}`} value={money(o.total)} testID={`web-order-${o.id}`} />)}
+      {rows?.map((o) => <Row key={o.id} title={`${o.name} · ${o.customer || 'Guest'}`} detail={`${niceDay(o.date)} · ${stateWords[o.state] ?? o.state}`} value={money(o.total)} testID={`web-order-${o.id}`} />)}
     </Page>
   );
 }
@@ -178,7 +179,7 @@ function LeftInCart({ onBack }: { onBack: () => void }) {
       {note ? <Body>{note}</Body> : null}
       {rows && !rows.length ? <Body muted>No carts left behind.</Body> : null}
       {rows?.map((c) => (
-        <Row key={c.id} title={`${c.name} · ${c.customer || 'Guest'}`} detail={`${c.date}${c.reminded ? ' · reminded' : ''}`} value={money(c.total)} onPress={() => setAsk(c)} testID={`cart-${c.id}`} />
+        <Row key={c.id} title={`${c.name} · ${c.customer || 'Guest'}`} detail={`${niceDay(c.date)}${c.reminded ? ' · reminded' : ''}`} value={money(c.total)} onPress={() => setAsk(c)} testID={`cart-${c.id}`} />
       ))}
       {ask ? (
         <Card title={`Remind ${ask.customer || 'this customer'}?`} testID="cart-ask">

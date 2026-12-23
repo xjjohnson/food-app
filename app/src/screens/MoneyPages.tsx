@@ -1,3 +1,4 @@
+import { cash, niceDay } from '../lib/format';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments } from '../components/ui';
@@ -15,7 +16,7 @@ import { useQueue } from '../lib/useQueue';
 import { CameraSheet } from './PhotosCard';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const money = (n: number) => n.toFixed(2);
+const money = cash;
 const SAVED = (queued: boolean) => (queued ? 'Saved on the phone. It goes to Odoo when signal is back.' : 'Saved in Odoo.');
 const today = () => {
   const d = new Date();
@@ -108,7 +109,7 @@ export function BillsPage({ onBack }: { onBack: () => void }) {
       {error ? <ErrorText>{error}</ErrorText> : null}
       {rows && !rows.length ? <Body muted>No unpaid bills.</Body> : null}
       {rows?.map((r) => (
-        <Row key={r.id} title={`${r.who || r.name}`} detail={r.due ? (r.late !== null && r.late > 0 ? `LATE: due ${r.due} (${r.late} days ago)` : `Due ${r.due}`) : 'No due date'} value={money(r.left)} testID={`bill-${r.id}`} />
+        <Row key={r.id} title={`${r.who || r.name}`} detail={r.due ? (r.late !== null && r.late > 0 ? `LATE: due ${niceDay(r.due)} (${r.late} days ago)` : `Due ${niceDay(r.due)}`) : 'No due date'} value={money(r.left)} testID={`bill-${r.id}`} />
       ))}
       {rows?.length ? <ShareCsv name="bills-due" cells={moneyCells(rows)} /> : null}
     </Page>

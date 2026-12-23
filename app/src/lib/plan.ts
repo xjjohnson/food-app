@@ -109,7 +109,8 @@ export async function loadShoppingList(c: Client, planned: NeedRow[]): Promise<S
     for (const l of await loadRules(c, true)) {
       const cur = out.get(l.productId);
       if (cur) cur.why = 'Planned batches and running low';
-      else out.set(l.productId, { productId: l.productId, name: l.name, unit: l.unit, buy: Math.round(l.suggest * 100) / 100, why: 'Running low', supplier: '' });
+      // Odoo suggests 0 when enough is already on the way, so there is nothing to buy.
+      else if (l.suggest > 0) out.set(l.productId, { productId: l.productId, name: l.name, unit: l.unit, buy: Math.round(l.suggest * 100) / 100, why: 'Running low', supplier: '' });
     }
   } catch {
     // No reorder rules readable: the plan alone makes the list.

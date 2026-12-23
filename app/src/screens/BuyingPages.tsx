@@ -1,3 +1,4 @@
+import { niceDay } from '../lib/format';
 import { orKeep } from '../lib/odoo';
 import { ymd } from '../lib/dates';
 import { useEffect, useState } from 'react';
@@ -46,7 +47,7 @@ export function SupplierBox({ partnerId, name }: { partnerId: number; name: stri
         <>
           <Body>{`${card.orders} orders. On time: ${card.onTime}. Late: ${card.late}.`}</Body>
           {card.lastDeliveries.map((d) => (
-            <Row key={d.order} title={d.order} detail={`Due ${d.planned || 'no date'} · came ${d.done} · ${d.onTime ? 'on time' : 'late'}`} />
+            <Row key={d.order} title={d.order} detail={`Due ${d.planned ? niceDay(d.planned) : 'no date'} · came ${niceDay(d.done)} · ${d.onTime ? 'on time' : 'late'}`} />
           ))}
           {card.priceChanges.map((p) => (
             <Row key={p.product} title={p.product} detail={`Price went from ${p.from} to ${p.to}`} />
@@ -175,7 +176,7 @@ export function MileageScreen() {
       <Button label="Save reading" onPress={go} testID="odo-save" />
       {msg ? <Body>{msg}</Body> : null}
       {readings.map((r, i) => (
-        <Row key={r.id} title={`${r.value}`} detail={`${r.date}${readings[i + 1] ? ` · ${Math.round((r.value - readings[i + 1]!.value) * 10) / 10} since the one before` : ''}`} />
+        <Row key={r.id} title={`${r.value}`} detail={`${niceDay(r.date)}${readings[i + 1] ? ` · ${Math.round((r.value - readings[i + 1]!.value) * 10) / 10} since the one before` : ''}`} />
       ))}
     </Screen>
   );

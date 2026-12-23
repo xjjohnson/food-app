@@ -5,6 +5,7 @@
  *
  * Kept free of React; the client is passed in, so tests use a fake.
  */
+import { setCurrencySign } from './format';
 import { m2oId, type OdooClient } from './odoo';
 import { loadLotStock, type LotStock } from './orders';
 
@@ -74,6 +75,7 @@ export async function currencySymbol(c: Client, companyId: number): Promise<stri
     const cur = m2oId(co?.currency_id);
     if (!cur) return '';
     const [r] = (await c.call('res.currency', 'read', [[cur]], { fields: ['symbol'] })) as { symbol?: string }[];
+    setCurrencySign(r?.symbol ?? '');
     return r?.symbol ?? '';
   } catch {
     return '';

@@ -1,3 +1,4 @@
+import { cash, niceDay } from '../lib/format';
 import { ymd } from '../lib/dates';
 import { useEffect, useMemo, useState } from 'react';
 import { Share } from 'react-native';
@@ -11,7 +12,7 @@ import { ProductsScreen } from './ProductsScreen';
 import { LinesScreen, unitAfterProduct } from './SubRecordsEditor';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const money = (n: number) => n.toFixed(2);
+const money = cash;
 
 type Page = { p: 'menu' } | { p: 'list' } | { p: 'products' } | { p: 'quote'; id?: number; lines?: boolean };
 
@@ -142,8 +143,8 @@ function QuoteList({ onOpen, onNew }: { onBack: () => void; onOpen: (id: number)
         <ListRow
           key={r.id}
           title={r.customer || 'No customer'}
-          detail={`${r.name}${r.date ? ` · ${r.date}` : ''}`}
-          amount={`$${money(r.total)}`}
+          detail={`${r.name}${r.date ? ` · ${niceDay(r.date)}` : ''}`}
+          amount={money(r.total)}
           tag={{ label: quoteWords(r.state), tone: r.state === 'sale' || r.state === 'done' ? 'good' : r.state === 'sent' ? 'warn' : 'plain' }}
           onPress={() => onOpen(r.id)}
           testID={`quote-${r.id}`}

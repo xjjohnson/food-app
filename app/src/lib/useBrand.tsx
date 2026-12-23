@@ -1,3 +1,4 @@
+import { currencySymbol } from './lookup';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import { Brand, FALLBACK_NAME, fetchBrand, loadBrand, NO_BRAND, saveBrand } from './brand';
@@ -39,6 +40,7 @@ export function BrandProvider({ children, initial }: { children: ReactNode; init
   const refresh = useCallback(async () => {
     if (!client) return;
     try {
+      void currencySymbol(client, client.session.companyId);
       const b = await fetchBrand(client);
       setBrand(b);
       await saveBrand(b);

@@ -1,3 +1,4 @@
+import { cash, niceDay } from '../lib/format';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Text, View } from 'react-native';
@@ -27,7 +28,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'batches', label: 'Batches' },
 ];
 
-const money = (n: number) => `$${n.toFixed(2)}`;
+const money = cash;
 const yes = (b: boolean) => (b ? 'Yes' : 'No');
 
 /**
@@ -258,7 +259,7 @@ export function ProductHub({
           </Card>
           <Card title="Recently made">
             {made.map((m) => (
-              <Row key={m.id} title={m.name} detail={`${STATE_WORDS[m.state] ?? m.state}${m.date ? ` · ${m.date}` : ''}`} value={fmtQty(m.qty)} />
+              <Row key={m.id} title={m.name} detail={`${STATE_WORDS[m.state] ?? m.state}${m.date ? ` · ${niceDay(m.date)}` : ''}`} value={fmtQty(m.qty)} />
             ))}
             {!made.length ? <Body muted>None yet.</Body> : null}
           </Card>

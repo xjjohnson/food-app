@@ -1,3 +1,4 @@
+import { cash, niceDay } from '../lib/format';
 import { router } from 'expo-router';
 import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
 import { WeekPage } from './MakingPages';
@@ -255,7 +256,7 @@ function StartBatch({ recipes, recipeId, productId, wantQty, onBack, onSaved }: 
       {okQty && packNote(qty, recipe.unit, units[recipe.productId]) ? <Body>{packNote(qty, recipe.unit, units[recipe.productId])}</Body> : null}
       <Segments options={[{ id: 'now', label: 'Start now' }, { id: 'later', label: 'Plan for later' }]} value={later ? 'later' : 'now'} onChange={(v) => setLater(v === 'later')} testID="batch-when" />
       <Segments options={[{ id: 'half', label: 'Half' }, { id: 'one', label: 'Recipe' }, { id: 'double', label: 'Double' }]} value={qty === recipe.makes / 2 ? 'half' : qty === recipe.makes * 2 ? 'double' : qty === recipe.makes ? 'one' : ('' as never)} onChange={(v) => setQtyText(fmtQty(v === 'half' ? recipe.makes / 2 : v === 'double' ? recipe.makes * 2 : recipe.makes))} testID="batch-scale" />
-      {priceCost ? <Body muted>{priceCost.cost > 0 ? `Odoo: price ${priceCost.price.toFixed(2)} · cost ${priceCost.cost.toFixed(2)} each` : `Odoo: price ${priceCost.price.toFixed(2)} · no cost set in Odoo yet`}</Body> : null}
+      {priceCost ? <Body muted>{priceCost.cost > 0 ? `Odoo: price ${cash(priceCost.price)} · cost ${cash(priceCost.cost)} each` : `Odoo: price ${cash(priceCost.price)} · no cost set in Odoo yet`}</Body> : null}
       <Card title="From the recipe (Odoo shows the final amounts on the batch)">
         {okQty
           ? needed(recipe, qty).map((l) => <Row key={l.productId} title={l.name} detail={qty === recipe.makes ? undefined : `Recipe: ${word(l.recipeQty ?? 0, l.unit)}`} value={word(l.qty, l.unit)} testID={`need-${l.productId}`} />)
@@ -482,8 +483,8 @@ function BatchPage({ id, known, onBack, started }: { id: number; known?: Batch; 
           <Row title="Yield" detail="Made compared with the plan" value={`${fmtQty(cost.made)} of ${fmtQty(shown.qty)}${shown.qty > 0 ? ` (${Math.round((cost.made / shown.qty) * 100)}%)` : ''}`} testID="batch-yield" />
           {cost.total > 0 ? (
             <>
-              <Row title="Cost of the whole batch (worked out by Odoo)" value={cost.total.toFixed(2)} />
-              <Row title={`Cost each (${fmtQty(cost.made)} made)`} value={cost.perUnit.toFixed(2)} testID="batch-cost-each" />
+              <Row title="Cost of the whole batch (worked out by Odoo)" value={cash(cost.total)} />
+              <Row title={`Cost each (${fmtQty(cost.made)} made)`} value={cash(cost.perUnit)} testID="batch-cost-each" />
             </>
           ) : (
             <Body muted>Odoo has no cost for this batch yet.</Body>
@@ -498,7 +499,7 @@ function BatchPage({ id, known, onBack, started }: { id: number; known?: Batch; 
       ) : null}
       {shown.state === 'done' && d ? (
         <Card title="Batch number and use-by date">
-          {d.lots.length ? d.lots.map((l) => <Row key={l.id} title={l.name} value={l.useBy || 'no date'} testID="finished-lot" />) : <Body muted>No batch number was recorded.</Body>}
+          {d.lots.length ? d.lots.map((l) => <Row key={l.id} title={l.name} value={l.useBy ? niceDay(l.useBy) : 'no date'} testID="finished-lot" />) : <Body muted>No batch number was recorded.</Body>}
         </Card>
       ) : null}
       {shown.state === 'done' && d && (myRoles.owner || myRoles.production) ? (

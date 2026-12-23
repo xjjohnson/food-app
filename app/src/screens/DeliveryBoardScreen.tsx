@@ -1,3 +1,4 @@
+import { niceDay } from '../lib/format';
 import { localDay, ymd } from '../lib/dates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { routeLink } from '../lib/buying';
@@ -90,7 +91,7 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
   const inMode = (o: BoardOrder, m: Step) => stepOf(o) === m && keep(o) && (m !== 'delivered' || o.paid !== true) && !(m === 'pack' && o.short);
   const needsCount = list ? list.filter((o) => stepOf(o) === 'pack' && o.short).length : 0;
   const modes: Step[] = ['pack', 'packed', 'delivered'];
-  const MODE_WORDS: Record<Step, string> = { pack: 'To pack', packed: 'Ready', delivered: 'Not paid' };
+  const MODE_WORDS: Record<Step, string> = { pack: 'To pack', packed: 'Packed', delivered: 'Not paid' };
   const count = (m: Step) => (list ? list.filter((o) => inMode(o, m)).length : 0);
   // "Late" opens on whichever side has a late order; otherwise the first side with a card.
   const active: Step = stage ?? modes.find((m) => count(m) > 0) ?? (start === 'packed' ? 'packed' : 'pack');
@@ -306,7 +307,7 @@ function PackCard({ o, late, onPack }: { o: BoardOrder; late: boolean; onPack: (
           <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>{late ? 'Late' : 'To pack'}</Text>
         </View>
       </View>
-      <Body muted>{`${o.origin || o.name}${o.pickup ? ' · Pickup' : ''}${o.date ? ` · ${localDay(o.date)}` : ''}`}</Body>
+      <Body muted>{`${o.origin || o.name}${o.pickup ? ' · Pickup' : ''}${o.date ? ` · ${niceDay(o.date)}` : ''}`}</Body>
       {lines.map((l) => (
         <Pressable key={l.id} onPress={() => setTicked({ ...ticked, [l.id]: !ticked[l.id] })} accessibilityRole="checkbox" accessibilityState={{ checked: !!ticked[l.id] }} accessibilityLabel={l.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, borderTopWidth: 1, borderTopColor: colors.line }}>
           <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: ticked[l.id] ? colors.accent : 'transparent' }}>
@@ -424,7 +425,7 @@ function DoneRow({ o, waitingToSend, onPaid }: { o: BoardOrder; waitingToSend: b
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{o.customer || o.origin || o.name}</Text>
-          <Text style={{ fontSize: 14, color: colors.muted }}>{`${o.origin || o.name}${o.date ? ` · ${localDay(o.date)}` : ''}`}</Text>
+          <Text style={{ fontSize: 14, color: colors.muted }}>{`${o.origin || o.name}${o.date ? ` · ${niceDay(o.date)}` : ''}`}</Text>
         </View>
         {paid !== null ? (
           <Text style={{ fontSize: 15, fontWeight: '800', color: paid ? '#2F7D52' : '#C26A0E' }} testID={`board-paid-${o.id}`}>

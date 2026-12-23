@@ -1,3 +1,4 @@
+import { cash } from '../lib/format';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments } from '../components/ui';
@@ -85,7 +86,7 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
                 <Row title={g.name} value={`${g.items.length}  ${isOpen ? '⌃' : '⌄'}`} onPress={() => toggle(g.name)} testID={`category-toggle-${g.name}`} />
                 {isOpen
                   ? g.items.map((p) => (
-                      <Row key={p.id} title={p.name} detail={p.tracked ? `${fmtQty(p.onHand)} ${p.unit} on hand` : undefined} value={`$${p.price.toFixed(2)}`} right={<Tags p={p} />} onPress={() => setOpen(p.id)} testID={`product-${p.id}`} />
+                      <Row key={p.id} title={p.name} detail={p.tracked ? `${fmtQty(p.onHand)} ${p.unit} on hand` : undefined} value={cash(p.price)} right={<Tags p={p} />} onPress={() => setOpen(p.id)} testID={`product-${p.id}`} />
                     ))
                   : null}
               </Card>
@@ -101,7 +102,7 @@ export function ProductsScreen({ onBack, sellOnly }: { onBack: () => void; sellO
             key={p.id}
             title={p.name}
             detail={[p.category, p.tracked ? `${fmtQty(p.onHand)} ${p.unit} on hand` : ''].filter(Boolean).join(' · ') || undefined}
-            value={`$${p.price.toFixed(2)}`}
+            value={cash(p.price)}
             right={<Tags p={p} />}
             onPress={() => setOpen(p.id)}
             testID={`product-${p.id}`}
