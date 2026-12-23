@@ -2,7 +2,7 @@ import { niceDay } from '../lib/format';
 import { localDay, ymd } from '../lib/dates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { routeLink } from '../lib/buying';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Screen, Row, SectionLabel, Segments } from '../components/ui';
@@ -202,6 +202,7 @@ export function DeliveryBoardScreen({ onBack: _onBack, onPack, onWaiting, start,
       ) : null}
       {lateOnly ? <Button label="Showing late orders only. Show all" kind="plain" onPress={() => setLateOnly(false)} testID="board-late-off" /> : null}
       {list && list.length && !ordered.length ? <Body muted>{mode === 'pack' ? 'Nothing to pack.' : mode === 'packed' ? 'Nothing packed and waiting to go.' : 'Nothing unpaid. Every delivered order is paid.'}</Body> : null}
+      {mode === 'pack' && ordered.length ? <Row title="Pull list" detail={`Everything to take off the shelf for ${ordered.length === 1 ? 'this order' : `these ${ordered.length} orders`}`} onPress={() => router.push('/area/orders?go=pull')} testID="board-pull" /> : null}
       {mode === 'packed' && stops.length > 1 ? (
         <View style={{ flexDirection: 'row', gap: 10 }} testID="route-card">
           {routeUrl ? (

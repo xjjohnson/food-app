@@ -8,6 +8,7 @@ import { IngredientsScreen } from './IngredientsScreen';
 import { MoneyScreen } from './MoneyScreen';
 import { SellScreen } from './SellScreen';
 import { SafetyScreen } from './SafetyScreen';
+import { PullListScreen } from './PullListScreen';
 import { StockScreen } from './StockScreen';
 import { ProductionScreen } from './ProductionScreen';
 
@@ -22,6 +23,7 @@ export function AreaScreen({ id, go }: { id: string; go?: string }) {
       </Screen>
     );
   if (area.id === 'production') return <ProductionScreen go={go} />;
+  if (area.id === 'orders' && go === 'pull') return <PullListScreen />;
   if (area.id === 'orders') return <OrdersScreen go={go} />;
   if (area.id === 'stock') return <StockScreen />;
   if (area.id === 'ingredients') return <IngredientsScreen go={go} />;
