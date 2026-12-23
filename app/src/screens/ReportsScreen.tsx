@@ -126,11 +126,11 @@ export function ReportsScreen() {
           <>
             <Card title="This month" testID="report-numbers">
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Text style={{ fontSize: 34, fontWeight: '800', color: colors.text }} testID="numbers-sold">{money(total)}</Text>
+                <Text style={{ fontSize: 34, fontWeight: '800', color: colors.text }} testID="numbers-sold">{sold ? money(total) : '–'}</Text>
                 {pct !== null ? <Text style={{ fontWeight: '800', color: pct >= 0 ? colors.ok : colors.stop }}>{`${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%`}</Text> : null}
               </View>
               <LineChart values={thin(daily)} testID="numbers-line" />
-              <Text style={s.muted} testID="numbers-units">{`${fmtQty(units)} units out · sold each day${pct !== null ? ' · compared with the same days last month' : ''}`}</Text>
+              <Text style={s.muted} testID="numbers-units">{sold ? `${fmtQty(units)} units out · sold each day${pct !== null ? ' · compared with the same days last month' : ''}` : offline ? 'No signal. These numbers need Odoo.' : 'Loading…'}</Text>
             </Card>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
               {tile('S', 'Sales', 'Best and slowest', 'sales')}

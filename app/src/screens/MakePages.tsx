@@ -243,7 +243,7 @@ export function MakeRecipesScreen() {
           {groups?.map((g) => (
             <Card key={g.name} title={g.name}>
               {g.recipes.map(({ recipe: r, size }) => (
-                <Row key={r.id} title={size || 'One size'} detail={`Makes ${qtyWords(r.makes, r.unit)} · ${r.lines.length} ingredients`} onPress={() => router.push(`/area/production?go=recipe:${r.id}`)} testID={`make-recipe-${r.id}`} />
+                <Row key={r.id} title={size || 'One size'} detail={`Makes ${qtyWords(r.makes, r.unit)} · ${r.lines.length} ${r.lines.length === 1 ? "ingredient" : "ingredients"}`} onPress={() => router.push(`/area/production?go=recipe:${r.id}`)} testID={`make-recipe-${r.id}`} />
               ))}
             </Card>
           ))}

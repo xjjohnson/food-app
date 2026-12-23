@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.201',
+    changes: ['Money and reports no longer shows $0.00 and 0 units when there is no signal; it shows a dash and says it needs Odoo.', 'A recipe with one ingredient says “1 ingredient”.', 'A name made only of spaces now counts as empty, so Save waits instead of Odoo saying no.'],
+    test: ['Turn on airplane mode, open Money and reports, and check you see a dash and “No signal”, not $0.00. Open Recipes and check a one-ingredient recipe reads “1 ingredient”.'],
+  },
+  {
     release: '0.1.200',
     changes: ['Search and the + button are now together in the top corner of every tab. The round + no longer covers buttons like Pack it.', 'Sell shows each count once. The colored boxes are now the tabs: tap one to see those orders.'],
     test: ['On each tab, tap the magnifying glass and check search opens. Tap + and check Start a batch, I bought something and New quote or order all open.', 'Scroll Sell to the bottom and check nothing covers the buttons.', 'On Sell, tap Packed, To pack and Not paid. The box you tapped gets a ring and its orders show below. Waiting for stock opens its own page.'],
