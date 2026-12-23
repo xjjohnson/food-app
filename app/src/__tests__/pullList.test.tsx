@@ -85,4 +85,16 @@ describe('on screen', () => {
     expect(screen.queryByTestId('sell-list')).toBeNull();
     expect(screen.getByText('Quinn')).toBeTruthy();
   });
+
+  test('an order with no quantity above zero cannot be confirmed', async () => {
+    const { odoo } = await open('/area/sell');
+    const q = odoo.tables['sale.order']!.find((o) => o.name === 'S9')!.id as number;
+    odoo.create('sale.order.line', { order_id: q, product_uom_qty: 0 });
+    await fireEvent.press(screen.getByTestId(`quote-${q}`));
+    await settle();
+    await fireEvent.press(screen.getByText('Send'));
+    await settle();
+    expect(screen.getByText(/Add a line with a quantity above zero/)).toBeTruthy();
+    expect(screen.getByTestId('quote-confirm').props.accessibilityState?.disabled).toBe(true);
+  });
 });
