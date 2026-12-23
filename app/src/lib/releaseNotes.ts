@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.204',
+    changes: ['Sell, Home counts and the pull list read up to 500 deliveries instead of 80, and the delivered list keeps the newest ones, so a busy day no longer drops orders from the counts.'],
+    test: ['On Sell, check Packed, To pack and Not paid still match what Odoo shows. Nothing should look different with a small number of orders.'],
+  },
+  {
     release: '0.1.203',
     changes: [
       'Each role opens only its own screens, even by address: Recipes and Batches need Production, Jars in stock and Find a product need Inventory (or Production for Find a product). Developer stays open to everyone.',
