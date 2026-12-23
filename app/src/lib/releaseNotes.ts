@@ -11,6 +11,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.199',
+    changes: [
+      'New pull list. On Sell, under To pack, it adds up every product to take off the shelf for all the orders to pack. Show all orders, only those due today (late ones too), or only pickups, and tick each line as you go. It warns when the shelf has fewer than the orders need together.',
+      'Quotes and orders opens straight to the list. The page with only one row is gone.',
+    ],
+    test: [
+      'Open Sell, To pack, then Pull list. Check the numbers against two or three orders, and tick a line. Go back, open it again, and check the tick is still there.',
+      'Tap Start packing and pack an order, then open Pull list again and check its products came off.',
+      'Open Quotes and open orders, open a quote, and tap Back twice: first the list, then Sell. Open Products to sell and tap Back: you are on Sell.',
+    ],
+  },
+  {
     release: '0.1.198',
     changes: [
       'Product names show without the code in front ("Cornstarch", not "[00000039] Cornstarch") everywhere: recipes, batches, running low, shopping list and packing.',

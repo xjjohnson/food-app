@@ -14,16 +14,16 @@ import { LinesScreen, unitAfterProduct } from './SubRecordsEditor';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const money = cash;
 
-type Page = { p: 'menu' } | { p: 'list' } | { p: 'products' } | { p: 'quote'; id?: number; lines?: boolean };
+type Page = { p: 'list' } | { p: 'products' } | { p: 'quote'; id?: number; lines?: boolean };
 
-/** Quotes and orders for customers: new quote and the list of quotes. */
+/** Quotes and orders for customers. Opens on the list; products to sell and one quote are pages of their own. */
 export function SellScreen({ go }: { go?: string } = {}) {
-  const [page, setPage] = useState<Page>(go === 'quote' ? { p: 'quote' } : go === 'list' ? { p: 'list' } : go === 'products' ? { p: 'products' } : { p: 'menu' });
-  const menu = () => setPage({ p: 'menu' });
-  useLeaveAtBase(!!go, page.p === 'menu');
-  useInnerBack(page.p === 'menu' ? null : page.p === 'quote' && page.lines ? () => setPage({ p: 'quote', id: page.id }) : page.p === 'quote' ? () => setPage({ p: 'list' }) : menu);
-  if (page.p === 'products') return <ProductsScreen sellOnly onBack={menu} />;
-  if (page.p === 'list') return <QuoteList onBack={menu} onOpen={(id) => setPage({ p: 'quote', id })} onNew={() => setPage({ p: 'quote' })} />;
+  const [page, setPage] = useState<Page>(go === 'quote' ? { p: 'quote' } : go === 'products' ? { p: 'products' } : { p: 'list' });
+  const list = () => setPage({ p: 'list' });
+  // Products to sell opens from the Sell tab, so Back goes there and not to the quotes.
+  useLeaveAtBase(go === 'products', page.p === 'list');
+  useInnerBack(page.p === 'list' ? null : page.p === 'quote' && page.lines ? () => setPage({ p: 'quote', id: page.id }) : list);
+  if (page.p === 'products') return <ProductsScreen sellOnly onBack={list} />;
   if (page.p === 'quote') {
     if (page.lines && page.id) return <QuoteLines id={page.id} onBack={() => setPage({ p: 'quote', id: page.id })} />;
     return (
@@ -39,7 +39,7 @@ export function SellScreen({ go }: { go?: string } = {}) {
         saveLabel="Next: add products"
         onCreated={(id) => setPage({ p: 'quote', id, lines: true })}
         testID="quote-form"
-        onBack={() => setPage({ p: 'list' })}
+        onBack={list}
         extraTabs={
           page.id
             ? [
@@ -51,11 +51,7 @@ export function SellScreen({ go }: { go?: string } = {}) {
       />
     );
   }
-  return (
-    <Screen title="Quotes and orders" testID="sell-screen">
-      <Row title="Quotes and open orders" detail="Open, confirm, share, invoice" onPress={() => setPage({ p: 'list' })} testID="sell-list" />
-    </Screen>
-  );
+  return <QuoteList onOpen={(id) => setPage({ p: 'quote', id })} onNew={() => setPage({ p: 'quote' })} />;
 }
 
 function QuoteLines({ id, onBack }: { id: number; onBack: () => void }) {
@@ -119,7 +115,7 @@ function QuoteActions({ id }: { id: number }) {
   );
 }
 
-function QuoteList({ onOpen, onNew }: { onBack: () => void; onOpen: (id: number) => void; onNew: () => void }) {
+function QuoteList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => void }) {
   const { client, offline } = useOdoo();
   const [rows, setRows] = useState<QuoteRow[] | null>(null);
   const [error, setError] = useState('');
