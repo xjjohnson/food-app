@@ -11,9 +11,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.203',
+    changes: [
+      'Each role opens only its own screens, even by address: Recipes and Batches need Production, Jars in stock and Find a product need Inventory (or Production for Find a product). Developer stays open to everyone.',
+      'Removed Clean up test data from the Developer screen (Justin asked).',
+      'Find a product no longer lists Odoo’s discount items.',
+    ],
+    test: ['Sign in as a baker, then open Jars in stock by its address: it says the screen isn’t part of the role. Open Developer as anyone: it opens and has no Clean up test data. Open Find a product and check no discount items are listed.'],
+  },
+  {
     release: '0.1.202',
     changes: [
-      'Find a product no longer lists Odoo’s discount items.',
       'Searching recipes with no match says “Nothing found.”',
       'A bought ingredient with price 0 (a gift) no longer gets stuck at “pay the bill”.',
       'Amounts: a batch must be between 0.01 and 100,000, and a purchase over 100,000 is questioned. Stock counts can’t be below zero.',
