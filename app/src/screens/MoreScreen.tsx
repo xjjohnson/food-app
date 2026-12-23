@@ -1,3 +1,4 @@
+import { TabTools } from '../components/TabTools';
 import { useCachedLoad } from '../lib/useCachedLoad';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
@@ -69,7 +70,7 @@ export function MoreScreen() {
     }, [reloadPeople, reloadNeed, reloadSteps]),
   );
   return (
-    <Screen title="More" back={false} testID="more-screen">
+    <Screen title="More" back={false} right={<TabTools />} testID="more-screen">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.accent, borderRadius: 16, padding: 14 }} testID="more-header">
         {brand.logo ? (
           <Image source={{ uri: brand.logo }} style={{ width: 48, height: 48, borderRadius: 10, backgroundColor: '#FFFFFF' }} resizeMode="contain" accessibilityLabel={`${name} logo`} />

@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Card, Chip, Row, Screen, SectionLabel, useUi } from '../components/ui';
+import { TabTools } from '../components/TabTools';
 import { hasAnyRole, roleNames } from '../lib/roles';
 import { plusChoices } from '../lib/tabs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -86,11 +87,7 @@ export function HomeScreen() {
       back={false}
       testID="home-screen"
       onRefresh={reload}
-      right={
-        <Pressable onPress={() => router.push('/search')} accessibilityRole="button" accessibilityLabel="Search" testID="open-search-top" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 20, color: colors.onHead }}>⌕</Text>
-        </Pressable>
-      }
+      right={<TabTools />}
     >
       <View style={{ gap: 6 }}>
         <Text style={s.cardTitle}>{first ? `Hi ${first}` : 'Hi'}</Text>

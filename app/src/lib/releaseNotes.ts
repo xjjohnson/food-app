@@ -11,6 +11,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.200',
+    changes: ['Search and the + button are now together in the top corner of every tab. The round + no longer covers buttons like Pack it.', 'Sell shows each count once. The colored boxes are now the tabs: tap one to see those orders.'],
+    test: ['On each tab, tap the magnifying glass and check search opens. Tap + and check Start a batch, I bought something and New quote or order all open.', 'Scroll Sell to the bottom and check nothing covers the buttons.', 'On Sell, tap Packed, To pack and Not paid. The box you tapped gets a ring and its orders show below. Waiting for stock opens its own page.'],
+  },
+  {
     release: '0.1.199',
     changes: [
       'New pull list. On Sell, under To pack, it adds up every product to take off the shelf for all the orders to pack. Show all orders, only those due today (late ones too), or only pickups, and tick each line as you go. It warns when the shelf has fewer than the orders need together.',

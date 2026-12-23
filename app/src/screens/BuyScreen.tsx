@@ -1,3 +1,4 @@
+import { TabTools } from '../components/TabTools';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -27,9 +28,9 @@ export function BuyScreen() {
     }, [client, offline]),
   );
   const go = (g: string) => router.push(`/area/ingredients?go=${g}`);
-  if (!canSee(roles, 'inventory')) return <Screen title="Buy" back={false} testID="tab-screen-buy"><View /></Screen>;
+  if (!canSee(roles, 'inventory')) return <Screen title="Buy" back={false} right={<TabTools />} testID="tab-screen-buy"><View /></Screen>;
   return (
-    <Screen title="Buy" back={false} testID="tab-screen-buy">
+    <Screen title="Buy" back={false} right={<TabTools />} testID="tab-screen-buy">
       <Button label="I bought something" onPress={() => go('bought')} testID="buy-bought" />
       <Card>
         <Row title="Running low" detail="What to order, and the levels that mean low" badge={lowCount} onPress={() => go('low')} testID="buy-low" />

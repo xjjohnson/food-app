@@ -374,8 +374,8 @@ export function Segments<T extends string>({ options, value, onChange, testID }:
   );
 }
 
-/** A row of colored status buttons: green is fine, orange needs a look, red is late. Each shows a count. */
-export function StatusButtons({ items, testID }: { items: { label: string; count: number | null; tone: 'good' | 'warn' | 'bad'; onPress: () => void; testID: string }[]; testID?: string }) {
+/** A row of colored status buttons: green is fine, orange needs a look, red is late. Each shows a count. With `on` set they work as tabs: the chosen one is ringed and the rest fade. */
+export function StatusButtons({ items, testID, on }: { items: { label: string; count: number | null; tone: 'good' | 'warn' | 'bad'; onPress: () => void; testID: string }[]; testID?: string; on?: string }) {
   const { colors } = useBrand();
   const tones = { good: '#2F7D52', warn: '#C26A0E', bad: colors.stop };
   return (
@@ -385,10 +385,12 @@ export function StatusButtons({ items, testID }: { items: { label: string; count
           key={i.testID}
           onPress={i.onPress}
           accessibilityRole="button"
+          accessibilityState={on ? { selected: on === i.testID } : undefined}
           accessibilityLabel={`${i.label}: ${i.count ?? 'loading'}`}
           testID={i.testID}
-          style={({ pressed }) => ({ flex: 1, minHeight: 84, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: tones[i.tone], opacity: pressed ? 0.75 : 1 })}
+          style={({ pressed }) => ({ flex: 1, minHeight: 84, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: tones[i.tone], opacity: pressed ? 0.75 : on && on !== i.testID ? 0.55 : 1 })}
         >
+          {on === i.testID ? <View pointerEvents="none" style={{ position: 'absolute', top: -5, bottom: -5, left: -5, right: -5, borderRadius: 19, borderWidth: 3, borderColor: colors.accent }} /> : null}
           <Text style={{ fontSize: 30, fontWeight: '800', color: '#FFFFFF' }}>{i.count === null ? '·' : String(i.count)}</Text>
           <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFFFFF', textAlign: 'center' }}>{i.label}</Text>
         </Pressable>
