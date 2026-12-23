@@ -86,7 +86,10 @@ function QuoteActions({ id }: { id: number }) {
   const [info, setInfo] = useState<{ name: string; state: string; total: number } | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  // null until read: the order needs at least one line with something to sell.
+  const [hasQty, setHasQty] = useState<boolean | null>(null);
   const load = () => {
+    if (client && !offline) client.call('sale.order.line', 'search_read', [[['order_id', '=', id], ['display_type', '=', false]]], { fields: ['product_uom_qty'] }).then((r) => setHasQty((r as { product_uom_qty?: number }[]).some((l) => Number(l.product_uom_qty ?? 0) > 0))).catch(() => undefined);
     if (client && !offline) client.call('sale.order', 'read', [[id]], { fields: ['name', 'state', 'amount_total'] }).then((r) => { const o = (r as Record<string, unknown>[])[0]; if (o) setInfo({ name: String(o.name), state: String(o.state), total: Number(o.amount_total ?? 0) }); }).catch(() => undefined);
   };
   useEffect(load, [client, offline, id]);
@@ -106,7 +109,8 @@ function QuoteActions({ id }: { id: number }) {
       {info ? <Row title="Total (Odoo’s)" value={money(info.total)} /> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {note ? <Body>{note}</Body> : null}
-      {info && (info.state === 'draft' || info.state === 'sent') ? <Button label="Confirm the order" onPress={() => run(() => save(confirmChange(id, name)), 'Confirmed. Odoo makes the delivery.')} testID="quote-confirm" /> : null}
+      {info && (info.state === 'draft' || info.state === 'sent') && hasQty === false ? <Body muted>Add a line with a quantity above zero before you confirm.</Body> : null}
+      {info && (info.state === 'draft' || info.state === 'sent') ? <Button label="Confirm the order" disabled={hasQty === false} onPress={() => run(() => save(confirmChange(id, name)), 'Confirmed. Odoo makes the delivery.')} testID="quote-confirm" /> : null}
       {info && (info.state === 'sale' || info.state === 'done') ? <Button label="Make the invoice" onPress={() => run(() => save(invoiceChange(id, name)), 'Invoice saved. It shows under Invoices.')} testID="quote-invoice" /> : null}
       <Button label="Share as text" kind="plain" disabled={offline} onPress={() => run(async () => Share.share({ message: await quoteText(client!, id) }), '')} testID="quote-share" />
       <Button label="Email it from Odoo" kind="plain" disabled={offline} onPress={() => run(() => emailQuote(client!, id), 'Odoo sent the email.')} testID="quote-email" />

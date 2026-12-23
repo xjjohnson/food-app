@@ -11,6 +11,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.202',
+    changes: [
+      'Find a product no longer lists Odoo’s discount items.',
+      'Searching recipes with no match says “Nothing found.”',
+      'A bought ingredient with price 0 (a gift) no longer gets stuck at “pay the bill”.',
+      'Amounts: a batch must be between 0.01 and 100,000, and a purchase over 100,000 is questioned. Stock counts can’t be below zero.',
+      'An order with no quantity above zero can’t be confirmed; it says to add a line first.',
+      'Customers and suppliers says so when the list is empty (for example when your login can’t see contacts).',
+    ],
+    test: ['Type a made-up word in Recipes and check “Nothing found.” shows. On Bought ingredients, enter a price of 0 and check it finishes without a stuck message. Try a stock count of -5 and check you get a note, not a save.'],
+  },
+  {
     release: '0.1.201',
     changes: ['Money and reports no longer shows $0.00 and 0 units when there is no signal; it shows a dash and says it needs Odoo.', 'A recipe with one ingredient says “1 ingredient”.', 'A name made only of spaces now counts as empty, so Save waits instead of Odoo saying no.'],
     test: ['Turn on airplane mode, open Money and reports, and check you see a dash and “No signal”, not $0.00. Open Recipes and check a one-ingredient recipe reads “1 ingredient”.'],

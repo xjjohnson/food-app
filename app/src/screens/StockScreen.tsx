@@ -152,7 +152,8 @@ function CountStock({ onBack }: { onBack: () => void }) {
     }
   };
 
-  const changed = lines.filter((l) => typed[l.quantId] !== undefined && typed[l.quantId] !== '' && Number(typed[l.quantId]!.replace(',', '.')) !== l.onHand && Number.isFinite(Number(typed[l.quantId]!.replace(',', '.'))));
+  const changed = lines.filter((l) => typed[l.quantId] !== undefined && typed[l.quantId] !== '' && Number(typed[l.quantId]!.replace(',', '.')) !== l.onHand && Number.isFinite(Number(typed[l.quantId]!.replace(',', '.'))) && Number(typed[l.quantId]!.replace(',', '.')) >= 0);
+  const negative = lines.some((l) => Number((typed[l.quantId] ?? '').replace(',', '.')) < 0);
 
   if (!product)
     return (
@@ -189,6 +190,7 @@ function CountStock({ onBack }: { onBack: () => void }) {
   return (
     <Screen title={product.name} testID="count-lines-screen">
       <Body>Type what you counted. Leave a line empty if it is right.</Body>
+      {negative ? <ErrorText>A count can’t be below zero.</ErrorText> : null}
       {!lines.length ? <Body muted>Nothing on the shelves in Odoo yet. If you found some, add it below.</Body> : null}
       {lines.map((l) => (
         <Card key={l.quantId}>

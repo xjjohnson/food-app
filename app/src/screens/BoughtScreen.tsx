@@ -179,6 +179,7 @@ export function BoughtScreen({ onBack }: { onBack: () => void }) {
     const q = toNum(l.qty);
     const p = toNum(l.price);
     if (!(q > 0)) problems.push(`${l.choice.name}: how many?`);
+    else if (q > 100000) problems.push(`${l.choice.name}: that is a very big amount. Check how many.`);
     if (l.price === '' || !Number.isFinite(p) || p < 0) problems.push(`${l.choice.name}: what did you pay?`);
     if (l.choice.tracked && !l.lot.trim()) problems.push(`${l.choice.name}: a batch number is needed.`);
     if (l.useBy && !isDate(l.useBy)) problems.push(`${l.choice.name}: use-by dates look like 2027-01-31.`);

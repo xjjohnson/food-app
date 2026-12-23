@@ -21,8 +21,11 @@ export interface ProductCard {
   photo: string;
 }
 
+/** Odoo's discount items (services you can't sell) are not products to find. */
+const NOT_DISCOUNT = ['!', '&', ['type', '=', 'service'], ['sale_ok', '=', false]];
+
 export async function lookupProducts(c: Client, text: string): Promise<ProductCard[]> {
-  const rows = (await c.call('product.product', 'search_read', [text.trim() ? [['name', 'ilike', text.trim()]] : []], { fields: ['name', 'list_price', 'qty_available', 'image_128'], order: 'name asc', limit: 25 })) as Record<string, unknown>[];
+  const rows = (await c.call('product.product', 'search_read', [[NOT_DISCOUNT, ...(text.trim() ? [['name', 'ilike', text.trim()]] : [])]], { fields: ['name', 'list_price', 'qty_available', 'image_128'], order: 'name asc', limit: 25 })) as Record<string, unknown>[];
   return rows.map((r) => ({
     id: r.id as number,
     name: String(r.name),
@@ -45,7 +48,7 @@ export interface ProductGroup {
 
 /** One row per product, however many variants it has. */
 export async function lookupGroups(c: Client, text: string): Promise<ProductGroup[]> {
-  const rows = (await c.call('product.template', 'search_read', [text.trim() ? [['name', 'ilike', text.trim()]] : []], { fields: ['name', 'list_price', 'qty_available', 'product_variant_count', 'image_128'], order: 'name asc', limit: 25 })) as Record<string, unknown>[];
+  const rows = (await c.call('product.template', 'search_read', [[NOT_DISCOUNT, ...(text.trim() ? [['name', 'ilike', text.trim()]] : [])]], { fields: ['name', 'list_price', 'qty_available', 'product_variant_count', 'image_128'], order: 'name asc', limit: 25 })) as Record<string, unknown>[];
   return rows.map((r) => ({
     id: r.id as number,
     name: String(r.name),

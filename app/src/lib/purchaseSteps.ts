@@ -114,14 +114,16 @@ async function billOrder(c: Client, find: () => Promise<PoRead | null>, step: { 
     await c.call('purchase.order', 'action_create_invoice', [[o.id]], {});
     o = (await find())!;
   }
-  const bills = o.bills.length ? ((await c.call('account.move', 'read', [o.bills], { fields: ['state', 'payment_state'] })) as { id: number; state?: string; payment_state?: string }[]) : [];
+  const bills = o.bills.length ? ((await c.call('account.move', 'read', [o.bills], { fields: ['state', 'payment_state', 'amount_residual'] })) as { id: number; state?: string; payment_state?: string; amount_residual?: number }[]) : [];
   const b = bills.find((x) => x.state !== 'cancel');
   if (!b) throw new Error('Odoo made no bill for this order. Check the delivery was received.');
   if (b.state === 'draft') {
     await c.call('account.move', 'write', [[b.id], { invoice_date: step.date }], {});
     await c.call('account.move', 'action_post', [[b.id]], {});
   }
-  if (step.journalId !== null && b.payment_state !== 'paid' && b.payment_state !== 'in_payment') {
+  // A free delivery (price 0) leaves nothing to pay; Odoo would refuse and the whole queue would wait behind it.
+  const owed = typeof b.amount_residual === 'number' ? b.amount_residual > 0 : true;
+  if (step.journalId !== null && owed && b.payment_state !== 'paid' && b.payment_state !== 'in_payment') {
     const wiz = (await c.call('account.payment.register', 'create', [{ journal_id: step.journalId, payment_date: step.date }], { context: { active_model: 'account.move', active_ids: [b.id] } })) as number;
     await c.call('account.payment.register', 'action_create_payments', [[wiz]], { context: { active_model: 'account.move', active_ids: [b.id] } });
   }

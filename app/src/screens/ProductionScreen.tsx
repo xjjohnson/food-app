@@ -195,7 +195,7 @@ function StartBatch({ recipes, recipeId, productId, wantQty, onBack, onSaved }: 
   const [find, setFind] = useState('');
   const [repeat, setRepeat] = useState(false);
   const qty = Number(qtyText.replace(',', '.'));
-  const okQty = Number.isFinite(qty) && qty > 0;
+  const okQty = Number.isFinite(qty) && qty >= 0.01 && qty <= 100000;
   useInnerBack(recipe ? () => setRecipe(null) : null);
 
   const pick = async (r: Recipe, amount?: number) => {
@@ -227,6 +227,7 @@ function StartBatch({ recipes, recipeId, productId, wantQty, onBack, onSaved }: 
       <Screen title="Start a batch" testID="start-screen">
         <Body>Pick what you are making.</Body>
         {recipes.length > 8 ? <Field label="Find a recipe" value={find} onChangeText={setFind} testID="start-search" /> : null}
+        {find.trim() && !groupRecipes(recipes, find).length ? <Body muted>Nothing found.</Body> : null}
         {groupRecipes(recipes, find).map((g) => {
           const only = g.recipes.length === 1 ? g.recipes[0]! : null;
           // A product with one size goes straight to the amount.
@@ -400,7 +401,7 @@ function BatchPage({ id, known, onBack, started }: { id: number; known?: Batch; 
   const amounts: UsedAmount[] = (d?.ingredients ?? []).map((i) => ({ moveId: i.id, name: i.name, planned: i.needed, actual: Number((used[i.id] ?? fmtQty(i.needed)).replace(',', '.')) }));
   const badAmount = amounts.some((a) => !Number.isFinite(a.actual) || a.actual < 0);
   const madeQty = made.trim() === '' ? shown.qty : Number(made.replace(',', '.'));
-  const badMade = !Number.isFinite(madeQty) || madeQty <= 0;
+  const badMade = !Number.isFinite(madeQty) || madeQty < 0.01 || madeQty > 100000;
   const ready = canFinish && !!d && d.canRecordLot && lot.trim().length > 0 && okDate && !note && !badAmount && !badMade;
   const reasons = finishReasons({ canFinish, loaded: !!d, canRecordLot: !!d?.canRecordLot, lot, okDate, useBy, badAmount, queued: !!note, state: shown.state, badMade });
 

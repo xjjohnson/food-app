@@ -249,6 +249,7 @@ export function MakeRecipesScreen() {
           ))}
         </View>
         {recipes && !recipes.length ? <Body muted>No recipes yet.</Body> : null}
+        {recipes && recipes.length > 0 && groups && !groups.length ? <Body muted>Nothing found.</Body> : null}
         <Button label="New recipe" kind="plain" onPress={() => router.push('/area/production?go=recipes')} testID="make-new-recipe" />
       </>
     </Screen>
