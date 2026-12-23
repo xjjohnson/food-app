@@ -131,6 +131,18 @@ describe('Money and reports', () => {
     expect(screen.getByTestId('numbers-sold')).toHaveTextContent('$30.00');
     expect(screen.getByTestId("numbers-units")).toHaveTextContent(/^5 units out/);
   });
+
+  test('without signal it shows a dash, not $0.00 and 0 units', async () => {
+    const { odoo } = bakery();
+    await open(odoo, '/', 'Owner');
+    await fireEvent.press(screen.getByTestId('tab-more'));
+    await settle();
+    odoo.offline = true;
+    await fireEvent.press(screen.getByTestId('open-reports'));
+    await settle();
+    expect(screen.getByTestId('numbers-sold')).toHaveTextContent('–');
+    expect(screen.getByTestId('numbers-units')).not.toHaveTextContent(/0 units out/);
+  });
 });
 
 describe('boards with stages', () => {

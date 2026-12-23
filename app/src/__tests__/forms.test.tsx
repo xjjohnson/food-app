@@ -50,6 +50,7 @@ describe('Odoo forms', () => {
     const defs = allFields(PRODUCT_SECTIONS).concat(allFields(LOT_SECTIONS));
     const d = Object.fromEntries(defs.map((f) => [f.name, blankValue(f)]));
     expect(formProblems(defs, { ...d, name: '', list_price: 'abc', expiration_time: '1.5', expiration_date: '12/25' }, ['name']).join(' ')).toMatch(/Name is needed.*Price should be a number.*whole number.*year-month-day/);
+    expect(formProblems(defs, { ...d, name: '   ' }, ['name']).join(' ')).toMatch(/Name is needed/);
   });
 
   test('dates go to Odoo as a date and time, contacts have an address', () => {

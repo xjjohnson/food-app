@@ -198,7 +198,7 @@ export function formProblems(defs: FieldDef[], draft: Draft, required: string[] 
   const out: string[] = [];
   for (const d of defs) {
     const v = draft[d.name];
-    if (required.includes(d.name) && (v === '' || v === null || v === undefined)) out.push(`${d.label} is needed.`);
+    if (required.includes(d.name) && ((typeof v === 'string' && v.trim() === '') || v === null || v === undefined)) out.push(`${d.label} is needed.`);
     if (d.kind === 'date' && String(v ?? '').trim() !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(v).trim())) out.push(`${d.label}: type the date as year-month-day, like 2026-12-25.`);
     if (d.kind === 'num' && String(v ?? '').trim() !== '' && !Number.isFinite(numOf(String(v)))) out.push(`${d.label} should be a number.`);
     if (d.kind === 'whole' && String(v ?? '').trim() !== '' && !(Number.isInteger(numOf(String(v))) && numOf(String(v)) >= 0)) out.push(`${d.label} should be a whole number.`);

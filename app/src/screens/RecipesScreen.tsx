@@ -192,7 +192,7 @@ function RecipesInner({ onBack, openId, newFor }: { onBack: () => void; openId?:
       <Button label="New recipe" onPress={() => setOpen('new')} disabled={offline} testID="new-recipe" />
       {roles.owner ? <Button label="Recipe tests" kind="plain" onPress={() => setTests(true)} testID="open-tests" /> : null}
       {list?.map((r) => (
-        <Row key={r.id} title={r.name} detail={`Makes ${fmtQty(r.makes)} ${r.unit} · ${r.lines.length} ingredients`.replace('  ', ' ')} onPress={() => setOpen(r.id)} testID={`recipe-edit-${r.id}`} />
+        <Row key={r.id} title={r.name} detail={`Makes ${fmtQty(r.makes)} ${r.unit} · ${r.lines.length} ${r.lines.length === 1 ? "ingredient" : "ingredients"}`.replace('  ', ' ')} onPress={() => setOpen(r.id)} testID={`recipe-edit-${r.id}`} />
       ))}
         </>
       )}
