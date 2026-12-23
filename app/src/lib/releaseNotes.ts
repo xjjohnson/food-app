@@ -18,6 +18,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'A bought ingredient with price 0 (a gift) no longer gets stuck at “pay the bill”.',
       'Amounts: a batch must be between 0.01 and 100,000, and a purchase over 100,000 is questioned. Stock counts can’t be below zero.',
       'An order with no quantity above zero can’t be confirmed; it says to add a line first.',
+      'Each role opens only its own screens, even by address: Recipes and Batches need Production, Jars in stock and Find a product need Inventory (or Production for Find a product). Developer stays open to everyone.',
+      'Removed Clean up test data from the Developer screen (Justin asked).',
       'Customers and suppliers says so when the list is empty (for example when your login can’t see contacts).',
     ],
     test: ['Type a made-up word in Recipes and check “Nothing found.” shows. On Bought ingredients, enter a price of 0 and check it finishes without a stuck message. Try a stock count of -5 and check you get a note, not a save.'],
