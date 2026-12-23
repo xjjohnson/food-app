@@ -1,3 +1,4 @@
+import { cash, niceDay } from '../lib/format';
 import { useCachedLoad } from '../lib/useCachedLoad';
 import { orKeep } from '../lib/odoo';
 import { useInnerBack, useLeaveAtBase } from '../lib/innerBack';
@@ -24,12 +25,6 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const toNum = (t: string) => Number(t.replace(',', '.'));
 
 type Page = { p: 'menu' } | { p: 'bought' } | { p: 'history' } | { p: 'shop' } | { p: 'list' } | { p: 'low' } | { p: 'order'; item: LowItem } | { p: 'levels'; item?: LowItem } | { p: 'deliveries' } | { p: 'receipts' } | { p: 'checkin'; receipt: Receipt } | { p: 'rule'; id: number } | { p: 'pos' } | { p: 'po'; id?: number; lines?: boolean; fresh?: boolean };
-
-/** Odoo writes names as "[code] Name". The name goes first and the code is small grey text. */
-const splitCode = (n: string) => {
-  const m = /^\[([^\]]*)\]\s*(.*)$/.exec(n);
-  return m ? { code: m[1]!, name: m[2] || n } : { code: '', name: n };
-};
 
 /** The page Back goes to from each page. */
 function upFrom(p: Page, base: Page): Page {
@@ -153,7 +148,7 @@ function PoLinesPreview({ id, onEdit, onCheckIn }: { id: number; onEdit: () => v
         {offline ? <Body muted>No signal. The lines come from Odoo.</Body> : null}
         {lines && !lines.length ? <Body muted>No lines yet. Tap Add or change lines.</Body> : null}
         {lines?.map((l) => (
-          <Row key={l.id} title={l.name} detail={`${fmtQty(l.qty)} at ${l.price.toFixed(2)} each`} />
+          <Row key={l.id} title={l.name} detail={`${fmtQty(l.qty)} at ${cash(l.price)} each`} />
         ))}
         <Button label={lines && lines.length ? 'Add or change lines' : 'Add the first line'} onPress={onEdit} testID="po-lines" />
       </Card>
@@ -204,7 +199,7 @@ function PurchaseOrders({ onBack, onOpen }: { onBack: () => void; onOpen: (id?: 
       {offline ? <Offline onBack={onBack} /> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {list?.map((o) => (
-        <Row key={o.id} title={o.name} detail={`${o.vendor}${o.date ? ` · ${o.date}` : ''}`} value={poStateLabel(o.state)} onPress={() => onOpen(o.id)} testID={`po-${o.id}`} />
+        <Row key={o.id} title={o.name} detail={`${o.vendor}${o.date ? ` · ${niceDay(o.date)}` : ''}`} value={poStateLabel(o.state)} onPress={() => onOpen(o.id)} testID={`po-${o.id}`} />
       ))}
       {list && !list.length ? <Body muted>No orders yet.</Body> : null}
       <Button label="Back" kind="plain" onPress={onBack} />
@@ -238,7 +233,7 @@ function Low({ onBack, onOrder, onLevels, onRule }: { onBack: () => void; onOrde
       {items && !items.length ? <Body muted>Nothing is under its level. Set levels to get warnings.</Body> : null}
       {items?.map((i) => (
         <Card key={i.ruleId} testID={`low-${i.ruleId}`}>
-          <Row title={i.name} detail={`Low at ${fmtQty(i.min)}, full at ${fmtQty(i.max)} ${i.unit}`.trim()} value={`${fmtQty(i.onHand)} left`} />
+          <Row title={i.name} detail={`Low at ${fmtQty(i.min)}, full at ${fmtQty(i.max)} ${i.unit}`.trim() + (i.suggest > 0 ? '' : ' · enough is already on the way')} value={`${fmtQty(i.onHand)} left`} />
           <Button label="Order more" onPress={() => onOrder(i)} testID={`order-${i.ruleId}`} />
           <Button label="Change levels" kind="plain" onPress={() => onLevels(i)} />
           <Button label="All rule settings" kind="plain" onPress={() => onRule(i.ruleId)} testID={`rule-all-${i.ruleId}`} />
@@ -254,7 +249,7 @@ function Levels({ item, onBack }: { item?: LowItem; onBack: () => void }) {
   const { client, offline } = useOdoo();
   const { save } = useQueue();
   const [text, setText] = useState('');
-  const [found, setFound] = useState<{ id: number; name: string }[]>([]);
+  const [found, setFound] = useState<{ id: number; name: string; code?: string }[]>([]);
   const [product, setProduct] = useState<{ id: number; name: string } | null>(item ? { id: item.productId, name: item.name } : null);
   const [min, setMin] = useState(item ? String(item.min) : '');
   const [max, setMax] = useState(item ? String(item.max) : '');
@@ -276,7 +271,7 @@ function Levels({ item, onBack }: { item?: LowItem; onBack: () => void }) {
       <Screen title="Set levels" testID="levels-screen">
         <Field label="Find a product" value={text} onChangeText={setText} testID="levels-search" />
         {found.map((p) => (
-          <Row key={p.id} title={splitCode(p.name).name} detail={splitCode(p.name).code || undefined} onPress={() => setProduct({ id: p.id, name: splitCode(p.name).name })} testID={`levels-product-${p.id}`} />
+          <Row key={p.id} title={p.name} detail={p.code} onPress={() => setProduct({ id: p.id, name: p.name })} testID={`levels-product-${p.id}`} />
         ))}
         {error ? <ErrorText>{error}</ErrorText> : null}
         <Button label="Back" kind="plain" onPress={onBack} />

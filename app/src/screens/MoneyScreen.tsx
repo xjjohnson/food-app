@@ -1,3 +1,4 @@
+import { cash, niceDay } from '../lib/format';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { ShareCsv } from './MoneyPages';
@@ -5,7 +6,6 @@ import { moneyCells } from '../lib/packet';
 import { Body, Button, Card, Chip, ErrorText, Field, ListRow, Row, Screen, SectionLabel, Segments } from '../components/ui';
 import { Journal, loadJournals } from '../lib/ingredients';
 import { useInnerBack } from '../lib/innerBack';
-import { currencySymbol } from '../lib/lookup';
 import { filterMoney, loadBillItems, loadMoney, loadMoneyLines, MoneyKind, MoneyLine, MoneyRow, payChange, Show, stateWords } from '../lib/money';
 import { fmtQty, ymd } from '../lib/production';
 import { useOdoo } from '../lib/useOdoo';
@@ -31,14 +31,7 @@ const billLines = (l: MoneyLine[] | undefined): string[] | undefined => {
   return out;
 };
 
-/** "2026-11-27" as "Nov 27"; the year only when it is not this year. */
-const dayLabel = (d: string) => {
-  if (!d) return 'No date';
-  const [y, m, day] = d.split('-').map(Number);
-  if (!y || !m || !day) return d;
-  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1];
-  return `${mon} ${day}${y === new Date().getFullYear() ? '' : `, ${y}`}`;
-};
+const dayLabel = (d: string) => (d ? niceDay(d) : 'No date');
 
 /** Past its due date and still unpaid. */
 const isLate = (r: MoneyRow, today: string) => !r.paid && r.state === 'posted' && !!r.due && r.due < today;
@@ -62,7 +55,6 @@ export function MoneyScreen({ kind, onBack, partnerId, title }: { kind: MoneyKin
   const [open, setOpen] = useState<MoneyRow | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [symbol, setSymbol] = useState('');
 
   useInnerBack(open ? () => setOpen(null) : null);
 
@@ -85,7 +77,6 @@ export function MoneyScreen({ kind, onBack, partnerId, title }: { kind: MoneyKin
             // Items are a nice extra; the list still shows without them.
           }
         }
-        setSymbol(await currencySymbol(client, client.session.companyId));
         return;
       } catch (e) {
         setError(`Couldn’t read this from Odoo. ${why(e)}`);
@@ -112,7 +103,7 @@ export function MoneyScreen({ kind, onBack, partnerId, title }: { kind: MoneyKin
 
   /** Payments saved on this phone and not in Odoo yet, by invoice or bill. */
   const waiting = useMemo(() => new Set(items.filter((i) => i.step?.kind === 'pay').map((i) => (i.step as { moveId: number }).moveId)), [items]);
-  const money = (n: number) => `${symbol}${n.toFixed(2)}`;
+  const money = cash;
   const today = ymd(new Date());
   const counts = useMemo(() => (rows ? { owed: filterMoney(rows, 'owed', '').length, paid: filterMoney(rows, 'paid', '').length, all: rows.length } : null), [rows]);
   const shown = useMemo(() => filterMoney(rows ?? [], show, text), [rows, show, text]);
@@ -136,7 +127,7 @@ export function MoneyScreen({ kind, onBack, partnerId, title }: { kind: MoneyKin
             {day}
             <ListRow
               title={r.who || 'No name'}
-              detail={`${r.name}${kind === 'in' ? '' : ` · ${r.date || 'No date'}`}${waiting.has(r.id) ? ' · Payment waiting to send' : r.due && !r.paid ? ` · due ${r.due}` : ''}`}
+              detail={`${r.name}${kind === 'in' ? '' : ` · ${dayLabel(r.date)}`}${waiting.has(r.id) ? ' · Payment waiting to send' : r.due && !r.paid ? ` · due ${niceDay(r.due)}` : ''}`}
               lines={bought}
               amount={money(r.paid ? r.total : r.left || r.total)}
               tag={{ label: late ? 'Overdue' : stateWords(r), tone: late ? 'bad' : r.state === 'draft' ? 'plain' : r.paid ? 'good' : 'warn' }}
@@ -195,8 +186,8 @@ function Detail({ row, money, waiting, kind, onBack }: { row: MoneyRow; money: (
     <Screen title={row.name} testID="money-detail">
       <Card>
         <Row title={kind === 'out' ? 'Customer' : 'Store'} value={row.who || 'No name'} />
-        <Row title="Date" value={row.date || 'None'} />
-        {row.due ? <Row title="Due" value={row.due} /> : null}
+        <Row title="Date" value={row.date ? niceDay(row.date) : 'None'} />
+        {row.due ? <Row title="Due" value={niceDay(row.due)} /> : null}
         {row.origin || row.ref ? <Row title="From" value={row.origin || row.ref} /> : null}
         <Row title="Total" value={money(row.total)} />
         <Row title={row.paid ? 'Status' : 'Still to pay'} value={row.paid ? 'Paid' : money(row.left)} />
@@ -213,7 +204,7 @@ function Detail({ row, money, waiting, kind, onBack }: { row: MoneyRow; money: (
       {payments.length ? (
         <Card title="How it was paid" testID="money-payments">
           {payments.map((p, i) => (
-            <Row key={i} title={p.how || 'Payment'} detail={p.date} value={money(p.amount)} />
+            <Row key={i} title={p.how || 'Payment'} detail={niceDay(p.date)} value={money(p.amount)} />
           ))}
         </Card>
       ) : null}

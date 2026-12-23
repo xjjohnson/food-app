@@ -1,3 +1,4 @@
+import { niceDay } from '../lib/format';
 import { useCallback, useEffect, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments } from '../components/ui';
 import { loadSettings } from '../lib/appSettings';
@@ -325,7 +326,7 @@ export function EventsScreen() {
       {error ? <ErrorText>{error}</ErrorText> : null}
       {list && !list.length ? <Body muted>No events yet.</Body> : null}
       {(list ?? []).map((e) => (
-        <Row key={e.id} title={e.name} detail={[e.start, e.place].filter(Boolean).join(' · ')} onPress={() => setPage({ p: 'form', id: e.id })} testID={`event-${e.id}`} />
+        <Row key={e.id} title={e.name} detail={[niceDay(e.start), e.place].filter(Boolean).join(' · ')} onPress={() => setPage({ p: 'form', id: e.id })} testID={`event-${e.id}`} />
       ))}
     </Screen>
   );

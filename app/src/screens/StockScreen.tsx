@@ -1,3 +1,4 @@
+import { niceDay } from '../lib/format';
 import { useInnerBack } from '../lib/innerBack';
 import { labelText } from '../lib/buying';
 import { ScanButton } from './BuyingPages';
@@ -92,7 +93,7 @@ function InStock({ onBack }: { onBack: () => void }) {
             <>
               {batches && !batches.length ? <Body muted>No batch numbers on the shelves for this product.</Body> : null}
               {batches?.map((b) => (
-                <Row key={b.lotId} title={`Batch ${b.lot}`} detail={b.useBy ? `Use by ${b.useBy}` : 'No use-by date'} value={`${fmtQty(b.qty)} ${r.unit}`.trim()} testID={`have-batch-${b.lotId}`} />
+                <Row key={b.lotId} title={`Batch ${b.lot}`} detail={b.useBy ? `Use by ${niceDay(b.useBy)}` : 'No use-by date'} value={`${fmtQty(b.qty)} ${r.unit}`.trim()} testID={`have-batch-${b.lotId}`} />
               ))}
             </>
           ) : null}
@@ -342,7 +343,7 @@ function Expiring({ onBack }: { onBack: () => void }) {
       {list && !list.length ? <Body muted>Nothing close to its use-by date.</Body> : null}
       {list?.map((l) => (
         <Card key={l.id} testID={`exp-${l.id}`}>
-          <Row title={`${fmtQty(l.qty)} ${l.product}`} detail={`Batch ${l.lot} · use by ${l.useBy}`} value={l.days < 0 ? 'Past' : l.days === 0 ? 'Today' : `${l.days} d`} />
+          <Row title={`${fmtQty(l.qty)} ${l.product}`} detail={`Batch ${l.lot} · use by ${niceDay(l.useBy)}`} value={l.days < 0 ? 'Past' : l.days === 0 ? 'Today' : `${l.days} d`} />
           {sure === l.id ? (
             <>
               <Body>Throw out all {fmtQty(l.qty)}? This takes it off the stock in Odoo.</Body>
@@ -415,7 +416,7 @@ function FindBatch({ onBack }: { onBack: () => void }) {
   if (trace)
     return (
       <Screen title={`Batch ${trace.lot.name}`} testID="trace-screen">
-        <Row title={trace.lot.product} detail={trace.lot.useBy ? `Use by ${trace.lot.useBy}` : 'No use-by date'} value={`${fmtQty(trace.lot.onHand)} here`} />
+        <Row title={trace.lot.product} detail={trace.lot.useBy ? `Use by ${niceDay(trace.lot.useBy)}` : 'No use-by date'} value={`${fmtQty(trace.lot.onHand)} here`} />
         <Card title="Made in">
           {trace.madeIn.length ? (
             trace.madeIn.map((m) => (

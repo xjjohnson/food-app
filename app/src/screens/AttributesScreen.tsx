@@ -1,3 +1,4 @@
+import { cash } from '../lib/format';
 import { orKeep } from '../lib/odoo';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -11,7 +12,7 @@ type Mode = { kind: 'addLine' } | { kind: 'removeLine'; line: AttrLine } | null;
 type Sheeted = { kind: 'value'; line: AttrLine; value: AttrValue } | { kind: 'addValue'; line: AttrLine } | null;
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const money = (n: number) => `${n < 0 ? '-' : '+'}$${Math.abs(n).toFixed(2)}`;
+const money = (n: number) => `${n < 0 ? '' : '+'}${cash(n)}`;
 
 /** A value as a tappable chip. A product's own price shows outlined with a pencil. */
 function ValueChip({ label, onPress, own, testID }: { label: string; onPress: () => void; own?: boolean; testID?: string }) {

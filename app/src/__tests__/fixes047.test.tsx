@@ -99,7 +99,7 @@ describe('pack, then delivered or picked up, as Odoo says', () => {
     const pickup = mk('S0001', 'onsite', 'Pick up');
     const ship = mk('S0002', 'fixed', 'Local delivery');
     await open(odoo, '/area/orders?go=board', 'Shipping & Packaging');
-    await fireEvent.press(await screen.findByText(/Ready \(2\)/));
+    await fireEvent.press(await screen.findByText(/Packed \(2\)/));
     expect(await screen.findByTestId(`board-delivered-${ship}`)).toHaveTextContent('Delivered ›');
     expect(await screen.findByTestId(`board-delivered-${pickup}`)).toHaveTextContent('Picked up ›');
   });
@@ -119,7 +119,7 @@ describe('pickups and deliveries are kept apart on the board', () => {
     const d2 = mk('S0002', 'fixed', 'Local delivery');
     const pk = mk('S0003', 'onsite', 'Pick up');
     await open(odoo, '/area/orders?go=board', 'Shipping & Packaging');
-    await fireEvent.press(await screen.findByText(/Ready \(3\)/));
+    await fireEvent.press(await screen.findByText(/Packed \(3\)/));
     expect(screen.getByTestId('route-card')).toBeTruthy();
     expect(screen.getByTestId(`board-delivered-${d1}`)).toBeTruthy();
     expect(screen.getByText(/Next stop/)).toBeTruthy();
@@ -180,7 +180,7 @@ describe('what is in a ready order', () => {
     odoo.create('sale.order.line', { order_id: sale, product_id: [fee, 'Standard delivery'], name: 'Standard delivery', product_uom_qty: 1, display_type: false });
     odoo.create('stock.picking', { name: 'WH/S0011', origin: 'S0011', partner_id: [odoo.tables['res.partner']!.at(-1)!.id as number, 'Pat'], state: 'done', picking_type_code: 'outgoing', sale_id: [sale, 'S0011'], scheduled_date: `${today} 08:00:00`, date_done: `${today} 09:00:00` });
     await open(odoo, '/area/orders?go=board', 'Shipping & Packaging');
-    await fireEvent.press(await screen.findByText(/Ready \(1\)/));
+    await fireEvent.press(await screen.findByText(/Packed \(1\)/));
     expect(await screen.findByText('3 × Jam')).toBeTruthy();
     expect(screen.queryByText(/Standard delivery/)).toBeNull();
   });

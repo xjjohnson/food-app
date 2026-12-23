@@ -231,6 +231,9 @@ export function toOdooTime(ms: number): string {
 /** The id of a many2one value ([id, "Name"] or false). 0 when empty. */
 export const m2oId = (v: unknown): number => (Array.isArray(v) && typeof v[0] === 'number' ? v[0] : typeof v === 'number' ? v : 0);
 
+/** When reading, Odoo is asked for plain product names, without "[00000039]" in front. Never on a save: Odoo writes those names on orders and bills. */
+const READS = new Set(['read', 'search_read', 'name_search']);
+
 export class OdooClient {
   /** Set by the app: called once Odoo has really stopped accepting this person's key. */
   onKeyExpired?: () => void;
@@ -348,6 +351,7 @@ export class OdooClient {
   /** One call, the new way when it can be, the old way when it can't. */
   private async send(model: string, method: string, args: unknown[], kwargs: Record<string, unknown>): Promise<unknown> {
     const { url, db, uid } = this.session;
+    if (READS.has(method)) kwargs = { ...kwargs, context: { display_default_code: false, ...(kwargs.context as object | undefined) } };
     if (this.mode !== 'jsonrpc' && !forceOldConnection()) {
       const t = toJson2(model, method, args, kwargs);
       if (t) {

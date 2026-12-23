@@ -21,6 +21,8 @@ export interface ProductRow {
   id: number;
   /** The full name, with the variant (size, jar) when it has one. */
   name: string;
+  /** Its Internal reference in Odoo, when it has one. */
+  code?: string;
   /** Set when asked for: this product already has a recipe. */
   hasRecipe?: boolean;
 }
@@ -42,8 +44,8 @@ export async function searchProducts(c: Client, text: string, markRecipes = fals
     if (cats.length) domain.push(['categ_id', 'child_of', cats]);
     else if ('purchase_ok' in fields) domain.push(['purchase_ok', '=', true]);
   } else if ('is_storable' in fields) domain.push(['is_storable', '=', true]);
-  const rows = (await c.call('product.product', 'search_read', [domain], { fields: ['display_name', 'name', 'product_tmpl_id'], order: 'name asc, id asc', limit: 40 })) as Record<string, unknown>[];
-  const out: ProductRow[] = rows.map((r) => ({ id: r.id as number, name: String(r.display_name || r.name) }));
+  const rows = (await c.call('product.product', 'search_read', [domain], { fields: ['display_name', 'name', 'default_code', 'product_tmpl_id'], order: 'name asc, id asc', limit: 40 })) as Record<string, unknown>[];
+  const out: ProductRow[] = rows.map((r) => ({ id: r.id as number, name: String(r.display_name || r.name), ...(r.default_code ? { code: String(r.default_code) } : {}) }));
   if (!markRecipes || !rows.length) return out;
   const tmpl = (r: Record<string, unknown>) => (Array.isArray(r.product_tmpl_id) ? (r.product_tmpl_id[0] as number) : 0);
   const boms = (await c.call('mrp.bom', 'search_read', [[['product_tmpl_id', 'in', rows.map(tmpl)]]], { fields: ['product_tmpl_id', 'product_id'] })) as Record<string, unknown>[];

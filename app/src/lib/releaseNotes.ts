@@ -11,6 +11,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    release: '0.1.198',
+    changes: [
+      'Product names show without the code in front ("Cornstarch", not "[00000039] Cornstarch") everywhere: recipes, batches, running low, shopping list and packing.',
+      'The shopping list leaves out things where enough is already on the way, so no more "buy 0". Running low says so on those.',
+      'More counts overdue invoices and calls them invoices, not customers.',
+      'On Buy, Deliveries and orders now has its own red dot, so the dots on the page add up to the one on the tab.',
+      'Dates read like "Dec 9", and money has its $ and commas everywhere.',
+      'Sell says Packed in both places. The lower button used to say Ready.',
+    ],
+    test: [
+      'Open Recipes, Running low and Shopping list and check no name starts with a code in square brackets.',
+      'Open Buy and check the red dots on Running low and Deliveries and orders add up to the dot on the Buy tab.',
+      'Open Sell and check Packed shows the same number on top and in the list.',
+    ],
+  },
+  {
     release: '0.1.197',
     changes: [
       'The app now notices when signal drops while it is open, says so, and carries on by itself when signal is back. Lists and counts stay as last seen instead of saying "No recipes yet" or "All clear".',

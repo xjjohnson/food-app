@@ -82,12 +82,12 @@ export function MoreScreen() {
       {roles.owner ? (
         <>
           <SectionLabel>Needs you</SectionLabel>
-          {need && need.overdue ? <Need icon="⚠️" title={`${need.overdue} ${need.overdue === 1 ? 'customer is' : 'customers are'} overdue`} detail="See who owes you" onPress={() => router.push('/contacts')} testID="need-overdue" /> : null}
+          {need && need.overdue ? <Need icon="⚠️" title={`${need.overdue} ${need.overdue === 1 ? 'invoice is' : 'invoices are'} overdue`} detail="See who owes you" onPress={() => router.push('/contacts')} testID="need-overdue" /> : null}
           {need && need.orders ? <Need icon="📦" title={`${need.orders} new online ${need.orders === 1 ? 'order' : 'orders'}`} detail="From the last 3 days" onPress={() => router.push({ pathname: '/shop', params: { tab: 'orders' } })} testID="need-orders" /> : null}
           {need && need.carts ? <Need icon="🛒" title={`${need.carts} ${need.carts === 1 ? 'cart' : 'carts'} left behind`} detail="Send a reminder" onPress={() => router.push({ pathname: '/shop', params: { tab: 'orders' } })} testID="need-carts" /> : null}
           {need && !need.overdue && !need.orders && !need.carts ? <Text style={s.muted} testID="need-clear">All clear. Nothing needs you right now.</Text> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            <Quick icon="👤" label="Customers" detail={people ? `${people.customers} customers${people.overdue ? `, ${people.overdue} overdue` : ''}` : undefined} onPress={() => router.push('/contacts')} testID="open-contacts" />
+            <Quick icon="👤" label="Customers" detail={people ? `${people.customers} customers${people.overdue ? `, ${people.overdue} overdue ${people.overdue === 1 ? 'invoice' : 'invoices'}` : ''}` : undefined} onPress={() => router.push('/contacts')} testID="open-contacts" />
             <Quick icon="💰" label="Money" detail="Sales and reports" onPress={() => router.push('/reports')} testID="open-reports" />
             <Quick icon="🛍️" label="Online shop" detail="Products, orders, setup" onPress={() => router.push('/shop')} testID="open-shop" />
             <Quick icon="⚙️" label="Settings" detail="This phone" onPress={() => router.push('/settings')} testID="open-settings" />
@@ -100,7 +100,7 @@ export function MoreScreen() {
           </View>
           <Row
             title="Customers"
-            detail={people ? `${people.customers} customers, ${people.owe} owe you${people.overdue ? `, ${people.overdue} overdue` : ''}` : 'Find, add or change a customer or supplier'}
+            detail={people ? `${people.customers} customers, ${people.owe} unpaid ${people.owe === 1 ? 'invoice' : 'invoices'}${people.overdue ? `, ${people.overdue} overdue` : ''}` : 'Find, add or change a customer or supplier'}
             onPress={() => router.push('/contacts')}
             testID="open-contacts"
           />

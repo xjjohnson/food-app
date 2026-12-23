@@ -1,3 +1,4 @@
+import { cash } from '../lib/format';
 import { useEffect, useMemo, useState } from 'react';
 import { Body, Button, Card, ErrorText, Field, Row, Screen, Segments, SwitchRow } from '../components/ui';
 import { categoryLabel } from '../lib/productHub';
@@ -82,7 +83,7 @@ export function ShopSwitches({ channel }: { channel: Channel }) {
         return (
           <Card key={g.name} testID={`website-cat-${g.name}`}>
             <Row title={g.name} value={`${on} of ${g.items.length} ${copy.n}  ${isOpen ? '⌃' : '⌄'}`} onPress={() => toggle(g.name)} testID={`website-toggle-${g.name}`} />
-            {isOpen ? g.items.map((p) => <SwitchRow key={p.id} title={p.name} detail={`$${p.price.toFixed(2)}`} value={p.onShop} onChange={(v) => flip(p, v)} testID={`website-switch-${p.id}`} />) : null}
+            {isOpen ? g.items.map((p) => <SwitchRow key={p.id} title={p.name} detail={cash(p.price)} value={p.onShop} onChange={(v) => flip(p, v)} testID={`website-switch-${p.id}`} />) : null}
           </Card>
         );
       })}

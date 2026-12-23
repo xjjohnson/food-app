@@ -1,3 +1,4 @@
+import { cash } from '../lib/format';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, ErrorText, Screen, SectionLabel } from '../components/ui';
@@ -110,7 +111,7 @@ export function MarketScreen({ go }: { go?: string } = {}) {
         {first ? (
           <>
             <Text style={{ color: colors.onAccent, opacity: 0.9, fontSize: 14 }}>{`${first.name} · ${openFor(first.since)}`}</Text>
-            <Text style={{ color: colors.onAccent, fontSize: 26, fontWeight: '800' }} testID="market-sold">{live ? `${live.total.toFixed(2)} sold` : 'Selling'}</Text>
+            <Text style={{ color: colors.onAccent, fontSize: 26, fontWeight: '800' }} testID="market-sold">{live ? `${cash(live.total)} sold` : 'Selling'}</Text>
             <HeroButton label="Go to register ›" onPress={() => open(first.configId)} testID={`open-register-${first.configId}`} />
           </>
         ) : (
@@ -135,7 +136,7 @@ export function MarketScreen({ go }: { go?: string } = {}) {
       <SectionLabel>Today</SectionLabel>
       {live ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} testID="market-live">
-          <Tile value={live.total.toFixed(2)} label="sold so far" />
+          <Tile value={cash(live.total)} label="sold so far" />
           <Tile value={String(live.orders)} label="orders" />
           <Tile value={qty(items)} label="items sold" />
           <Tile value={live.best[0]?.name ?? '-'} label="selling fastest" />

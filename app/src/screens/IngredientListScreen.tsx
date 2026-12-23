@@ -1,3 +1,4 @@
+import { cash, niceDay } from '../lib/format';
 import { useSteady } from '../lib/useSteady';
 import { ymd } from '../lib/dates';
 import { OdooError } from '../lib/odoo';
@@ -41,7 +42,7 @@ import { useQueue } from '../lib/useQueue';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const toNum = (t: string) => Number(t.replace(',', '.'));
 const okMoney = (t: string) => t.trim() !== '' && Number.isFinite(toNum(t)) && toNum(t) >= 0;
-const money = (n: number) => n.toFixed(2);
+const money = cash;
 
 /** Picks one of a short list (a category or a unit of measure). */
 export function Choose({ title, items, onPick, onBack }: { title: string; items: Named[]; onPick: (n: Named) => void; onBack: () => void }) {
@@ -495,7 +496,7 @@ export function IngredientHub({ id, onBack }: { id: number; onBack: () => void }
             <View testID="ingredient-owner-box">
               <SectionLabel>Owner only</SectionLabel>
               <Card title="Money">
-                <Row title="Cost" value={`$${money(ing.cost)}`} detail="Average Cost is set by Odoo from what you pay" />
+                <Row title="Cost" value={money(ing.cost)} detail="Average Cost is set by Odoo from what you pay" />
               </Card>
             </View>
           ) : null}
@@ -527,7 +528,7 @@ export function IngredientHub({ id, onBack }: { id: number; onBack: () => void }
         <>
           <Card title="Purchase history" testID="ingredient-buying">
             {bought.map((b) => (
-              <Row key={b.id} title={`${b.order}${b.vendor ? ` · ${b.vendor}` : ''}`} detail={`${b.date || 'No date'} · ${fmtQty(b.qty)} ordered, ${fmtQty(b.received)} received · ${PO_WORDS[b.state] ?? b.state}`} value={owner ? `$${money(b.price)}` : undefined} />
+              <Row key={b.id} title={`${b.order}${b.vendor ? ` · ${b.vendor}` : ''}`} detail={`${b.date ? niceDay(b.date) : 'No date'} · ${fmtQty(b.qty)} ordered, ${fmtQty(b.received)} received · ${PO_WORDS[b.state] ?? b.state}`} value={owner ? `$${money(b.price)}` : undefined} />
             ))}
             {!bought.length ? <Body muted>No purchase orders for this yet.</Body> : null}
           </Card>

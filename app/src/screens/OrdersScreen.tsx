@@ -1,3 +1,4 @@
+import { niceDay } from '../lib/format';
 import { orKeep } from '../lib/odoo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
@@ -126,7 +127,7 @@ export function OrdersScreen({ go }: { go?: string } = {}) {
       {orders && !orders.length ? <Body muted>Nothing to pack right now. Orders from the online shop show here as soon as they are ready to pack. Tap Refresh to look again.</Body> : null}
       {waiting && orders?.length && !orders.some((o) => !readyToPack(o)) ? <Body muted>Nothing needs product right now.</Body> : null}
       {(waiting ? orders?.filter((o) => !readyToPack(o)) : orders)?.map((o) => (
-        <ListRow key={o.id} title={o.customer || o.origin || o.name} detail={`${o.origin || o.name} · ${o.pickup ? 'Pickup' : 'Delivery'}${o.date ? ` · ${o.date}` : ''}`} tag={{ label: o.short && o.state === 'assigned' ? 'Needs product' : stateWords(o.state), tone: readyToPack(o) ? 'good' : 'warn' }} onPress={() => setOpen(o)} testID={`order-${o.id}`} />
+        <ListRow key={o.id} title={o.customer || o.origin || o.name} detail={`${o.origin || o.name} · ${o.pickup ? 'Pickup' : 'Delivery'}${o.date ? ` · ${niceDay(o.date)}` : ''}`} tag={{ label: o.short && o.state === 'assigned' ? 'Needs product' : stateWords(o.state), tone: readyToPack(o) ? 'good' : 'warn' }} onPress={() => setOpen(o)} testID={`order-${o.id}`} />
       ))}
       {toMake.length ? (
         <Card title="What to make" testID="to-make">
@@ -167,7 +168,7 @@ function LotSheet({ item, onSave, onClose }: { item: Planned; onSave: (picks: Lo
           <View key={s.lotId} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Body>{`Batch ${s.lot}`}</Body>
-              <Body muted>{`${fmtQty(s.qty)} on the shelf${s.useBy ? `, use by ${s.useBy}` : ''}`}</Body>
+              <Body muted>{`${fmtQty(s.qty)} on the shelf${s.useBy ? `, use by ${niceDay(s.useBy)}` : ''}`}</Body>
             </View>
             <MiniButton label="−" accessibilityLabel={`Less from ${s.lot}`} onPress={() => set(s, n - 1)} disabled={n <= 0} testID={`lot-less-${s.lotId}`} />
             <View style={{ minWidth: 36, alignItems: 'center' }}><Body>{fmtQty(n)}</Body></View>

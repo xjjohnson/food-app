@@ -29,6 +29,8 @@ export function buildBadges(items: TodayItem[], stuck: number): Badges {
   };
   const rows: Badges['rows'] = {
     'buy-low': n(items, 'low'),
+    'buy-deliveries': n(items, 'deliveries'),
+    'del-receipts': n(items, 'deliveries'),
     'make-open-batches': n(items, 'batches'),
     'make-open-jars': n(items, 'expiring'),
     'stock-expiring': n(items, 'expiring'),
